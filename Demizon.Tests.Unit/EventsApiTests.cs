@@ -296,6 +296,27 @@ public class EventsApiTests : IAsyncLifetime
         Assert.Contains(_log.Messages, m => m.Contains($"Odpojení Google Calendar člena {failing} selhalo"));
     }
 
+    // --------------------------------------------------- ruční připomínka
+
+    /// <summary>Začátek akce je místní čas, v UTC by akce vypadala jako budoucí ještě hodinu nebo dvě.</summary>
+    [Theory]
+    [InlineData(-30, HttpStatusCode.BadRequest)]
+    [InlineData(30, HttpStatusCode.OK)]
+    public async Task Rucni_pripominka_akce_jde_poslat_jen_do_zacatku(int minutesToStart, HttpStatusCode expected)
+    {
+        var start = PragueClock.Now.AddMinutes(minutesToStart);
+        await using (var db = _baseFactory.NewContext())
+        {
+            await db.Events.ExecuteUpdateAsync(s => s
+                .SetProperty(e => e.DateFrom, start)
+                .SetProperty(e => e.DateTo, start.AddHours(3)));
+        }
+
+        var response = await _admin.PostAsync($"/api/events/{_baseFactory.EventId}/notify-missing-attendance", null);
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
     private bool IsDisconnected(int memberId)
     {
         using var db = _baseFactory.NewContext();

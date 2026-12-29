@@ -81,11 +81,12 @@ public sealed class UnifiedNotificationService(
         var timeZone = TimeZoneInfo.FindSystemTimeZoneById(
             scope.ServiceProvider.GetRequiredService<IOptions<GoogleCalendarSettings>>().Value.TimeZone);
 
-        await CheckNewEventNotificationsAsync(db, sender, now, ct);
+        var localNow = TimeZoneInfo.ConvertTimeFromUtc(now, timeZone);
+
+        await CheckNewEventNotificationsAsync(db, sender, now, localNow, ct);
 
         // A missed hour is caught up by any later run: the same evening, or the next one,
         // because every milestone window spans at least two days.
-        var localNow = TimeZoneInfo.ConvertTimeFromUtc(now, timeZone);
         if (localNow.Hour < ReminderHour)
             return;
 
@@ -97,13 +98,14 @@ public sealed class UnifiedNotificationService(
     /// Send "new event" notification 1 hour after event creation.
     /// </summary>
     private async Task CheckNewEventNotificationsAsync(
-        DemizonContext db, AttendanceReminderService sender, DateTime now, CancellationToken ct)
+        DemizonContext db, AttendanceReminderService sender, DateTime now, DateTime localNow, CancellationToken ct)
     {
         // Find events created more than 1 hour ago that haven't been notified yet
         // Skip events with DateTime.MinValue CreatedAt (legacy events from before this feature)
+        // Event.DateFrom is local, CreatedAt is UTC.
         var cutoff = now.AddHours(-1);
         var events = await db.Events
-            .Where(e => !e.IsCancelled && e.DateFrom > now
+            .Where(e => !e.IsCancelled && e.DateFrom > localNow
                         && e.CreatedAt != DateTime.MinValue && e.CreatedAt <= cutoff)
             .ToListAsync(ct);
 

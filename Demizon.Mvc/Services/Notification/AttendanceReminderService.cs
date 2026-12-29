@@ -1,9 +1,11 @@
+using Demizon.Common.Configuration;
 using Demizon.Contracts.Notifications;
 using Demizon.Core.Services.Notification;
 using Demizon.Core.Services.Rehearsal;
 using Demizon.Dal;
 using Demizon.Dal.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Demizon.Mvc.Services.Notification;
 
@@ -18,6 +20,7 @@ public sealed class AttendanceReminderService(
     WebPushSender webPush,
     FcmService fcm,
     IRehearsalService rehearsals,
+    IOptions<GoogleCalendarSettings> calendarOptions,
     ILogger<AttendanceReminderService> logger)
 {
     /// <summary>
@@ -31,7 +34,11 @@ public sealed class AttendanceReminderService(
         var ev = await db.Events.FirstOrDefaultAsync(e => e.Id == eventId, ct);
         if (ev is null) return NotifyMissingAttendanceResult.NotFound;
         if (ev.IsCancelled) return NotifyMissingAttendanceResult.Cancelled;
-        if (ev.DateFrom <= DateTime.UtcNow) return NotifyMissingAttendanceResult.AlreadyPast;
+
+        // Event.DateFrom is local time.
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(calendarOptions.Value.TimeZone);
+        if (ev.DateFrom <= TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone))
+            return NotifyMissingAttendanceResult.AlreadyPast;
 
         var membersWithAttendance = await db.Attendances
             .Where(a => a.EventId == ev.Id)
@@ -89,7 +96,7 @@ public sealed class AttendanceReminderService(
         if (rehearsal.IsCancelled)
             return NotifyMissingAttendanceResult.Cancelled;
 
-        if (date <= DateTime.UtcNow.Date)
+        if (rehearsal.StartsAtUtc <= DateTime.UtcNow)
             return NotifyMissingAttendanceResult.AlreadyPast;
 
         var membersWithAttendance = await db.Attendances

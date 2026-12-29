@@ -301,6 +301,28 @@ void main() {
       );
     });
 
+    test('připomínku jde poslat i v den zkoušky, ale jen do jejího začátku', () {
+      EventDetailState startingIn(Duration offset) {
+        final start = DateTime.now().add(offset);
+        return EventDetailState(
+          args: EventDetailArgs(rehearsalDate: start),
+          isAdmin: true,
+          event: Event(
+            id: 0,
+            name: 'Zkouška',
+            dateFrom: start,
+            dateTo: start.add(const Duration(hours: 2)),
+            isCancelled: false,
+            recurrence: 'none',
+            isRehearsal: true,
+          ),
+        );
+      }
+
+      expect(startingIn(const Duration(minutes: 5)).canSendReminder, isTrue);
+      expect(startingIn(const Duration(minutes: -5)).canSendReminder, isFalse);
+    });
+
     test('obnovit jde jen zkoušku se známou výjimkou, ne den s akcí', () {
       final day = DateTime(2026, 12, 25);
       final args = EventDetailArgs(rehearsalDate: day);
