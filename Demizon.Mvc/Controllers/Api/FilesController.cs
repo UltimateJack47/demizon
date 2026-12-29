@@ -2,6 +2,7 @@ using Demizon.Contracts.Gallery;
 using Demizon.Core.Services.File;
 using Demizon.Core.Services.FileUpload;
 using Demizon.Dal.Entities;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,9 +28,17 @@ public class FilesController(IFileService fileService) : ControllerBase
             if (file.Kind != FileKind.Image)
                 return NotFound();
 
-            // Non-public photos are only visible to authenticated users
-            if (!file.IsPublic && !User.Identity?.IsAuthenticated == true)
-                return NotFound();
+            // Non-public photos are only visible to members: the web sends a cookie (the default scheme),
+            // the mobile app a JWT, which has to be checked explicitly on this anonymous endpoint.
+            if (!file.IsPublic && User.Identity?.IsAuthenticated != true)
+            {
+                var jwt = await HttpContext.AuthenticateAsync(JwtBearerDefaults.AuthenticationScheme);
+                if (!jwt.Succeeded)
+                {
+                    // A rejected token gets 401 so that the client refreshes it and retries; no token stays 404.
+                    return jwt.Failure is null ? NotFound() : Unauthorized();
+                }
+            }
 
             var data = await fileService.GetContentAsync(id, thumbnail: size == "thumb");
             if (data == null || data.Length == 0)

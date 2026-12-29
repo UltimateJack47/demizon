@@ -6,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// (`GalleryViewModel.cs:16`).
 ///
 /// MAUI si k fotce dopočítávalo `ThumbnailUrl` / `FullUrl` do vlastní třídy
-/// `GalleryPhotoItem`. Tady zůstává čistý model `GalleryPhoto` a URL staví
-/// helpery `thumbnailUrl` / `imageUrl` z `core/formatting.dart`.
+/// `GalleryPhotoItem`. Tady zůstává čistý model `GalleryPhoto`, URL náhledu
+/// staví `thumbnailUrl` z `core/formatting.dart` a plnou velikost kreslí `ApiImage`.
 ///
 /// `IsEmpty` z MAUI se nepřenáší — prázdnost je `photos.isEmpty` a chyba
 /// se řeší v `AsyncValue`.

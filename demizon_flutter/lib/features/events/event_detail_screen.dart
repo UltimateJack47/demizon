@@ -179,6 +179,24 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                 ],
               ),
             ],
+            if (event.information != null && event.information!.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('ℹ️', style: TextStyle(fontSize: 16)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      event.information!,
+                      style: TextStyle(
+                        color: context.palette.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if (event.isCancelled) ...[
               const SizedBox(height: 8),
               Align(

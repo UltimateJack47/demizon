@@ -45,6 +45,9 @@ class Authenticated extends AuthState {
   final bool gcalConnected;
 
   bool get isAdmin => roles.contains(kAdminRole);
+
+  /// Protějšek `RoleNames.EventCreators` na serveru.
+  bool get canCreateEvents => isAdmin || roles.contains(kLeaderRole);
 }
 
 /// Chyba přihlášení s hláškou pro uživatele. Texty jsou převzaté doslova

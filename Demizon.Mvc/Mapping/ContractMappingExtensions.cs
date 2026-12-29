@@ -10,7 +10,7 @@ public static class ContractMappingExtensions
     public static EventDto ToDto(this Dal.Entities.Event e, AttendanceDto? myAttendance = null) =>
         new(e.Id, e.Name, e.DateFrom, e.DateTo, e.Place, e.IsCancelled,
             e.Recurrence.ToString(), myAttendance,
-            IsPublic: e.IsPublic, NotifyBeforeDays: e.NotifyBeforeDays);
+            IsPublic: e.IsPublic, NotifyBeforeDays: e.NotifyBeforeDays, Information: e.Information);
 
     public static MemberProfileDto ToProfileDto(this Dal.Entities.Member m) =>
         new(m.Id, m.Name, m.Surname, m.Login, m.Email, m.ToRoleNames(), m.Gender.ToString());
@@ -21,9 +21,10 @@ public static class ContractMappingExtensions
     public static AttendanceDto ToDto(this Dal.Entities.Attendance a) =>
         new(a.Id, a.Status.ToString().ToLowerInvariant(), a.Comment, a.ActivityRole?.ToString(), a.LastUpdated);
 
+    /// <remarks>For members only: includes videos hidden from the public web, same as <c>/api/videos</c>.</remarks>
     public static DanceDto ToDto(this Dal.Entities.Dance d) =>
         new(d.Id, d.Name, d.Region, d.Description, d.InternalDescription, d.Lyrics,
-            d.Videos.Where(v => v.IsVisible).Select(v => v.ToDto()).ToList());
+            d.Videos.Select(v => v.ToDto()).ToList());
 
     public static DanceDocumentDto ToDocumentDto(this Dal.Entities.File f) =>
         new(f.Id, System.IO.Path.GetFileName(f.Path), f.ContentType, f.FileSize);

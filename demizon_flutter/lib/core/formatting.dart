@@ -106,7 +106,7 @@ String? displayRoleToApi(String? displayRole) => switch (displayRole) {
 /// Název role `UserRole.Admin` tak, jak ho posílá server v `roles`.
 const kAdminRole = 'Admin';
 
-/// `UserRole.Leader` — vůdce souboru; smí rušit a obnovovat zkoušky.
+/// `UserRole.Leader` — vůdce souboru; smí rušit a obnovovat zkoušky a zakládat akce.
 const kLeaderRole = 'Leader';
 
 /// Role z tokenu → popisek pro profil. Bez role je člověk běžný člen.
@@ -125,15 +125,13 @@ String rolesLabel(List<String> roles) {
 
 /// ----------------------------------------------------------- Obrázky
 
-/// Obrázky se nestahují přes `ApiClient` — widget `Image.network` si je bere
-/// přímo z těchto URL.
+/// Veřejná galerie si náhledy bere přes `Image.network` přímo z téhle URL. Fotky, které mohou být
+/// neveřejné (tance, prohlížeč), jdou s tokenem přes `ApiImage`.
 ///
 /// Backend vystavuje jediný endpoint s parametrem velikosti —
 /// `GET /api/files/{id}/image?size=full|thumb` (`FilesController.cs:16`).
 /// MAUI ho volala stejně (`GalleryViewModel.cs:26-27`,
 /// `DanceDetailViewModel.cs:53-54`).
-String imageUrl(int fileId) => '${ApiConfig.baseUrl}/api/files/$fileId/image?size=full';
-
 String thumbnailUrl(int fileId) =>
     '${ApiConfig.baseUrl}/api/files/$fileId/image?size=thumb';
 

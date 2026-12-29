@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:demizon/core/auth/auth_controller.dart';
 import 'package:demizon/core/formatting.dart';
 import 'package:demizon/core/routes.dart';
 import 'package:demizon/core/theme.dart';
@@ -16,14 +17,18 @@ class EventsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final events = ref.watch(eventsProvider);
+    final canCreate =
+        ref.watch(authControllerProvider).session?.canCreateEvents ?? false;
 
     return Scaffold(
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.push(AppRoutes.eventCreate),
-        backgroundColor: DemizonColors.primary,
-        foregroundColor: DemizonColors.textOnPrimary,
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: canCreate
+          ? FloatingActionButton(
+              onPressed: () => context.push(AppRoutes.eventCreate),
+              backgroundColor: DemizonColors.primary,
+              foregroundColor: DemizonColors.textOnPrimary,
+              child: const Icon(Icons.add),
+            )
+          : null,
       body: SafeArea(bottom: false, child: RefreshIndicator(
         onRefresh: () => ref.read(eventsProvider.notifier).refresh(),
         child: events.when(

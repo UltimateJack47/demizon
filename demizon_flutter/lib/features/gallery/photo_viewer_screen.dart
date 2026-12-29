@@ -1,7 +1,9 @@
-import 'package:demizon/core/formatting.dart';
+import 'package:demizon/core/api_image.dart';
+import 'package:demizon/core/providers.dart';
 import 'package:demizon/core/routes.dart';
 import 'package:demizon/models/models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 /// Parametry prohlížeče. V MAUI se předávaly Shell navigací jako slovník
@@ -29,7 +31,7 @@ extension PhotoViewerNavigation on BuildContext {
 /// Přepis `Pages/PhotoViewerPage.xaml` + `PhotoViewerViewModel.cs`.
 ///
 /// MAUI `CarouselView` + `IndicatorView` odpovídá `PageView` + indikátor.
-class PhotoViewerScreen extends StatefulWidget {
+class PhotoViewerScreen extends ConsumerStatefulWidget {
   const PhotoViewerScreen({super.key, required this.args});
 
   /// Router předává `state.extra`, které může chybět (deep link, obnovení
@@ -37,10 +39,10 @@ class PhotoViewerScreen extends StatefulWidget {
   final PhotoViewerArgs? args;
 
   @override
-  State<PhotoViewerScreen> createState() => _PhotoViewerScreenState();
+  ConsumerState<PhotoViewerScreen> createState() => _PhotoViewerScreenState();
 }
 
-class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
+class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
   late final PageController _controller;
   late int _currentIndex;
 
@@ -106,11 +108,14 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                       minScale: 1,
                       maxScale: 4,
                       child: Center(
-                        child: Image.network(
-                          imageUrl(photo.id),
+                        child: Image(
+                          image: ApiImage(
+                            ref.read(apiClientProvider),
+                            photo.id,
+                          ),
                           fit: BoxFit.contain,
-                          loadingBuilder: (context, child, progress) =>
-                              progress == null
+                          frameBuilder: (_, child, frame, __) =>
+                              frame != null
                                   ? child
                                   : const Center(
                                       child: CircularProgressIndicator(

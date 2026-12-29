@@ -23,6 +23,7 @@ class CreateEventScreen extends ConsumerStatefulWidget {
 class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   final _nameController = TextEditingController();
   final _placeController = TextEditingController();
+  final _informationController = TextEditingController();
 
   late DateTime _dateFromDate = _today;
   TimeOfDay _dateFromTime = const TimeOfDay(hour: 18, minute: 0);
@@ -47,6 +48,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   void dispose() {
     _nameController.dispose();
     _placeController.dispose();
+    _informationController.dispose();
     super.dispose();
   }
 
@@ -69,6 +71,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     setState(() => _isBusy = true);
     try {
       final place = _placeController.text.trim();
+      final information = _informationController.text.trim();
       await ref.read(apiClientProvider).createEvent(
             CreateEventRequest(
               name: name.trim(),
@@ -76,6 +79,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
               dateTo: _dateTo,
               place: place.isEmpty ? null : place,
               recurrence: 'None',
+              information: information.isEmpty ? null : information,
             ),
           );
 
@@ -147,6 +151,22 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                 enabled: !_isBusy,
                 decoration: const InputDecoration(
                   hintText: 'Např. Sokolovna, Sál...',
+                  border: InputBorder.none,
+                  filled: false,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            EventFormField(
+              label: 'Informace (volitelné)',
+              child: TextField(
+                controller: _informationController,
+                enabled: !_isBusy,
+                minLines: 3,
+                maxLines: null,
+                keyboardType: TextInputType.multiline,
+                decoration: const InputDecoration(
+                  hintText: 'Např. sraz, kroje, doprava...',
                   border: InputBorder.none,
                   filled: false,
                 ),

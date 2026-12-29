@@ -5,4 +5,5 @@ public sealed record CreateEventRequest(
     DateTime DateFrom,
     DateTime DateTo,
     string? Place,
-    string Recurrence);
+    string Recurrence,
+    string? Information = null);

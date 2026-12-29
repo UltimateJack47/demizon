@@ -144,6 +144,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   // jinak by se "create" napasovalo jako id.
                   GoRoute(
                     path: 'create',
+                    // Server by založení stejně odmítl (403).
+                    redirect: (context, state) =>
+                        ref.read(authControllerProvider).session?.canCreateEvents ?? false
+                            ? null
+                            : AppRoutes.events,
                     builder: (context, state) => const CreateEventScreen(),
                   ),
                   GoRoute(

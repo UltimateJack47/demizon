@@ -22,6 +22,7 @@ public class ContractMappingExtensionsTests
             DateFrom = new DateTime(2026, 2, 14, 19, 0, 0, DateTimeKind.Utc),
             DateTo = new DateTime(2026, 2, 15, 2, 0, 0, DateTimeKind.Utc),
             Place = "Kulturní dům",
+            Information = "Sraz v 17:00",
             IsCancelled = true,
             IsPublic = true,
             NotifyBeforeDays = 7,
@@ -35,6 +36,7 @@ public class ContractMappingExtensionsTests
         Assert.Equal(entity.DateFrom, dto.DateFrom);
         Assert.Equal(entity.DateTo, dto.DateTo);
         Assert.Equal("Kulturní dům", dto.Place);
+        Assert.Equal("Sraz v 17:00", dto.Information);
         Assert.True(dto.IsCancelled);
         Assert.True(dto.IsPublic);
         Assert.Equal(7, dto.NotifyBeforeDays);
@@ -152,7 +154,7 @@ public class ContractMappingExtensionsTests
     // ---------------------------------------------------------------- Dance
 
     [Fact]
-    public void Dance_ToDto_vraci_jen_viditelna_videa()
+    public void Dance_ToDto_vraci_i_videa_skryta_na_verejnem_webu()
     {
         var dance = new Dance
         {
@@ -178,7 +180,7 @@ public class ContractMappingExtensionsTests
         Assert.Equal("veřejný popis", dto.Description);
         Assert.Equal("interní poznámka", dto.InternalDescription);
         Assert.Equal("text písně", dto.Lyrics);
-        Assert.Equal([1, 3], dto.Videos.Select(v => v.Id));
+        Assert.Equal([1, 2, 3], dto.Videos.Select(v => v.Id));
     }
 
     [Fact]

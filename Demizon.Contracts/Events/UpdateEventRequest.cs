@@ -1,5 +1,8 @@
 namespace Demizon.Contracts.Events;
 
+/// <param name="Information">
+/// Null (or missing, from a client that does not know the field) keeps the stored text; an empty string clears it.
+/// </param>
 public sealed record UpdateEventRequest(
     string Name,
     DateTime DateFrom,
@@ -7,4 +10,5 @@ public sealed record UpdateEventRequest(
     string? Place,
     string Recurrence,
     bool IsPublic,
-    bool IsCancelled);
+    bool IsCancelled,
+    string? Information = null);
