@@ -1,5 +1,7 @@
 ﻿using Demizon.Common.Exceptions;
+using Demizon.Core.Services.Event;
 using Demizon.Dal;
+using Demizon.Dal.Entities;
 using Demizon.Dal.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -55,6 +57,8 @@ public class DanceService(DemizonContext demizonContext, ILogger<DanceService> l
     {
         try
         {
+            await using var transaction = await DemizonContext.Database.BeginTransactionAsync();
+
             var entity = await DemizonContext.Dances.FindAsync(id);
             if (entity is null)
             {
@@ -64,8 +68,20 @@ public class DanceService(DemizonContext demizonContext, ILogger<DanceService> l
                 return Common.Result.NotFound("Tanec nebyl nalezen.");
             }
 
+            // Programy akcí si název nechají jako text. Čte se z databáze, sledovaná entita
+            // může být v okruhu Blazoru zastaralá.
+            var title = EventProgramService.TitleFromDance(
+                await DemizonContext.Dances.Where(d => d.Id == id).Select(d => d.Name).SingleAsync());
+            await DemizonContext.EventProgramItems
+                .Where(i => i.DanceId == id)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(i => i.Kind, EventProgramItemKind.Text)
+                    .SetProperty(i => i.Title, title)
+                    .SetProperty(i => i.DanceId, (int?)null));
+
             DemizonContext.Dances.Remove(entity);
             await DemizonContext.SaveChangesAsync();
+            await transaction.CommitAsync();
             return Common.Result.Ok();
         }
         catch (Exception ex)
