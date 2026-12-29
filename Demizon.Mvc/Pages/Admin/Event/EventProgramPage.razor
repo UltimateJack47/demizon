@@ -39,6 +39,11 @@
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary"/>
 }
+else if (_loadFailed)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">Program se nepodařilo načíst.</MudAlert>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync">Zkusit znovu</MudButton>
+}
 else if (_event is null || _program is null)
 {
     <MudAlert Severity="Severity.Warning" Class="mb-4">Akce neexistuje.</MudAlert>
@@ -177,6 +182,7 @@ else
 
     private int? _loadedId;
     private bool _loaded;
+    private bool _loadFailed;
     private bool _busy;
     private bool _itemDialogOpen;
     private bool _conflict;
@@ -194,11 +200,27 @@ else
             return;
 
         _loadedId = Id;
+        await ReloadAsync();
+    }
+
+    /// <summary>Zahodí úpravy a načte program znovu. Když to nejde, dosavadní už neukazuje.</summary>
+    private async Task ReloadAsync()
+    {
         _loaded = false;
+        _loadFailed = false;
         _draft = null;
         _conflict = false;
         _error = null;
-        await LoadAsync();
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Program of event {EventId} was not loaded.", Id);
+            _loadFailed = true;
+        }
+
         _loaded = true;
     }
 
@@ -257,8 +279,14 @@ else
         if (HasUnsavedChanges && !await ConfirmDiscardAsync())
             return;
 
+        // Po konfliktu je program pod úpravami starý.
+        if (_conflict)
+        {
+            await ReloadAsync();
+            return;
+        }
+
         _draft = null;
-        _conflict = false;
         _error = null;
     }
 
@@ -352,7 +380,9 @@ else
         _itemDialogOpen = true;
         try
         {
-            var dialog = await DialogService.ShowAsync<EventProgramItemDialog>(title, parameters);
+            // Klepnutí vedle ani Escape nesmí zahodit rozepsaný text.
+            var options = new DialogOptions { BackdropClick = false, CloseOnEscapeKey = false };
+            var dialog = await DialogService.ShowAsync<EventProgramItemDialog>(title, parameters, options);
             // Dialog čeká uvnitř obsluhy tlačítka, stránka by o otevřené položce nevěděla.
             StateHasChanged();
             return await dialog.Result is { Canceled: false, Data: EventProgramEntry edited } ? edited : null;

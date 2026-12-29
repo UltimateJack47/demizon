@@ -4,6 +4,7 @@ using CryptoHelper;
 using Demizon.Core.Services.Event;
 using Demizon.Dal.Entities;
 using Demizon.Tests.E2E.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
@@ -412,6 +413,47 @@ public class EventProgramTests(E2EFixture fixture) : E2ETestBase(fixture)
         Assert.Equal(["Uložil někdo jiný", "Moje změna"], await StoredTitlesAsync(id));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Zruseni_uprav_po_konfliktu_stary_program_neukaze(bool loads)
+    {
+        var id = SeedEvent();
+        await StoreAsync(id, Text("Původní"));
+        await LoginAsLeaderAsync();
+        await OpenEditorAsync(id);
+        await AddTextAsync("Moje změna");
+        await StoreAsync(id, Text("Uložil někdo jiný"));
+        await Button("Uložit program").ClickAsync();
+        await Expect(Bar).ToContainTextAsync("mezitím změnil někdo jiný", new() { Timeout = 10_000 });
+
+        using var db = Fixture.App.NewContext();
+        if (!loads)
+            db.Database.ExecuteSqlRaw("ALTER TABLE EventProgramItems RENAME TO EventProgramItemsHidden");
+        try
+        {
+            await Button("Zrušit úpravy").ClickAsync();
+            await ClickInDialogAsync("Zahodit");
+            if (!loads)
+            {
+                await Expect(Page.GetByText("Program se nepodařilo načíst.")).ToBeVisibleAsync(new() { Timeout = 10_000 });
+                await Expect(Items).ToHaveCountAsync(0);
+                await Expect(Button("Tisknout")).ToHaveCountAsync(0);
+            }
+        }
+        finally
+        {
+            // Databáze je sdílená s ostatními testy.
+            if (!loads)
+                db.Database.ExecuteSqlRaw("ALTER TABLE EventProgramItemsHidden RENAME TO EventProgramItems");
+        }
+
+        if (!loads)
+            await Button("Zkusit znovu").ClickAsync();
+        await Expect(Items).ToHaveTextAsync([new Regex("Uložil někdo jiný")]);
+        await Expect(Button("Tisknout")).ToBeVisibleAsync();
+    }
+
     [Fact]
     public async Task Jina_chyba_ulozeni_rozepsane_zmeny_nezahodi()
     {
@@ -459,6 +501,29 @@ public class EventProgramTests(E2EFixture fixture) : E2ETestBase(fixture)
         await ClickInDialogAsync("Zahodit");
         await Expect(Page.Locator(".event-program-card")).ToBeVisibleAsync(new() { Timeout = 10_000 });
         Assert.Empty(await StoredAsync(id));
+    }
+
+    [Theory]
+    [InlineData("vedle")]
+    [InlineData("Escape")]
+    public async Task Klepnuti_vedle_dialogu_ani_Escape_rozepsanou_polozku_nezahodi(string how)
+    {
+        await LoginAsLeaderAsync();
+        await OpenEditorAsync(SeedEvent());
+        await Button("Text").ClickAsync();
+        var title = Dialog.GetByLabel("Text", new() { Exact = true });
+        await title.FillAsync("Rozepsáno");
+
+        if (how == "Escape")
+            await title.PressAsync("Escape");
+        else
+            await Page.Mouse.ClickAsync(5, 5);
+
+        // Zpracování v okruhu trvá, zavřený dialog by se poznal až po chvíli.
+        await Page.WaitForTimeoutAsync(1000);
+        await Expect(title).ToHaveValueAsync("Rozepsáno");
+        await ClickInDialogAsync("Použít");
+        await Expect(Items).ToHaveTextAsync([new Regex("Rozepsáno")]);
     }
 
     [Fact]
