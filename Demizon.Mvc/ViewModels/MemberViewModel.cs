@@ -7,8 +7,6 @@ public class MemberViewModel
 {
     public int Id { get; set; }
 
-    public string PasswordHash { get; set; } = null!;
-
     public string Name { get; set; } = null!;
 
     public string Surname { get; set; } = null!;
@@ -17,6 +15,7 @@ public class MemberViewModel
 
     public string? Email { get; set; }
 
+    /// <summary>New password. Empty on an update keeps the stored one.</summary>
     public string? Password { get; set; }
 
     /// <summary>
@@ -59,7 +58,6 @@ public static class MemberMappingExtensions
         Surname = entity.Surname,
         Login = entity.Login,
         Email = entity.Email,
-        PasswordHash = entity.PasswordHash,
         Roles = entity.Roles.Select(r => r.Role).ToList(),
         Gender = entity.Gender,
         IsVisible = entity.IsVisible,
@@ -80,7 +78,7 @@ public static class MemberMappingExtensions
         Login = vm.Login,
         Email = vm.Email,
         PasswordHash = string.IsNullOrWhiteSpace(vm.Password)
-            ? vm.PasswordHash
+            ? null!
             : PasswordHasher.HashPassword(vm.Password),
         Gender = vm.Gender,
         IsVisible = !vm.IsExternal && vm.IsVisible,

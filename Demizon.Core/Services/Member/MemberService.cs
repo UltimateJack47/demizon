@@ -35,17 +35,42 @@ public class MemberService(DemizonContext demizonContext, ILogger<MemberService>
             throw new EntityNotFoundException($"Member with id: {id} not found.");
         }
 
-        DemizonContext.Entry(entity).CurrentValues.SetValues(updatedMember);
+        var entry = DemizonContext.Entry(entity);
+        // A form without a new password sends no hash. The original value is compared because the API
+        // edits the tracked entity directly.
+        var storedHash = entry.Property(m => m.PasswordHash).OriginalValue;
+        var newHash = string.IsNullOrEmpty(updatedMember.PasswordHash) ? storedHash : updatedMember.PasswordHash;
+        var passwordChanged = newHash != storedHash;
+
+        // The only place that changes a password, so the refresh tokens are revoked here, together with it.
+        // The cookie and JWT end by themselves, see PasswordFingerprint.
+        await using var transaction = passwordChanged
+            ? await DemizonContext.Database.BeginTransactionAsync()
+            : null;
+        if (passwordChanged)
+        {
+            await DemizonContext.RefreshTokens
+                .Where(t => t.MemberId == id && !t.IsRevoked)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true));
+        }
+
+        entry.CurrentValues.SetValues(updatedMember);
         entity.Photos = updatedMember.Photos;
-        DemizonContext.Entry(entity).State = EntityState.Modified;
+        entity.PasswordHash = newHash;
+        entry.State = EntityState.Modified;
+
+        // An unchanged hash is not written: this context may live as long as a Blazor circuit and would put back
+        // a password that was changed elsewhere in the meantime.
+        entry.Property(m => m.PasswordHash).IsModified = passwordChanged;
 
         // Google tokeny jsou spravovány dedikovanými metodami (Connect/Disconnect) – nikdy je nepřepisuj z formuláře
-        var entry = DemizonContext.Entry(entity);
         entry.Property(m => m.GoogleRefreshToken).IsModified = false;
         entry.Property(m => m.GoogleCalendarId).IsModified = false;
         entry.Property(m => m.GoogleConnectedAt).IsModified = false;
 
         await DemizonContext.SaveChangesWithRecoveryAsync();
+        if (transaction is not null)
+            await transaction.CommitAsync();
     }
 
     public async Task<Common.Result<int>> CreateAsync(Dal.Entities.Member member)

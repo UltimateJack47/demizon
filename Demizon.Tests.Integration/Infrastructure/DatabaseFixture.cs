@@ -13,7 +13,7 @@ namespace Demizon.Tests.Integration.Infrastructure;
 /// <remarks>
 /// Záměrně se používá <b>skutečná SQLite</b>, ne EF InMemory provider. Testovaný kód se
 /// opírá o relační chování, které InMemory nemá: <c>BeginTransactionAsync</c>
-/// v <c>RefreshTokenService.CreateAsync</c>, <c>ExecuteUpdateAsync</c> v
+/// v <c>MemberService.UpdateAsync</c>, <c>ExecuteUpdateAsync</c> v
 /// <c>ValidateAsync</c> a PRAGMA v <see cref="SqliteBusyTimeoutInterceptor"/>.
 /// <para>
 /// In-memory SQLite žije jen dokud je otevřené alespoň jedno spojení, proto si fixture

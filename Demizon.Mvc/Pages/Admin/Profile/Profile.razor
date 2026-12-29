@@ -6,6 +6,7 @@
 @using Demizon.Core.Services.Notification
 @using Demizon.Dal.Entities
 @using Demizon.Mvc.Helpers
+@using Demizon.Mvc.Services.Authentication
 @using Demizon.Mvc.ViewModels
 
 @attribute [Authorize]
@@ -38,6 +39,7 @@
                         <MudText Typo="Typo.caption" Color="Color.Secondary">Změna hesla</MudText>
                         <MudTextField @bind-Value="_newPassword" Label="Nové heslo (ponech prázdné pro zachování)" Variant="Variant.Outlined"
                                       Margin="Margin.Normal"
+                                      HelperText="@($"Alespoň {ValidationHelpers.MinPasswordLength} znaků. Změna tě odhlásí na ostatních zařízeních.")"
                                       InputType="@(_showPassword ? InputType.Text : InputType.Password)"
                                       Adornment="Adornment.End"
                                       AdornmentIcon="@(_showPassword ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
@@ -190,6 +192,8 @@
 
     [SupplyParameterFromQuery] public string? Gcal { get; set; }
 
+    [SupplyParameterFromQuery] public bool PasswordChanged { get; set; }
+
     private MemberViewModel? _member;
     private string _newPassword = string.Empty;
     private string _newPasswordConfirm = string.Empty;
@@ -215,6 +219,8 @@
 
         if (_member is not null)
             _subscriptions = await PushSubscriptionService.GetByMemberAsync(_member.Id);
+
+        if (PasswordChanged) Snackbar.Add("Heslo změněno, ostatní zařízení jsou odhlášená.", Severity.Success);
 
         // Feedback po OAuth redirectu
         if (Gcal == "connected") Snackbar.Add("Google Calendar byl úspěšně propojen.", Severity.Success);
@@ -258,18 +264,25 @@
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(_newPassword))
+        var newPassword = _newPassword;
+        if (!string.IsNullOrEmpty(newPassword))
         {
+            if (ValidationHelpers.ValidateNewPassword(newPassword) is { } passwordError)
+            {
+                Snackbar.Add(passwordError, Severity.Error);
+                return;
+            }
+
             if (PasswordMismatch)
             {
                 Snackbar.Add("Hesla se neshodují.", Severity.Error);
                 return;
             }
-            _member.Password = _newPassword;
         }
 
         try
         {
+            _member.Password = newPassword;
             await MemberService.UpdateAsync(_member.Id, _member.ToEntity());
             _newPassword = string.Empty;
             _newPasswordConfirm = string.Empty;
@@ -278,7 +291,16 @@
         catch
         {
             Snackbar.Add("Chyba při ukládání profilu.", Severity.Error);
+            return;
         }
+        finally
+        {
+            // Left set, the next save would count as another password change.
+            _member.Password = null;
+        }
+
+        if (!string.IsNullOrEmpty(newPassword))
+            await JS.SignInAgainAsync((await AuthenticationState!).User, _member.Login, newPassword);
     }
 
     private async Task OnNotificationToggle(bool enabled)

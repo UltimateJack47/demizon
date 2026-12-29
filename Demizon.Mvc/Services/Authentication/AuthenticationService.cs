@@ -47,14 +47,19 @@ public sealed class AuthenticationService(
         var claims = new List<Claim>
         {
             new(ClaimTypes.Name, userAccount.Login),
-            new(ClaimTypes.PrimarySid, userAccount.Id.ToString())
+            new(ClaimTypes.PrimarySid, userAccount.Id.ToString()),
+            new(PasswordFingerprint.ClaimType, PasswordFingerprint.Compute(userAccount.PasswordHash))
         };
+        if (rememberMe)
+            claims.Add(new Claim(PasswordChangeSignIn.RememberMeClaimType, "true"));
         claims.AddRange(userAccount.Roles.Select(r => new Claim(ClaimTypes.Role, r.Role.ToString())));
 
         await context.SignInAsync(new ClaimsPrincipal(new ClaimsIdentity(
             claims, CookieAuthenticationDefaults.AuthenticationScheme)), properties);
 
-        context.Response.Redirect("/Admin");
+        context.Response.Redirect(context.Request.Form.ContainsKey(PasswordChangeSignIn.FormField)
+            ? "/Admin/Profile?passwordChanged=true"
+            : "/Admin");
     }
 
     public async Task Logout(HttpContext context)

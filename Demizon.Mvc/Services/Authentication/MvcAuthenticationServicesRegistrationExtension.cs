@@ -47,7 +47,7 @@ public static class MvcAuthenticationServicesRegistrationExtension
             {
                 options.ExpireTimeSpan = TimeSpan.FromDays(30);
                 options.SlidingExpiration = true;
-                // Changed roles or a deleted member end the web session: signing in again issues current roles.
+                // Changed roles, a changed password or a deleted member end the web session.
                 options.Events.OnValidatePrincipal = async context =>
                 {
                     var validator = context.HttpContext.RequestServices.GetRequiredService<MemberSessionValidator>();
@@ -78,12 +78,13 @@ public static class MvcAuthenticationServicesRegistrationExtension
                     {
                         var validator = context.HttpContext.RequestServices.GetRequiredService<MemberSessionValidator>();
                         if (context.Principal is null || !await validator.IsCurrentAsync(context.Principal))
-                            context.Fail("Token no longer matches the member's roles.");
+                            context.Fail("Token no longer matches the member.");
                     }
                 };
             });
 
         services.AddScoped<IAuthenticationService, AuthenticationService>();
+        services.AddScoped<TokenIssuer>();
         services.AddScoped<MemberSessionValidator>();
         services.AddScoped<AuthenticationStateProvider, MemberRevalidatingAuthenticationStateProvider>();
 

@@ -350,8 +350,8 @@ public class AuditInterceptorTests : IAsyncDisposable
 
     /// <summary>
     /// Doplňování skutečných klíčů volá vnořené <c>SaveChangesAsync</c>. Musí to fungovat
-    /// i uvnitř explicitní transakce — přesně tak pracuje <c>RefreshTokenService.CreateAsync</c>,
-    /// která revokaci starých tokenů a vytvoření nového drží atomicky.
+    /// i uvnitř explicitní transakce — přesně tak pracuje <c>MemberService.UpdateAsync</c>,
+    /// která změnu hesla a zrušení refresh tokenů drží atomicky.
     /// </summary>
     [Fact]
     public async Task Doplneni_klice_funguje_i_uvnitr_explicitni_transakce()

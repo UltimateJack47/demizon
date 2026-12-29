@@ -25,6 +25,7 @@ public sealed class TokenService(IOptions<JwtSettings> jwtOptions)
             new(ClaimTypes.Name, member.Login),
             new(ClaimTypes.PrimarySid, member.Id.ToString()),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new(PasswordFingerprint.ClaimType, PasswordFingerprint.Compute(member.PasswordHash)),
         };
         claims.AddRange(member.Roles.Select(r => new Claim(ClaimTypes.Role, r.Role.ToString())));
 

@@ -84,20 +84,24 @@ public class RefreshTokenServiceTests : IAsyncDisposable
         Assert.NotEqual(first, second);
     }
 
-    /// <summary>Nový token odvolá předchozí platné — jeden člen má aktivní jen jeden token.</summary>
+    /// <summary>Každé zařízení má svůj token, přihlášení na druhém to první neodhlásí.</summary>
     [Fact]
-    public async Task CreateAsync_odvola_predchozi_platne_tokeny_stejneho_clena()
+    public async Task CreateAsync_necha_predchozi_token_stejneho_clena_platny()
     {
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
         var service = new RefreshTokenService(db);
 
-        var oldToken = await service.CreateAsync(memberId, ExpirationDays);
-        await service.CreateAsync(memberId, ExpirationDays);
+        var phone = await service.CreateAsync(memberId, ExpirationDays);
+        var tablet = await service.CreateAsync(memberId, ExpirationDays);
 
         await using var verify = _fixture.NewContext();
-        Assert.Null(await new RefreshTokenService(verify).ValidateAsync(oldToken));
-        Assert.Equal(1, await verify.RefreshTokens.CountAsync(t => !t.IsRevoked));
+        var validation = new RefreshTokenService(verify);
+        Assert.Equal(memberId, await validation.ValidateAsync(phone));
+        Assert.Equal(memberId, await validation.ValidateAsync(tablet));
+        // Each of them still works only once.
+        Assert.Null(await validation.ValidateAsync(phone));
+        Assert.Null(await validation.ValidateAsync(tablet));
     }
 
     [Fact]

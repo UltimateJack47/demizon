@@ -1,5 +1,6 @@
 using Demizon.Common;
 using Demizon.Common.Exceptions;
+using Demizon.Core.Services.Authentication;
 using Demizon.Core.Services.Member;
 using Demizon.Dal;
 using Demizon.Dal.Entities;
@@ -153,6 +154,96 @@ public class MemberServiceTests : IAsyncDisposable
         Assert.Equal("refresh-token-123", updated.GoogleRefreshToken);
         Assert.Equal("primary", updated.GoogleCalendarId);
         Assert.NotNull(updated.GoogleConnectedAt);
+    }
+
+    // ---------------------------------------------------------------- změna hesla
+
+    private async Task<int> ValidTokensAsync(int memberId)
+    {
+        await using var db = _fixture.NewContext();
+        return await db.RefreshTokens.CountAsync(t => t.MemberId == memberId && !t.IsRevoked);
+    }
+
+    private async Task<string> StoredHashAsync(int memberId)
+    {
+        await using var db = _fixture.NewContext();
+        return await db.Members.Where(m => m.Id == memberId).Select(m => m.PasswordHash).SingleAsync();
+    }
+
+    /// <summary>What a form sends: a detached entity, the hash only when a new password was typed.</summary>
+    private static Member FromForm(int id, string login, string? newHash, string name = "Novy")
+    {
+        var member = TestData.Member(login, name);
+        member.Id = id;
+        member.PasswordHash = newHash!;
+        return member;
+    }
+
+    private async Task<Member> SeedWithTokensAsync(string login)
+    {
+        await using var db = _fixture.NewContext();
+        var member = await TestData.SeedMemberAsync(db, login);
+        var tokens = new RefreshTokenService(db);
+        await tokens.CreateAsync(member.Id, 30);
+        await tokens.CreateAsync(member.Id, 30);
+        return member;
+    }
+
+    [Fact]
+    public async Task UpdateAsync_se_zmenou_hesla_zrusi_vsechny_refresh_tokeny_jen_tomu_clenovi()
+    {
+        var member = await SeedWithTokensAsync("meni-heslo");
+        var other = await SeedWithTokensAsync("jiny");
+
+        await using var db = _fixture.NewContext();
+        await CreateService(db).UpdateAsync(member.Id, FromForm(member.Id, "meni-heslo", "new-hash"));
+
+        Assert.Equal("new-hash", await StoredHashAsync(member.Id));
+        Assert.Equal(0, await ValidTokensAsync(member.Id));
+        Assert.Equal(2, await ValidTokensAsync(other.Id));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_bez_noveho_hesla_necha_heslo_i_refresh_tokeny()
+    {
+        var member = await SeedWithTokensAsync("bez-zmeny");
+        var hash = await StoredHashAsync(member.Id);
+
+        await using var db = _fixture.NewContext();
+        await CreateService(db).UpdateAsync(member.Id, FromForm(member.Id, "bez-zmeny", newHash: null));
+
+        Assert.Equal(hash, await StoredHashAsync(member.Id));
+        Assert.Equal(2, await ValidTokensAsync(member.Id));
+    }
+
+    /// <summary>A Blazor circuit keeps one context, so it may still track the hash from before the change.</summary>
+    [Fact]
+    public async Task UpdateAsync_ze_starsiho_kontextu_nevrati_puvodni_heslo()
+    {
+        var member = await SeedWithTokensAsync("dva-okruhy");
+        await using var openPage = _fixture.NewContext();
+        await openPage.Members.SingleAsync(m => m.Id == member.Id);
+
+        await using var elsewhere = _fixture.NewContext();
+        await CreateService(elsewhere).UpdateAsync(member.Id, FromForm(member.Id, "dva-okruhy", "new-hash"));
+        await CreateService(openPage).UpdateAsync(member.Id, FromForm(member.Id, "dva-okruhy", null, "Upraveno"));
+
+        Assert.Equal("new-hash", await StoredHashAsync(member.Id));
+        await using var verify = _fixture.NewContext();
+        Assert.Equal("Upraveno", (await verify.Members.SingleAsync(m => m.Id == member.Id)).Name);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ktery_se_neulozi_necha_refresh_tokeny_platne()
+    {
+        var member = await SeedWithTokensAsync("neulozeno");
+
+        await using var db = _fixture.NewContext();
+        await Assert.ThrowsAnyAsync<Exception>(() => CreateService(db).UpdateAsync(
+            member.Id, FromForm(member.Id, "neulozeno", "new-hash", name: null!)));
+
+        Assert.NotEqual("new-hash", await StoredHashAsync(member.Id));
+        Assert.Equal(2, await ValidTokensAsync(member.Id));
     }
 
     [Fact]

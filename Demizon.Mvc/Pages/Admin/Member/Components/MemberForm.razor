@@ -3,6 +3,7 @@
 @using Demizon.Core.Services.Member
 @using Demizon.Dal.Entities
 @using Demizon.Mvc.Helpers
+@using Demizon.Mvc.Services.Authentication
 @using Demizon.Common.Configuration
 @using Microsoft.Extensions.Options
 @using Demizon.Mvc.ViewModels
@@ -44,7 +45,8 @@
                                       Variant="Variant.Outlined" Margin="Margin.Dense"
                                       InputType="@_passwordInput" Adornment="Adornment.End"
                                       AdornmentIcon="@_passwordInputIcon" OnAdornmentClick="ChangeIsShow"
-                                      Required="@(!IsUpdate)" RequiredError="Heslo je povinné!"/>
+                                      Required="@(!IsUpdate)" RequiredError="Heslo je povinné!"
+                                      Validation="@((Func<string?, string?>)ValidatePassword)"/>
                     </MudItem>
                     <MudItem xs="12">
                         <MudTextField @bind-Value="_passwordConfirm" T="string"
@@ -153,6 +155,7 @@
     [Inject] IMemberService MemberService { get; set; } = null!;
     [Inject] private IFileUploadService FileUploadService { get; set; } = null!;
     [Inject] private ISnackbar Snackbar { get; set; } = null!;
+    [Inject] private IJSRuntime JS { get; set; } = null!;
     [Inject] private IOptionsSnapshot<UploadSettings> UploadOptions { get; set; } = null!;
 
     [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
@@ -173,6 +176,10 @@
         !string.IsNullOrEmpty(Model.Password) &&
         !string.IsNullOrEmpty(_passwordConfirm) &&
         Model.Password != _passwordConfirm;
+
+    /// <summary>Empty is fine here: an update keeps the stored password, a new member is covered by Required.</summary>
+    private static string? ValidatePassword(string? password) =>
+        string.IsNullOrEmpty(password) ? null : ValidationHelpers.ValidateNewPassword(password);
 
     private IBrowserFile? File { get; set; }
 
@@ -285,6 +292,9 @@
 
             Snackbar.Add(IsUpdate ? "Člen byl upraven." : "Člen byl vytvořen.", Severity.Success);
             MudDialog.Close(DialogResult.Ok(true));
+
+            if (IsUpdate && Model.Id == LoggedUser.Id && !Model.IsExternal && !string.IsNullOrEmpty(Model.Password))
+                await JS.SignInAgainAsync((await AuthenticationState!).User, Model.Login, Model.Password);
         }
         catch (Exception)
         {

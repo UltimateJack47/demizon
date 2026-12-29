@@ -1,8 +1,11 @@
 using CryptoHelper;
+using Demizon.Contracts.Auth;
 using Demizon.Contracts.Members;
 using Demizon.Core.Services.Member;
 using Demizon.Mvc.Extensions;
+using Demizon.Mvc.Helpers;
 using Demizon.Mvc.Mapping;
+using Demizon.Mvc.Services.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +15,7 @@ namespace Demizon.Mvc.Controllers.Api;
 [ApiController]
 [Route("api/members")]
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
-public class MembersController(IMemberService memberService) : ControllerBase
+public class MembersController(IMemberService memberService, TokenIssuer tokenIssuer) : ControllerBase
 {
     [HttpGet("me")]
     public async Task<ActionResult<MemberProfileDto>> GetMyProfile()
@@ -36,8 +39,11 @@ public class MembersController(IMemberService memberService) : ControllerBase
         return Ok();
     }
 
+    /// <summary>
+    /// The change ends every session of the member including this one, so the response carries new tokens.
+    /// </summary>
     [HttpPut("me/password")]
-    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
+    public async Task<ActionResult<TokenResponse>> ChangePassword([FromBody] ChangePasswordRequest request)
     {
         var memberId = User.GetMemberId();
         var member = await memberService.GetOneAsync(memberId);
@@ -45,11 +51,13 @@ public class MembersController(IMemberService memberService) : ControllerBase
         if (!PasswordHasher.VerifyHashedPassword(member.PasswordHash, request.CurrentPassword))
             return BadRequest(new { error = "Nesprávné aktuální heslo." });
 
-        if (string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 4)
-            return BadRequest(new { error = "Nové heslo musí mít alespoň 4 znaky." });
+        if (ValidationHelpers.ValidateNewPassword(request.NewPassword) is { } passwordError)
+            return BadRequest(new { error = passwordError });
 
         member.PasswordHash = PasswordHasher.HashPassword(request.NewPassword);
         await memberService.UpdateAsync(memberId, member);
-        return Ok();
+
+        var tokens = await tokenIssuer.IssueAsync(member);
+        return tokens is null ? Unauthorized(new { error = "Invalid credentials." }) : Ok(tokens);
     }
 }

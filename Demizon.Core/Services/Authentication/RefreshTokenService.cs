@@ -14,20 +14,11 @@ public class RefreshTokenService(DemizonContext db)
 
     /// <summary>
     /// Vygeneruje nový refresh token, uloží jeho hash do DB a vrátí raw hodnotu pro klienta.
-    /// Operace revokace + vytvoření je atomická díky transakci.
+    /// Ostatních tokenů člena se nedotkne: každé zařízení má svůj. Všechny ruší až změna hesla
+    /// (<c>MemberService.UpdateAsync</c>).
     /// </summary>
     public async Task<string> CreateAsync(int memberId, int expirationDays)
     {
-        await using var tx = await db.Database.BeginTransactionAsync();
-
-        // Odvoláme staré tokeny tohoto člena (jen platné)
-        var oldTokens = await db.RefreshTokens
-            .Where(t => t.MemberId == memberId && !t.IsRevoked && t.ExpiresAt > DateTime.UtcNow)
-            .ToListAsync();
-
-        foreach (var old in oldTokens)
-            old.IsRevoked = true;
-
         var rawToken = GenerateSecureToken();
         var tokenHash = PasswordHasher.HashPassword(rawToken);
 
@@ -41,7 +32,6 @@ public class RefreshTokenService(DemizonContext db)
         });
 
         await db.SaveChangesAsync();
-        await tx.CommitAsync();
         return rawToken;
     }
 
