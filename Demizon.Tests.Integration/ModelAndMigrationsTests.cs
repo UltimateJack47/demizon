@@ -153,6 +153,47 @@ public class ModelAndMigrationsTests : IAsyncDisposable
         Assert.Null(stored.CostumeNote);
     }
 
+    /// <summary>Přibude jen tabulka programu: ostatní tabulky mají stejnou definici i stejné řádky.</summary>
+    [Fact]
+    public async Task Migrace_programu_prida_jen_svoji_tabulku_a_data_necha()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<DemizonContext>().UseSqlite(connection).Options;
+        await using var db = new DemizonContext(options);
+        var migrator = db.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("20261229171144_AddEventInstructions");
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO Members (Id, Name, Surname, Login, PasswordHash, Gender, IsVisible,
+                                 IsAttendanceVisible, IsDancer, IsMusician, IsExternal)
+            VALUES (1, 'A', 'Clen', 'clen', 'x', 'Male', 0, 1, 0, 0, 0);
+            INSERT INTO Events (Id, Name, DateFrom, DateTo, IsPublic, CreatedAt, MeetingPlace)
+            VALUES (1, 'Hody', '2026-06-01 18:00:00', '2026-06-01 21:00:00', 1, '2026-01-01 00:00:00', 'U sokolovny');
+            INSERT INTO Dances (Id, Name, IsVisible) VALUES (1, 'Verbuňk', 1);
+            INSERT INTO Attendances (MemberId, EventId, Date, Status, LastUpdated)
+            VALUES (1, 1, '2026-06-01 00:00:00', 1, '2026-01-01 00:00:00');
+            """);
+        var schemaBefore = await SchemaAsync(db);
+        Assert.DoesNotContain(schemaBefore, s => s.Contains("EventProgramItems"));
+
+        await migrator.MigrateAsync();
+
+        var added = (await SchemaAsync(db)).Except(schemaBefore).ToList();
+        Assert.Equal(3, added.Count); // tabulka a dva indexy cizích klíčů
+        Assert.All(added, s => Assert.Contains("EventProgramItems", s));
+        Assert.Empty(schemaBefore.Except(await SchemaAsync(db)));
+
+        var ev = await db.Events.Include(e => e.Attendances).SingleAsync();
+        Assert.Equal(("Hody", "U sokolovny"), (ev.Name, ev.MeetingPlace));
+        Assert.Single(ev.Attendances);
+        Assert.Equal("Verbuňk", (await db.Dances.SingleAsync()).Name);
+        Assert.Empty(await db.EventProgramItems.ToListAsync());
+    }
+
+    private static Task<List<string>> SchemaAsync(DemizonContext db) =>
+        db.Database.SqlQueryRaw<string>("SELECT sql AS Value FROM sqlite_master WHERE sql IS NOT NULL").ToListAsync();
+
     // ---------------------------------------------------------------- chování schématu
 
     [Fact]

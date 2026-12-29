@@ -15,6 +15,7 @@ export 'dance.dart';
 export 'dance_document.dart';
 export 'event.dart';
 export 'event_attendees.dart';
+export 'event_program.dart';
 export 'event_requests.dart';
 export 'gallery_photo.dart';
 export 'member_attendance_stat.dart';

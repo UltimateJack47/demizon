@@ -18,6 +18,11 @@ public static class ContractMappingExtensions
         new(m.MemberId, m.FullName, m.Section.ToString().ToLowerInvariant(),
             m.Status?.ToString().ToLowerInvariant(), m.Comment);
 
+    public static EventProgramDto ToDto(this EventProgram p) =>
+        new(p.Version, p.TotalMinutes, p.ItemsWithoutMinutes,
+            p.Items.Select(i => new EventProgramItemDto(
+                i.Kind.ToString().ToLowerInvariant(), i.DanceId, i.Title, i.Note, i.Minutes)).ToList());
+
     public static MemberProfileDto ToProfileDto(this Dal.Entities.Member m) =>
         new(m.Id, m.Name, m.Surname, m.Login, m.Email, m.ToRoleNames(), m.Gender.ToString());
 

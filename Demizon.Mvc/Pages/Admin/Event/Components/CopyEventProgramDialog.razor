@@ -1,0 +1,30 @@
+@using Demizon.Core.Services.Event
+
+<MudDialog Style="min-width: min(480px, calc(100vw - 32px))">
+    <DialogContent>
+        @if (Events.Count == 0)
+        {
+            <MudText>Žádná jiná akce program nemá.</MudText>
+        }
+        else
+        {
+            <MudList T="int" Dense="true" Style="max-height: 60vh; overflow-y: auto;">
+                @foreach (var ev in Events)
+                {
+                    <MudListItem @key="ev.Id" T="int" OnClick="() => MudDialog.Close(DialogResult.Ok(ev.Id))">
+                        @($"{ev.DateFrom:d. M. yyyy} – {ev.Name}")
+                    </MudListItem>
+                }
+            </MudList>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Zpět</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public IReadOnlyList<EventWithProgram> Events { get; set; } = [];
+}

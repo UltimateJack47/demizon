@@ -45,7 +45,7 @@ public sealed class EventWorkflow(
         }
     }
 
-    /// <summary>Smaže akci s docházkou a potom její události v Google Calendar členů.</summary>
+    /// <summary>Smaže akci s docházkou a programem a potom její události v Google Calendar členů.</summary>
     public async Task<Result> DeleteAsync(int eventId)
     {
         var calendarAttendances = await GetCalendarAttendancesAsync(eventId);
@@ -54,6 +54,7 @@ public sealed class EventWorkflow(
         await using (var transaction = await db.Database.BeginTransactionAsync())
         {
             await DeleteAttendancesForEventAsync(eventId);
+            await db.EventProgramItems.Where(i => i.EventId == eventId).ExecuteDeleteAsync();
 
             var deleted = await events.DeleteAsync(eventId);
             if (!deleted.IsSuccess)

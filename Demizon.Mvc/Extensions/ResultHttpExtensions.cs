@@ -40,6 +40,7 @@ public static class ResultHttpExtensions
         // 400, ne 409: mobilní klienti už dnes umí u 400 zobrazit text ze
         // serveru, a právě u zamítnutí (kvóta, limit) je ten text to podstatné.
         ResultErrorKind.Rejected => new BadRequestObjectResult(new { error }),
+        ResultErrorKind.Conflict => new ConflictObjectResult(new { error }),
         _ => new ObjectResult(new { error }) { StatusCode = StatusCodes.Status500InternalServerError },
     };
 }

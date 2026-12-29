@@ -8,6 +8,7 @@ public class DemizonContext(DbContextOptions options) : DbContext(options)
 {
     public DbSet<Setting> Settings { get; set; } = null!;
     public DbSet<Event> Events { get; set; } = null!;
+    public DbSet<EventProgramItem> EventProgramItems { get; set; } = null!;
     public DbSet<Member> Members { get; set; } = null!;
     public DbSet<MemberRole> MemberRoles { get; set; } = null!;
     public DbSet<File> Files { get; set; } = null!;
@@ -81,6 +82,16 @@ public class DemizonContext(DbContextOptions options) : DbContext(options)
             b.Property(s => s.DateTo).IsRequired();
             b.Property(s => s.Recurrence).HasConversion<string>().HasDefaultValue(RecurrenceType.None);
             b.Property(s => s.IsCancelled).HasDefaultValue(false).IsRequired();
+        });
+
+        modelBuilder.Entity<EventProgramItem>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20).IsRequired();
+            b.Property(x => x.Title).HasMaxLength(EventProgramTitleMaxLength).IsRequired();
+            b.Property(x => x.Note).HasMaxLength(EventProgramNoteMaxLength);
+            b.HasOne<Event>().WithMany().HasForeignKey(x => x.EventId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.Dance).WithMany().HasForeignKey(x => x.DanceId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<File>(b =>
@@ -372,6 +383,8 @@ public class DemizonContext(DbContextOptions options) : DbContext(options)
     }
 
     public const int RehearsalCancellationReasonMaxLength = 200;
+    public const int EventProgramTitleMaxLength = 200;
+    public const int EventProgramNoteMaxLength = 500;
     public const int CostumeNameMaxLength = 100;
     public const int CostumeCodeMaxLength = 32;
     public const int CostumeTextMaxLength = 1000;

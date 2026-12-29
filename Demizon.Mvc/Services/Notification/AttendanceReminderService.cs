@@ -150,15 +150,16 @@ public sealed class AttendanceReminderService(
     /// Web Push + FCM fan-out to a single member.
     /// Returns <c>true</c> if the member had at least one notification channel (subscription or device token).
     /// </summary>
+    /// <param name="url">Page the web push opens, <c>null</c> = attendance. Mobile navigates by <paramref name="data"/>.</param>
     public async Task<bool> SendToMemberAsync(
         int memberId, string title, string body,
-        Dictionary<string, string>? data, CancellationToken ct = default)
+        Dictionary<string, string>? data, CancellationToken ct = default, string? url = null)
     {
         var memberSubs = await subscriptionService.GetByMemberAsync(memberId);
         var reachedByAny = false;
         foreach (var sub in memberSubs)
         {
-            await webPush.SendAsync(sub, title, body);
+            await webPush.SendAsync(sub, title, body, url);
             reachedByAny = true;
         }
 

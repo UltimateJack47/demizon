@@ -19,6 +19,8 @@ import '../features/dances/dances_screen.dart';
 import '../features/events/create_event_screen.dart';
 import '../features/events/edit_event_screen.dart';
 import '../features/events/event_detail_screen.dart';
+import '../features/events/event_program_controller.dart';
+import '../features/events/event_program_screen.dart';
 import '../features/events/events_screen.dart';
 import '../features/gallery/gallery_screen.dart';
 import '../features/gallery/photo_viewer_screen.dart';
@@ -172,6 +174,31 @@ final routerProvider = Provider<GoRouter>((ref) {
                                 ? null
                                 : AppRoutes.events,
                         builder: (context, state) => EditEventScreen(
+                          eventId: int.parse(state.pathParameters['id']!),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'program',
+                        // `PopScope` by nezachytil přepnutí tabu ani klepnutí na notifikaci.
+                        onExit: (context, state) {
+                          final draft = programDraftProvider(int.parse(state.pathParameters['id']!));
+                          // Odhlášení se ptát nesmí, úpravy už stejně nejde uložit.
+                          if (!ref.read(authControllerProvider).isAuthenticated) return true;
+
+                          final current = ref.read(draft);
+                          if (current == null) return true;
+                          if (!current.isChanged) {
+                            // Zavře i otevřený dialog položky.
+                            ref.read(draft.notifier).state = null;
+                            return true;
+                          }
+                          return confirmDiscardProgram(context).then((discard) {
+                            // Po přepnutí tabu zůstává obrazovka naživu i s úpravami.
+                            if (discard) ref.read(draft.notifier).state = null;
+                            return discard;
+                          });
+                        },
+                        builder: (context, state) => EventProgramScreen(
                           eventId: int.parse(state.pathParameters['id']!),
                         ),
                       ),

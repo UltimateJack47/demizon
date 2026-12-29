@@ -14,7 +14,7 @@
 
 | | Stav |
 |---|---|
-| Testy | **860** — 430 unit + 298 integration + 132 E2E; Flutter 167 (2026-12-29 zelené) |
+| Testy | **956** — 464 unit + 327 integration + 165 E2E; Flutter 226 (2026-12-29 zelené) |
 | CI | [`test.yml`](../.github/workflows/test.yml) — tři úlohy: `Demizon.Backend.slnf`, `Demizon.E2E.slnf` a Flutter |
 | Docker image | 30 MB publish payload, 190 MB image (`aspnet:10.0-alpine` + ICU + tzdata, stejný base jako mru.sk) |
 
@@ -245,9 +245,10 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
 - [x] Připomínky docházky nechodí externistům ani skrytým členům, člen bez odpovědi na akci není „ne“ a součty
       v tabulce sedí s obsazením akce (2026-12-29).
 - [x] Změna hesla vypne upozornění na odhlášených zařízeních (2026-12-29): [`notifications.md`](notifications.md).
-- [ ] Program vystoupení: pořadí tanců u akce, v mobilu i k tisku.
-      Naplánováno 2026-12-29: [`program-vystoupeni`](features/program-vystoupeni/README.md).
-- [ ] Oznámení souboru: zpráva všem, notifikace a seznam. Začít až po sloučení programu vystoupení.
+- [x] Program vystoupení: pořadí tanců u akce na webu, v mobilu i bez signálu a k tisku (2026-12-29):
+      [`program-vystoupeni`](features/program-vystoupeni/README.md). Na telefonu ověřit spolu s B.
+- [ ] Noty u tanců (ABC notace), nejdřív web: [`noty`](features/noty/README.md).
+- [ ] Oznámení souboru: zpráva všem, notifikace a seznam. Program vystoupení už je sloučený, jde začít.
       Naplánováno 2026-12-29: [`oznameni`](features/oznameni/README.md).
 
 Další nápady bez termínu: odběr kalendáře (.ics), prezenčka, poptávka vystoupení a nábor, kdo co tančí.

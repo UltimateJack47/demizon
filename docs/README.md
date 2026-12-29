@@ -57,7 +57,8 @@ soubor vypadá jako chybějící práce — což je horší než žádný.
 | [`features/krojarka/`](features/krojarka/README.md) | ✅ v kódu — inventář krojů, QR štítky, předávky s fotkou a potvrzením příjemce, údržba, inventura. Flutter čeká na telefon. |
 | [`features/profilovky/`](features/profilovky/README.md) | ✅ v kódu — interní a veřejná fotka člena, správa v profilu a ve formuláři člena. Jen web. |
 | [`features/pokyny-a-obsazeni/`](features/pokyny-a-obsazeni/README.md) | ✅ v kódu — sraz a kroj u akce, obsazení po skupinách, vůdce spravuje akce. Flutter čeká na telefon. |
-| [`features/program-vystoupeni/`](features/program-vystoupeni/README.md) | 📝 naplánováno — pořadí tanců u akce, web s tiskem a mobil i bez signálu. |
+| [`features/program-vystoupeni/`](features/program-vystoupeni/README.md) | ✅ hotové — pořadí tanců u akce, web s tiskem a mobil i bez signálu. |
+| [`features/noty/`](features/noty/README.md) | 🟡 ve vývoji — noty u tanců v ABC notaci, nejdřív web. |
 | [`features/oznameni/`](features/oznameni/README.md) | 📝 naplánováno — zpráva vedení všem členům, upozornění, seznam a přehled, kdo nečetl. |
 
 ## Uzavřené featury

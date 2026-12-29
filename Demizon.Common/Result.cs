@@ -23,6 +23,9 @@ public enum ResultErrorKind
     /// velikosti, validace. → HTTP 4xx, a text se mu má zobrazit.
     /// </summary>
     Rejected = 3,
+
+    /// <summary>Uložený stav mezitím změnil někdo jiný, volající má načíst nový. → HTTP 409.</summary>
+    Conflict = 4,
 }
 
 /// <summary>
@@ -57,6 +60,8 @@ public sealed class Result<T>
     public static Result<T> NotFound(string error) => Fail(error, ResultErrorKind.NotFound);
 
     public static Result<T> Rejected(string error) => Fail(error, ResultErrorKind.Rejected);
+
+    public static Result<T> Conflict(string error) => Fail(error, ResultErrorKind.Conflict);
 }
 
 /// <summary>
@@ -83,4 +88,6 @@ public sealed class Result
     public static Result NotFound(string error) => Fail(error, ResultErrorKind.NotFound);
 
     public static Result Rejected(string error) => Fail(error, ResultErrorKind.Rejected);
+
+    public static Result Conflict(string error) => Fail(error, ResultErrorKind.Conflict);
 }

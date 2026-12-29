@@ -32,6 +32,7 @@ public sealed class RehearsalWorkflow(
     IMemberService members,
     AttendanceReminderService sender,
     IOptions<GoogleCalendarSettings> calendarOptions,
+    TimeProvider timeProvider,
     ILogger<RehearsalWorkflow> logger)
 {
     /// <summary>Stejný název jako při vyplnění docházky (API i Blazor).</summary>
@@ -143,6 +144,34 @@ public sealed class RehearsalWorkflow(
 
         return await SendEventPushAsync(
             eventId, "Změna akce", EventChangedBody(ev), NotificationType.EventChanged, ct);
+    }
+
+    /// <summary>
+    /// Ruční push „podívej se na program“ členům, kteří na akci nemají „ne“. Na rozdíl od
+    /// <see cref="NotifyEventChangedAsync"/> jde poslat i během akce, program se mění na místě.
+    /// </summary>
+    /// <returns>Kolik členů push opravdu dostalo (měli zařízení).</returns>
+    public async Task<Result<int>> NotifyEventProgramAsync(int eventId, CancellationToken ct = default)
+    {
+        var ev = await db.Events.AsNoTracking().FirstOrDefaultAsync(e => e.Id == eventId, ct);
+        if (ev is null)
+            return Result<int>.NotFound("Akce nebyla nalezena.");
+        if (ev.IsCancelled)
+            return Result<int>.Rejected("Akce je zrušená.");
+
+        // Časy akce jsou místní. Akce bez času má začátek i konec v 0:00 a trvá do konce posledního dne.
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(calendarOptions.Value.TimeZone);
+        var now = TimeZoneInfo.ConvertTimeFromUtc(timeProvider.GetUtcNow().UtcDateTime, timeZone);
+        var hasTime = ev.DateFrom.TimeOfDay != TimeSpan.Zero || ev.DateTo.TimeOfDay != TimeSpan.Zero;
+        if ((hasTime ? ev.DateTo : ev.DateTo.AddDays(1)) <= now)
+            return Result<int>.Rejected("Akce už proběhla.");
+
+        if (!await db.EventProgramItems.AnyAsync(i => i.EventId == eventId, ct))
+            return Result<int>.Rejected("Program je prázdný.");
+
+        return Result<int>.Ok(await SendEventPushAsync(
+            eventId, "Program akce", $"{ev.Name} – {ev.DateFrom:d. M. yyyy}", NotificationType.EventChanged, ct,
+            opensProgram: true));
     }
 
     internal static string EventChangedBody(Event ev)
@@ -302,7 +331,8 @@ public sealed class RehearsalWorkflow(
     }
 
     private async Task<int> SendEventPushAsync(
-        int eventId, string title, string body, NotificationType type, CancellationToken ct)
+        int eventId, string title, string body, NotificationType type, CancellationToken ct,
+        bool opensProgram = false)
     {
         var declined = await db.Attendances
             .Where(a => a.EventId == eventId && a.Status == AttendanceStatus.No)
@@ -314,6 +344,13 @@ public sealed class RehearsalWorkflow(
             .ToListAsync(ct);
 
         var data = new Dictionary<string, string> { ["eventId"] = eventId.ToString() };
+        string? url = null;
+        if (opensProgram)
+        {
+            data["program"] = "true";
+            url = $"/Events/Detail/{eventId}/Program";
+        }
+
         return await SendAsync(recipients, title, body, data,
             memberId => new SentNotification
             {
@@ -321,12 +358,12 @@ public sealed class RehearsalWorkflow(
                 EventId = eventId,
                 NotificationType = type,
                 SentAt = DateTime.UtcNow,
-            }, ct);
+            }, ct, url);
     }
 
     private async Task<int> SendAsync(
         IReadOnlyList<int> recipients, string title, string body, Dictionary<string, string> data,
-        Func<int, SentNotification> record, CancellationToken ct)
+        Func<int, SentNotification> record, CancellationToken ct, string? url = null)
     {
         // Zrušení nebo úprava už jsou uložené. Selhání pushe je nesmí vrátit jako chybu,
         // admin by to zkusil znovu a u zrušení narazil na „už zrušeno“.
@@ -335,7 +372,7 @@ public sealed class RehearsalWorkflow(
         {
             foreach (var memberId in recipients)
             {
-                if (await sender.SendToMemberAsync(memberId, title, body, data, ct))
+                if (await sender.SendToMemberAsync(memberId, title, body, data, ct, url))
                     reached++;
                 db.SentNotifications.Add(record(memberId));
             }
