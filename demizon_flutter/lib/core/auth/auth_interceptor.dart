@@ -3,6 +3,10 @@ import 'package:dio/dio.dart';
 import '../../models/models.dart';
 import 'token_storage.dart';
 
+/// Server refresh token odmítl (neplatný, prošlý, zrušený člen). Výpadek sítě, 429 ani chyba serveru
+/// session nekončí: token je dál platný a obnova se zkusí znovu při dalším requestu.
+bool isRefreshRejected(DioException error) => error.response?.statusCode == 401;
+
 /// Připojuje `Bearer` token a stará se o jeho obnovu — protějšek
 /// `Demizon.Maui/Services/AuthHandler.cs`.
 ///
@@ -38,7 +42,7 @@ class AuthInterceptor extends Interceptor {
   final TokenStorage _tokenStorage;
   final Dio _refreshDio;
 
-  /// Volá se, když refresh selhal a session je nenávratně pryč. V MAUI tuhle
+  /// Volá se, když server refresh token odmítl a session je nenávratně pryč. V MAUI tuhle
   /// roli plnilo `NavigateToLogin()` uvnitř handleru; tady o navigaci
   /// rozhoduje volající (`authControllerProvider`).
   final void Function()? onSessionExpired;
@@ -116,7 +120,7 @@ class AuthInterceptor extends Interceptor {
   }
 
   /// Obnoví token. Souběžná volání sdílejí jeden probíhající pokus.
-  /// Vrací nový access token, nebo `null`, pokud session skončila.
+  /// Vrací nový access token, nebo `null`, když se obnova nepovedla.
   Future<String?> _refreshToken({bool force = false}) {
     final inFlight = _refreshInFlight;
     if (inFlight != null) return inFlight;
@@ -145,19 +149,15 @@ class AuthInterceptor extends Interceptor {
       );
 
       final data = response.data;
-      if (data == null) {
-        await _endSession();
-        return null;
-      }
+      if (data == null) return null;
 
       final tokens = TokenResponse.fromJson(data);
       await _tokenStorage.saveTokens(tokens, login ?? '');
       return tokens.token;
-    } on DioException {
-      await _endSession();
+    } on DioException catch (e) {
+      if (isRefreshRejected(e)) await _endSession();
       return null;
     } on FormatException {
-      await _endSession();
       return null;
     }
   }

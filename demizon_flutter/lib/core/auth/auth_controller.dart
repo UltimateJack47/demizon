@@ -9,6 +9,7 @@ import '../formatting.dart';
 import '../invalidation.dart';
 import '../notifications/notification_navigation.dart';
 import '../providers.dart';
+import 'auth_interceptor.dart';
 import 'token_storage.dart';
 
 /// Stav přihlášení a operace nad ním — protějšek `LoginViewModel.LoginAsync`,
@@ -105,7 +106,7 @@ class AuthController extends AsyncNotifier<AuthState> {
 
   @override
   Future<AuthState> build() async {
-    // Refresh v interceptoru selhal → session končí i tady.
+    // Server refresh token odmítl → session končí i tady.
     final subscription = ref.watch(sessionExpiredProvider).stream.listen((_) {
       ref.read(notificationNavigationProvider).reset();
       state = const AsyncData(Unauthenticated());
@@ -128,11 +129,15 @@ class AuthController extends AsyncNotifier<AuthState> {
       if (refreshToken == null) return const Unauthenticated();
 
       final login = await _tokens.login;
-      final response = await ref
-          .read(apiClientProvider)
-          .refresh(RefreshRequest(refreshToken: refreshToken));
-
-      await _tokens.saveTokens(response, login ?? '');
+      try {
+        final response = await ref
+            .read(apiClientProvider)
+            .refresh(RefreshRequest(refreshToken: refreshToken));
+        await _tokens.saveTokens(response, login ?? '');
+      } on DioException catch (e) {
+        // Start bez spojení: člen zůstává přihlášený, token obnoví až první úspěšný request.
+        if (isRefreshRejected(e)) rethrow;
+      }
       return await _authenticatedFromStorage();
     } catch (_) {
       // MAUI zde rovněž jen vyčistilo úložiště a zůstalo na přihlášení.
