@@ -23,7 +23,9 @@ public class AuditSaveChangesInterceptor(
     // Vlastnosti obsahující citlivá data – vyloučeny z audit logu
     private static readonly HashSet<string> SensitiveProperties = new(StringComparer.OrdinalIgnoreCase)
     {
-        "PasswordHash", "TokenHash"
+        nameof(Member.PasswordHash), nameof(RefreshToken.TokenHash),
+        nameof(Member.GoogleRefreshToken), nameof(Member.CostumeQrToken),
+        nameof(PushSubscription.Endpoint), nameof(PushSubscription.Auth),
     };
 
     /// <summary>

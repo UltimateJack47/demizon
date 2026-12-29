@@ -125,6 +125,40 @@ public class AuditInterceptorTests : IAsyncDisposable
         Assert.DoesNotContain("PasswordHash", entry.NewValues);
     }
 
+    [Fact]
+    public async Task Audit_clena_neobsahuje_Google_ani_QR_token()
+    {
+        await using var db = _fixture.NewContext();
+        var member = TestData.Member();
+        member.GoogleRefreshToken = "tajny-google-1";
+        member.CostumeQrToken = "tajny-qr-1";
+        db.Members.Add(member);
+        await db.SaveChangesAsync();
+        member.GoogleRefreshToken = "tajny-google-2";
+        member.CostumeQrToken = "tajny-qr-2";
+        await db.SaveChangesAsync();
+
+        var entries = await ReadAuditAsync(nameof(Member));
+        Assert.Equal(2, entries.Count);
+        Assert.All(entries, e => Assert.DoesNotContain("tajny", e.OldValues + e.NewValues));
+    }
+
+    /// <summary>The endpoint alone lets its holder reach the browser, <c>Auth</c> is the key messages are encrypted with.</summary>
+    [Fact]
+    public async Task Audit_push_odberu_neobsahuje_adresu_ani_klic()
+    {
+        await using var db = _fixture.NewContext();
+        var member = await TestData.SeedMemberAsync(db);
+        db.PushSubscriptions.Add(new PushSubscription
+        {
+            MemberId = member.Id, Endpoint = "https://push.test/tajny", P256dh = "verejny-klic", Auth = "tajny",
+        });
+        await db.SaveChangesAsync();
+
+        var entry = Assert.Single(await ReadAuditAsync(nameof(PushSubscription)));
+        Assert.DoesNotContain("tajny", entry.NewValues);
+    }
+
     /// <summary>
     /// RefreshToken je na whitelistu vyloučených entit — high-volume noise pro Stardust disk.
     /// </summary>
