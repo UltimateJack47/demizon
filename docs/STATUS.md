@@ -14,7 +14,7 @@
 
 | | Stav |
 |---|---|
-| Testy | **779** — 376 unit + 294 integration + 109 E2E; Flutter 158 (2026-12-29 zelené) |
+| Testy | **799** — 394 unit + 294 integration + 111 E2E; Flutter 158 (2026-12-29 zelené) |
 | CI | [`test.yml`](../.github/workflows/test.yml) — tři úlohy: `Demizon.Backend.slnf`, `Demizon.E2E.slnf` a Flutter |
 | Docker image | 30 MB publish payload, 190 MB image (`aspnet:10.0-alpine` + ICU + tzdata, stejný base jako mru.sk) |
 
@@ -240,8 +240,7 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
       Další drobnosti jsou v záznamu auditu, *Odloženo do plánu*.
 - [x] Pokyny k akci (čas a místo srazu, kroj), obsazení akce po skupinách a správa akcí pro vůdce (2026-12-29):
       [`pokyny-a-obsazeni`](features/pokyny-a-obsazeni/README.md). Drobné nálezy jsou v záznamu, *Odloženo do plánu*.
-- [ ] **Docházku kohokoli může na webu změnit každý přihlášený** kliknutím v měsíční tabulce (`MemberAttendance`).
-      Podle [rolí](features/role-clenu/README.md) to smí jen admin a API to tak hlídá. Opravit jako další.
+- [x] Docházku ostatních mění na webu jen admin, vlastní každý (2026-12-29): [role](features/role-clenu/README.md).
 - [ ] Program vystoupení: pořadí tanců u akce, v mobilu i k tisku.
       Naplánováno 2026-12-29: [`program-vystoupeni`](features/program-vystoupeni/README.md).
 - [ ] Oznámení souboru: zpráva všem, notifikace a seznam
