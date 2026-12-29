@@ -144,17 +144,27 @@ public class GoogleTokenRevokedApiTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Smazani_dochazky_projde_a_chyba_se_zaloguje(bool rehearsal)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Smazani_dochazky_projde_a_clen_se_odpoji(bool rehearsal, bool disconnectFails)
     {
         await SeedAttendanceWithEventAsync();
-        if (rehearsal)
+        await using (var db = _factory.NewContext())
         {
-            await using var db = _factory.NewContext();
-            await db.Attendances.ExecuteUpdateAsync(s => s
-                .SetProperty(a => a.EventId, (int?)null)
-                .SetProperty(a => a.Date, new DateTime(2026, 6, 12)));
+            if (rehearsal)
+            {
+                await db.Attendances.ExecuteUpdateAsync(s => s
+                    .SetProperty(a => a.EventId, (int?)null)
+                    .SetProperty(a => a.Date, new DateTime(2026, 6, 12)));
+            }
+
+            if (disconnectFails)
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "CREATE TRIGGER fail_disconnect BEFORE UPDATE ON Members BEGIN SELECT RAISE(ABORT, 'test'); END;");
+            }
         }
 
         var response = await _client.DeleteAsync(rehearsal
@@ -164,6 +174,28 @@ public class GoogleTokenRevokedApiTests : IDisposable
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         await using var verify = _factory.NewContext();
         Assert.Empty(await verify.Attendances.ToListAsync());
-        Assert.Contains(_log.Exceptions, e => e is GoogleTokenRevokedException);
+        var member = await verify.Members.SingleAsync(m => m.Id == _factory.MemberId);
+        Assert.Equal(disconnectFails, member.GoogleRefreshToken is not null);
+        Assert.Equal(!disconnectFails, response.Headers.Contains("X-GCal-Warning"));
+        // Selhané odpojení nesmí zmizet beze stopy.
+        Assert.Equal(disconnectFails, !_log.Exceptions.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Log_o_zruseni_neulozene_udalosti_odpovida_skutecnosti(bool deleteFails)
+    {
+        _http.TokenRevoked = false;
+        _http.DeleteStatus = deleteFails ? HttpStatusCode.InternalServerError : null;
+        _factory.State.FailAttendanceWrites = true;
+
+        await _client.PutAsJsonAsync($"/api/attendances/{_factory.EventId}",
+            new { status = "yes", comment = (string?)null, activityRole = (string?)null });
+
+        Assert.Equal(["POST", "DELETE"], _http.CalendarCalls);
+        Assert.Equal(!deleteFails, _log.Messages.Any(m => m.Text.Contains("zrušena právě vytvořená")));
+        Assert.Equal(deleteFails, _log.Messages.Any(m =>
+            m.Level == LogLevel.Error && m.Text.Contains("nepodařilo zrušit")));
     }
 }

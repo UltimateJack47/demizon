@@ -18,6 +18,9 @@ public sealed class FakeGoogleHttp : HttpClientFactory
 
     public HttpStatusCode CalendarStatus { get; set; } = HttpStatusCode.OK;
 
+    /// <summary>Jiná odpověď jen pro mazání. Null = stejná jako <see cref="CalendarStatus"/>.</summary>
+    public HttpStatusCode? DeleteStatus { get; set; }
+
     /// <summary>Metody volané na kalendáři (bez obnovy tokenu).</summary>
     public List<string> CalendarCalls { get; } = [];
 
@@ -45,9 +48,10 @@ public sealed class FakeGoogleHttp : HttpClientFactory
         }
 
         CalendarCalls.Add(request.Method.Method);
-        return CalendarStatus == HttpStatusCode.OK
+        var status = request.Method == HttpMethod.Delete ? DeleteStatus ?? CalendarStatus : CalendarStatus;
+        return status == HttpStatusCode.OK
             ? Json(HttpStatusCode.OK, """{"id":"google-id-1"}""")
-            : Json(CalendarStatus, """{"error":{"code":0,"message":"test"}}""");
+            : Json(status, """{"error":{"code":0,"message":"test"}}""");
     }
 
     private static HttpResponseMessage Json(HttpStatusCode status, string body) =>

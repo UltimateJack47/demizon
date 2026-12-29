@@ -18,6 +18,9 @@ public sealed class CalendarTestState
     /// <summary>Google odvolal token — služba na to hází vlastní výjimku.</summary>
     public bool ThrowTokenRevoked { get; set; }
 
+    /// <summary>Služba spadne na neočekávané chybě.</summary>
+    public bool ThrowUnexpected { get; set; }
+
     /// <summary><c>DeleteEventAsync</c> vrátí <c>false</c>, událost v kalendáři zůstala.</summary>
     public bool FailCalendarDelete { get; set; }
 
@@ -56,6 +59,7 @@ public sealed class CalendarTestState
 
         CreatedEventId = "gcal-event-1";
         ThrowTokenRevoked = false;
+        ThrowUnexpected = false;
         FailCalendarDelete = false;
         FailAttendanceWrites = false;
         FailClearGoogleEventId = false;

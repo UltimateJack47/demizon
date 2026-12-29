@@ -19,12 +19,19 @@ public sealed class FakeGoogleCalendarService(CalendarTestState state) : IGoogle
         string authorizationCode, CancellationToken ct = default) =>
         Task.FromResult<string?>("fake-refresh-token");
 
+    private void ThrowIfRequested()
+    {
+        if (state.ThrowTokenRevoked)
+            throw new GoogleTokenRevokedException();
+        if (state.ThrowUnexpected)
+            throw new InvalidOperationException("Neočekávaná chyba kalendáře (dvojník).");
+    }
+
     public Task<string?> CreateEventAsync(
         string refreshToken, string calendarId, DateTime dateFrom, DateTime? dateTo,
         string? eventTitle, CancellationToken ct = default)
     {
-        if (state.ThrowTokenRevoked)
-            throw new GoogleTokenRevokedException();
+        ThrowIfRequested();
 
         var id = state.CreatedEventId;
         if (id is not null)
@@ -37,8 +44,7 @@ public sealed class FakeGoogleCalendarService(CalendarTestState state) : IGoogle
         string refreshToken, string calendarId, string googleEventId, DateTime dateFrom,
         DateTime? dateTo, string? eventTitle, CancellationToken ct = default)
     {
-        if (state.ThrowTokenRevoked)
-            throw new GoogleTokenRevokedException();
+        ThrowIfRequested();
 
         return Task.FromResult(true);
     }
@@ -46,8 +52,7 @@ public sealed class FakeGoogleCalendarService(CalendarTestState state) : IGoogle
     public Task<bool> DeleteEventAsync(
         string refreshToken, string calendarId, string googleEventId, CancellationToken ct = default)
     {
-        if (state.ThrowTokenRevoked)
-            throw new GoogleTokenRevokedException();
+        ThrowIfRequested();
 
         if (state.FailCalendarDelete)
             return Task.FromResult(false);
