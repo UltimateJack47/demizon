@@ -49,6 +49,9 @@ public sealed class FakeGoogleCalendarService(CalendarTestState state) : IGoogle
         if (state.ThrowTokenRevoked)
             throw new GoogleTokenRevokedException();
 
+        if (state.FailCalendarDelete)
+            return Task.FromResult(false);
+
         state.RecordDeleted(googleEventId);
         return Task.FromResult(true);
     }

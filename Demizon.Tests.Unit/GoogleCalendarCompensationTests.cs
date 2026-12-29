@@ -122,6 +122,42 @@ public class GoogleCalendarCompensationTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// Událost v kalendáři zůstala. Bez ID by ji už nikdo nedohledal; s ním ji
+    /// příští „nepřijdu“ zkusí smazat znovu.
+    /// </summary>
+    [Theory]
+    [InlineData("event")]
+    [InlineData("event-admin")]
+    [InlineData("rehearsal")]
+    public async Task Neuspesne_smazani_udalosti_necha_ID_v_dochazce(string endpoint)
+    {
+        var url = endpoint switch
+        {
+            "event" => $"/api/attendances/{_factory.EventId}",
+            "event-admin" => $"/api/attendances/{_factory.EventId}/member/{_factory.MemberId}",
+            _ => "/api/attendances/rehearsal?date=2026-06-12",
+        };
+        async Task<Attendance> PutAsync(string status)
+        {
+            var response = await _client.PutAsJsonAsync(
+                url, new { status, comment = (string?)null, activityRole = (string?)null });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            await using var db = _factory.NewContext();
+            return await db.Attendances.AsNoTracking().SingleAsync();
+        }
+
+        await PutAsync("yes");
+        _factory.State.FailCalendarDelete = true;
+        var stored = await PutAsync("no");
+
+        Assert.Equal(AttendanceStatus.No, stored.Status);
+        Assert.Equal("gcal-event-1", stored.GoogleEventId);
+
+        _factory.State.FailCalendarDelete = false;
+        Assert.Null((await PutAsync("no")).GoogleEventId);
+    }
+
+    /// <summary>
     /// Druhý směr: událost je z kalendáře smazaná, ale uložení selže, takže
     /// <c>DiscardPendingChanges</c> vrátí <c>GoogleEventId</c> do řádku. Nová
     /// událost se zakládá <b>jen</b> při prázdném ID, takže bez dorovnání by
