@@ -318,8 +318,8 @@ public partial class MemberAttendance : ComponentBase
         bool isSelf = model.MemberId == LoggedUser.Id;
         AttendanceStatus statusAfterSave = AttendanceStatus.No;
 
-        // AttendanceForm binduje přímo na předaný objekt (@bind-Value="Model.Status")
-        // a vrací tutéž instanci, takže model je po zavření dialogu už přepsaný —
+        // AttendanceForm při potvrzení zapíše do předaného objektu a vrací tutéž
+        // instanci, takže model je po zavření dialogu už přepsaný —
         // a u existující docházky je to zároveň řádek v mřížce. Když se uložení
         // nepovede, musí se zobrazení přebudovat z databáze, jinak by buňka ukazovala
         // hodnotu, která nikde není uložená.

@@ -76,7 +76,7 @@ class MemberAttendanceDetailState {
   final String eventName;
   final DateTime? eventDate;
 
-  /// `"yes"` | `"maybe"` | `"no"`.
+  /// `"yes"` | `"maybe"` | `"no"` | `""` (člen na akci ještě neodpověděl).
   final String status;
   final String? comment;
 
@@ -86,6 +86,7 @@ class MemberAttendanceDetailState {
   final bool isSaving;
 
   bool get isAttending => status == 'yes';
+  bool get hasStatus => status.isNotEmpty;
 
   MemberAttendanceDetailState copyWith({
     String? status,
@@ -156,7 +157,8 @@ class MemberAttendanceDetailController extends AutoDisposeFamilyAsyncNotifier<
     return MemberAttendanceDetailState(
       eventName: event.name,
       eventDate: event.dateFrom,
-      status: attendance.status,
+      // Chybějící odpověď vrací server jako "no" s nulovým id.
+      status: attendance.id == 0 ? '' : attendance.status,
       comment: attendance.comment,
       activityRole: attendance.activityRole,
     );
@@ -187,7 +189,7 @@ class MemberAttendanceDetailController extends AutoDisposeFamilyAsyncNotifier<
   /// `false` = „Nepodařilo se uložit docházku.“
   Future<bool> save() async {
     final current = state.valueOrNull;
-    if (current == null) return false;
+    if (current == null || !current.hasStatus) return false;
 
     state = AsyncData(current.copyWith(isSaving: true));
     try {
