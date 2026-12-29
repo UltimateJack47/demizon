@@ -445,8 +445,9 @@ i všemi ostatními testy a rozbije se až při nasazení. Tenhle test ji zachyt
       a bootstrap endpointu (`SeedEndpointTests`).
       Rate limiting na `/api/auth/token` hlídá `ApiLimitTests` vlastním hostem s nízkým
       limitem (429, limit po IP, obnova tokenu mimo něj); ostatní hosty ho mají zvednutý.
-      Z admin endpointů zbývá docházka člena na akci (`/api/attendances/{eventId}/member/{memberId}`)
-      a nahrání a smazání dokumentu tance (`/api/dances/{id}/documents`).
+      Z admin endpointů zbývá docházka člena na akci (`/api/attendances/{eventId}/member/{memberId}`),
+      nahrání a smazání dokumentu tance (`/api/dances/{id}/documents`) a založení a úprava
+      videa (`/api/videos`).
       > `WebHostCollection` teď serializuje **všechny** třídy nad
       > `WebApplicationFactory` a obě fixture si staví host už v konstruktoru.
       > Hosty se konfigurují proměnnými prostředí **procesu** (`Program.cs` čte
