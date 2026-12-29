@@ -3,6 +3,7 @@
 
 window.demizonPush = {
     vapidPublicKey: null,
+    _ownerKey: 'demizonPushOwner',
 
     // Registruje service worker a vrátí subscription jako JSON string
     async subscribe(vapidPublicKey) {
@@ -33,19 +34,32 @@ window.demizonPush = {
 
     // Odregistruje aktuální subscription
     async unsubscribe() {
-        if (!('serviceWorker' in navigator)) return false;
-        const registration = await navigator.serviceWorker.ready;
-        const subscription = await registration.pushManager.getSubscription();
+        localStorage.removeItem(this._ownerKey);
+        const subscription = await this._currentSubscription();
         if (!subscription) return false;
         return subscription.unsubscribe();
     },
 
     // Zjistí, zda je aktuálně aktivní subscription
     async getSubscription() {
-        if (!('serviceWorker' in navigator)) return null;
-        const registration = await navigator.serviceWorker.ready;
-        const subscription = await registration.pushManager.getSubscription();
+        const subscription = await this._currentSubscription();
         return subscription ? JSON.stringify(subscription) : null;
+    },
+
+    // Komu a s jakým heslem se upozornění v tomhle prohlížeči zapnula, viz PushSubscriptionRestore.razor
+    getOwner() {
+        return JSON.parse(localStorage.getItem(this._ownerKey));
+    },
+
+    setOwner(memberId, fingerprint) {
+        localStorage.setItem(this._ownerKey, JSON.stringify({ memberId, fingerprint }));
+    },
+
+    async _currentSubscription() {
+        if (!('serviceWorker' in navigator)) return null;
+        // Ne .ready: to se bez registrovaného service workeru nikdy nedokončí
+        const registration = await navigator.serviceWorker.getRegistration();
+        return await registration?.pushManager?.getSubscription() ?? null;
     },
 
     // Převod VAPID public key z base64url na Uint8Array

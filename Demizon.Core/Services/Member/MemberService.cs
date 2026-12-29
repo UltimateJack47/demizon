@@ -43,14 +43,18 @@ public class MemberService(DemizonContext demizonContext, ILogger<MemberService>
         var newHash = string.IsNullOrEmpty(updatedMember.PasswordHash) ? storedHash : updatedMember.PasswordHash;
         var passwordChanged = newHash != storedHash;
 
-        // The only place that changes a password, so the refresh tokens are revoked here, together with it.
-        // The cookie and JWT end by themselves, see PasswordFingerprint.
+        // The only place that changes a password, so the refresh tokens are revoked and the push registrations
+        // removed here, together with it. The cookie and JWT end by themselves, see PasswordFingerprint.
         await using var transaction = passwordChanged
             ? await DemizonContext.Database.BeginTransactionAsync()
             : null;
         if (passwordChanged)
         {
             await RefreshTokenService.RevokeAllAsync(DemizonContext, id);
+            // Directly in the database: this context may still track a row that is already gone (Blazor circuit),
+            // and removing such an entity would fail the whole change.
+            await DemizonContext.DeviceTokens.Where(t => t.MemberId == id).ExecuteDeleteAsync();
+            await DemizonContext.PushSubscriptions.Where(s => s.MemberId == id).ExecuteDeleteAsync();
         }
 
         entry.CurrentValues.SetValues(updatedMember);

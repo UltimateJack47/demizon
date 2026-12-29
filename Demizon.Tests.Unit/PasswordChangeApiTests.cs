@@ -212,6 +212,50 @@ public class PasswordChangeApiTests(AuthApiFactory factory)
         await members.UpdateAsync(form.Id, form.ToEntity());
     }
 
+    private async Task<(int Devices, int Browsers)> SeedPushRegistrationsAsync(string login)
+    {
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<DemizonContext>();
+            var memberId = (await db.Members.SingleAsync(m => m.Login == login)).Id;
+            db.DeviceTokens.Add(new DeviceToken { MemberId = memberId, Token = $"fcm-{login}" });
+            db.PushSubscriptions.Add(new PushSubscription
+            {
+                MemberId = memberId, Endpoint = $"https://push.test/{login}", P256dh = "p256dh", Auth = "auth",
+            });
+            await db.SaveChangesAsync();
+        }
+        return await PushRegistrationsAsync(login);
+    }
+
+    private async Task<(int Devices, int Browsers)> PushRegistrationsAsync(string login)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<DemizonContext>();
+        return (await db.DeviceTokens.CountAsync(t => t.Member.Login == login),
+            await db.PushSubscriptions.CountAsync(s => s.Member.Login == login));
+    }
+
+    /// <summary>A signed-out device would otherwise go on receiving the member's notifications.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Zmena_hesla_vypne_upozorneni_jen_tomu_clenovi(bool fromApi)
+    {
+        var login = SeedMember();
+        var other = SeedMember();
+        Assert.Equal((1, 1), await SeedPushRegistrationsAsync(login));
+        Assert.Equal((1, 1), await SeedPushRegistrationsAsync(other));
+
+        if (fromApi)
+            (await ChangePasswordAsync((await LoginAsync(login)).Token, NewPassword)).EnsureSuccessStatusCode();
+        else
+            await SaveFormAsync(login, form => form.Password = NewPassword);
+
+        Assert.Equal((0, 0), await PushRegistrationsAsync(login));
+        Assert.Equal((1, 1), await PushRegistrationsAsync(other));
+    }
+
     [Fact]
     public async Task Opetovne_prihlaseni_po_zmene_na_webu_vrati_na_profil_jen_se_spravnym_heslem()
     {
@@ -308,6 +352,7 @@ public class PasswordChangeApiTests(AuthApiFactory factory)
         var login = SeedMember();
         var tokens = await LoginAsync(login);
         using var browser = await BrowserAsync(login);
+        await SeedPushRegistrationsAsync(login);
 
         await SaveFormAsync(login, form => form.Surname = "Upravene");
         var api = await SendAsync(HttpMethod.Put, "/api/members/me", tokens.Token,
@@ -317,6 +362,7 @@ public class PasswordChangeApiTests(AuthApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, await JwtStatusAsync(tokens.Token));
         Assert.Equal(HttpStatusCode.OK, (await RefreshAsync(tokens.RefreshToken)).StatusCode);
         Assert.True(await IsSignedInAsync(browser));
+        Assert.Equal((1, 1), await PushRegistrationsAsync(login));
         Assert.Equal(HttpStatusCode.OK, (await TryLoginAsync(login, OldPassword)).StatusCode);
     }
 }
