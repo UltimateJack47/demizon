@@ -361,7 +361,7 @@ Zbylé tři nálezy kola 6:
 |---|---|
 | `ServiceExceptionContractTests` | Kontrakt „`CreateAsync`/`DeleteAsync` nikdy nevyhodí výjimku, vždy vrátí `Result`“ — spouští služby nad zavřeným kontextem. Vzniklo z regrese: vyhledání entity vytažené mimo `try` |
 | `SoftDeleteRelationTests` | `Include(a => a.Member)` zahazuje docházku soft-smazaného člena (EF varování 10622), stejný dotaz bez `Include` ji vrátí, `IgnoreQueryFilters` ji vrátí i s `Include`; refresh token smazaného člena se zastaví až o krok dál |
-| `RefreshTokenServiceTests` | Raw token nikdy v DB, jednorázovost (replay ochrana), expirace, revokace, rotace při novém tokenu, rozlišení tokenů se shodným prefixem, FK kaskáda |
+| `RefreshTokenServiceTests` | Raw token nikdy v DB, jednorázovost (replay ochrana), expirace, revokace, nezávislost tokenů více zařízení, rozlišení tokenů se shodným prefixem, FK kaskáda |
 | `AuditInterceptorTests` | `Added`/`Modified`/`Deleted`, neprosakování `PasswordHash`, whitelist (`RefreshToken`/`File`/`DeviceToken`/`SentNotification`), audit neauditující sám sebe, regresní testy k chybám 2 a 3, **selhání dopsání klíčů** (přes `FailAuditFixupInterceptor`) a to že `ExecuteUpdate` audit obchází |
 | `MemberServiceTests` | Soft delete přes globální filtr, historie docházky přežije smazání, `UpdateAsync` nepřepíše Google tokeny, Connect/Disconnect kalendáře |
 | `AttendanceReportServiceTests` | Zkoušky (`EventId == null`) vs. akce, distinct dat vs. počet řádků, `Maybe` se nepočítá jako účast, filtr `IsAttendanceVisible`, ochrana proti dělení nulou |

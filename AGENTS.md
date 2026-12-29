@@ -65,8 +65,11 @@
 ## Auth and client integration details
 - MVC host uses cookie auth as default (Blazor) and JWT bearer for `/api/*` (`MvcAuthenticationServicesRegistrationExtension.cs`).
 - JWT member id is stored in `ClaimTypes.PrimarySid`; use `User.GetMemberId()` extension. Every role is its own `ClaimTypes.Role` claim; the token response carries them as `roles: string[]`.
-- Sessions are re-checked against the DB (`MemberSessionValidator`): a cookie whose roles no longer match is signed out, a JWT gets 401 (the client refreshes into current roles). A test that hand-crafts a JWT must therefore use a member that exists in the DB with exactly those roles.
-- Flutter token lifecycle: `TokenStorage` + `AuthInterceptor` (proactive refresh 5 min before expiry, fallback on 401).
+- The cookie and the JWT also carry `PasswordFingerprint` (shortened SHA-256 of the stored `PasswordHash`). Sessions are re-checked against the DB (`MemberSessionValidator`): a cookie whose roles or fingerprint no longer match is signed out, a JWT gets 401 (the client refreshes into current roles). A missing fingerprint is invalid. A test that hand-crafts a JWT must therefore use a member that exists in the DB with exactly those roles and that `PasswordHash`; the simplest way is `TokenService.GenerateToken(member)`.
+- **A password is changed only through `MemberService.UpdateAsync`**, which revokes the member's refresh tokens in the same transaction. An empty `PasswordHash` in the passed member means "keep the stored one". New passwords go through `ValidationHelpers.ValidateNewPassword` (8 characters; the seed endpoint asks for 12); signing in never checks the length.
+- A member may be signed in on several devices: issuing a refresh token does not revoke the others, each one works once. Issue tokens through `TokenIssuer`, not `RefreshTokenService` directly.
+- After changing their own password the member stays signed in on that device: the API returns a new `TokenResponse`, the web posts the new password to `/ProcessLogin` (`PasswordChangeSignIn`), because a Blazor circuit cannot write a cookie.
+- Flutter token lifecycle: `TokenStorage` + `AuthInterceptor` (proactive refresh 5 min before expiry, fallback on 401). Change the password only via `AuthController.changePassword`, which holds other requests until the new tokens are stored.
 - Flutter uses hierarchical `go_router` paths in `demizon_flutter/lib/core/routes.dart`.
 - Flutter colours: text and tinted backgrounds come from `context.palette` (`DemizonPalette` in `core/theme.dart`),
   never `DemizonColors.textPrimary` / `textSecondary` directly — those are light-theme values and vanish in dark mode.

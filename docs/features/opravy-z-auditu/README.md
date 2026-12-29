@@ -112,6 +112,10 @@ Kroky A až D jsou sloučené v `master`. Testy: 321 unit, 238 integračních, 7
 - **C** `Microsoft.Bcl.Cryptography` a `Microsoft.Extensions.Validation` připnuté na 10.0.16.
 - **D** odpojení kalendáře běží až po uložení docházky: neúspěšné odpojení zahodí rozpracované změny
   a docházka by se uložila se starými hodnotami.
+- **E** web po změně hesla odešle nové heslo na `/ProcessLogin` stejně jako přihlašovací formulář, nový endpoint
+  nevznikl. První admin má dál minimum 12 znaků. Formulář člena už nenese uložený hash: starší otevřená
+  stránka by jím vrátila původní heslo. Otevřená stránka na jiném zařízení se odhlásí do minuty.
+  Po nasazení se každý na webu jednou přihlásí znovu, mobil si token obnoví sám.
 
 **Poučení:** `TestServer` nekontroluje hlavičky, chyby na úrovni Kestrelu zachytí jen test přes
 `UseKestrel(0)` (`GoogleTokenRevokedKestrelTests`).
