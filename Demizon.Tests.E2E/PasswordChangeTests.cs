@@ -58,13 +58,14 @@ public class PasswordChangeTests(E2EFixture fixture) : E2ETestBase(fixture)
     private async Task<BrowserContextCookiesResult> AuthCookieAsync() =>
         (await Context.CookiesAsync()).Single(c => c.Name == ".AspNetCore.Cookies");
 
-    private async Task FillNewPasswordOnProfileAsync(string password)
+    private async Task FillNewPasswordOnProfileAsync(string password, bool withConfirmation = true)
     {
         await Page.GotoAsync("/Admin/Profile", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
         await FillAsync(Page.GetByLabel("Nové heslo (ponech prázdné pro zachování)"), password);
         var confirm = Page.GetByLabel("Nové heslo znovu");
         await Expect(confirm).ToBeEnabledAsync();
-        await FillAsync(confirm, password);
+        if (withConfirmation)
+            await FillAsync(confirm, password);
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Uložit změny" }).ClickAsync();
     }
 
@@ -126,6 +127,18 @@ public class PasswordChangeTests(E2EFixture fixture) : E2ETestBase(fixture)
         await FillNewPasswordOnProfileAsync("1234567");
 
         await Expect(Page.Locator("body")).ToContainTextAsync("Heslo musí mít alespoň 8 znaků.");
+        Assert.True(PasswordIs(login, OldPassword));
+    }
+
+    [Fact]
+    public async Task Profil_heslo_bez_zopakovani_odmitne()
+    {
+        var login = SeedMember();
+        await SignInAsync(Page, login, OldPassword);
+
+        await FillNewPasswordOnProfileAsync(NewPassword, withConfirmation: false);
+
+        await Expect(Page.Locator("body")).ToContainTextAsync("Hesla se neshodují.");
         Assert.True(PasswordIs(login, OldPassword));
     }
 

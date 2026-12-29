@@ -273,7 +273,8 @@
                 return;
             }
 
-            if (PasswordMismatch)
+            // Not PasswordMismatch: that one stays quiet while the second field is still empty.
+            if (newPassword != _newPasswordConfirm)
             {
                 Snackbar.Add("Hesla se neshodují.", Severity.Error);
                 return;
