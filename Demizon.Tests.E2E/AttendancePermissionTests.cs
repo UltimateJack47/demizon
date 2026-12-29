@@ -130,7 +130,7 @@ public class AttendancePermissionTests(E2EFixture fixture) : E2ETestBase(fixture
         await Expect(Dialog.GetByRole(AriaRole.Radio)).ToHaveCountAsync(3);
         await Expect(Dialog.GetByRole(AriaRole.Radio, new() { Checked = true })).ToHaveCountAsync(0);
         await Expect(Confirm).ToBeDisabledAsync();
-        await CaptureAsync("desktop-attendance-no-answer");
+        await CaptureAsync($"desktop-attendance-no-answer-{login}");
 
         await Answer("Zúčastním se").CheckAsync();
         await Expect(Confirm).ToBeEnabledAsync();
