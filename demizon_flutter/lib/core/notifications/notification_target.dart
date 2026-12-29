@@ -5,14 +5,18 @@ import '../routes.dart';
 /// Cíl deep-linku z notifikace — protějšek `PendingTarget`
 /// v `NotificationNavigationService.cs`.
 ///
-/// Payload z FCM nese jeden z klíčů: `eventId` (akce), `rehearsalDate` (zkouška
+/// Payload z FCM nese jeden z klíčů: `eventId` (akce, s `program` = `true` její
+/// program), `rehearsalDate` (zkouška
 /// ve tvaru `yyyy-MM-dd`), `costumeTransferId` (předávka krojů) nebo
 /// `costumes` = `mine` (připomínka vrácení). Klíče posílá `AttendanceReminderService`
 /// a `CostumeNotifications` na serveru.
 class NotificationTarget {
-  const NotificationTarget._({this.eventId, this.rehearsalDate, this.costumeTransferId, this.myCostumes = false});
+  const NotificationTarget._({this.eventId, this.program = false, this.rehearsalDate, this.costumeTransferId, this.myCostumes = false});
 
   final int? eventId;
+
+  /// Místo detailu akce otevřít její program.
+  final bool program;
 
   /// Kalendářní den zkoušky, `yyyy-MM-dd`.
   final String? rehearsalDate;
@@ -24,14 +28,14 @@ class NotificationTarget {
   /// Cesta pro go_router. Zkouška nemá id, proto `/events/0?rehearsalDate=…`
   /// — stejný tvar jako `rehearsalDetailPath`.
   String get location {
-    if (eventId != null) return AppRoutes.eventDetailFor(eventId!);
+    if (eventId != null) return program ? AppRoutes.eventProgramFor(eventId!) : AppRoutes.eventDetailFor(eventId!);
     if (rehearsalDate != null) return '${AppRoutes.eventDetailFor(0)}?rehearsalDate=$rehearsalDate';
     if (costumeTransferId != null) return AppRoutes.costumeTransferFor(costumeTransferId!);
     return AppRoutes.myCostumes;
   }
 
   String toPayload() {
-    if (eventId != null) return jsonEncode({'eventId': '$eventId'});
+    if (eventId != null) return jsonEncode({'eventId': '$eventId', if (program) 'program': 'true'});
     if (rehearsalDate != null) return jsonEncode({'rehearsalDate': rehearsalDate});
     if (costumeTransferId != null) return jsonEncode({'costumeTransferId': '$costumeTransferId'});
     return jsonEncode({'costumes': 'mine'});
@@ -44,7 +48,9 @@ class NotificationTarget {
     if (data == null) return null;
 
     final eventId = _positiveInt(data['eventId']);
-    if (eventId != null) return NotificationTarget._(eventId: eventId);
+    if (eventId != null) {
+      return NotificationTarget._(eventId: eventId, program: data['program']?.toString() == 'true');
+    }
 
     final dateRaw = data['rehearsalDate']?.toString().trim();
     if (dateRaw != null && dateRaw.isNotEmpty) {
@@ -83,10 +89,11 @@ class NotificationTarget {
   bool operator ==(Object other) =>
       other is NotificationTarget &&
       other.eventId == eventId &&
+      other.program == program &&
       other.rehearsalDate == rehearsalDate &&
       other.costumeTransferId == costumeTransferId &&
       other.myCostumes == myCostumes;
 
   @override
-  int get hashCode => Object.hash(eventId, rehearsalDate, costumeTransferId, myCostumes);
+  int get hashCode => Object.hash(eventId, program, rehearsalDate, costumeTransferId, myCostumes);
 }

@@ -8,6 +8,7 @@ import 'package:demizon/core/routes.dart';
 import 'package:demizon/core/theme.dart';
 import 'package:demizon/models/models.dart';
 
+import 'event_program_screen.dart' show SavedProgramLinks;
 import 'events_controller.dart';
 
 /// Přepis `Demizon.Maui/Pages/EventsPage.xaml` + `ViewModels/EventsViewModel.cs`.
@@ -38,6 +39,7 @@ class EventsScreen extends ConsumerWidget {
             icon: '⚠️',
             // Text z EventsViewModel.LoadAsync.
             text: 'Nepodařilo se načíst akce.',
+            below: const SavedProgramLinks(),
           ),
           data: (list) => list.isEmpty
               ? _messageState(
@@ -57,6 +59,7 @@ class EventsScreen extends ConsumerWidget {
     BuildContext context, {
     required String icon,
     required String text,
+    Widget? below,
   }) {
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
@@ -76,6 +79,7 @@ class EventsScreen extends ConsumerWidget {
                       ),
                   textAlign: TextAlign.center,
                 ),
+                if (below != null) below,
               ],
             ),
           ),

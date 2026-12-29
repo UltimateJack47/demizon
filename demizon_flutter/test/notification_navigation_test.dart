@@ -16,6 +16,18 @@ void main() {
       expect(NotificationTarget.parse({'eventId': 'abc'}), isNull);
     });
 
+    test('program=true otevře program, bez něj detail akce', () {
+      final program = NotificationTarget.parse({'eventId': '12', 'program': 'true'})!;
+      expect(program.location, '/events/12/program');
+      expect(NotificationTarget.fromPayload(program.toPayload()), program);
+
+      final detail = NotificationTarget.parse({'eventId': '12'})!;
+      expect(detail.location, '/events/12');
+      expect(detail, isNot(program));
+      expect(NotificationTarget.parse({'eventId': '12', 'program': 'false'}), detail);
+      expect(NotificationTarget.parse({'program': 'true'}), isNull);
+    });
+
     test('rehearsalDate bere kalendářní den', () {
       final target = NotificationTarget.parse({'rehearsalDate': '2026-05-15'});
       expect(target, isNotNull);
