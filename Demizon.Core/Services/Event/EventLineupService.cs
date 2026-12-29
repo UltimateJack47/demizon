@@ -61,10 +61,13 @@ public class EventLineupService(DemizonContext db)
             .ToList();
     }
 
+    /// <summary>Hraje člen, nebo tančí? Role u docházky má přednost před tím, jestli je označený jako muzikant.</summary>
+    public static bool Plays(AttendanceActivityRole? role, bool isMusician) =>
+        role is null ? isMusician : role == AttendanceActivityRole.Musician;
+
     private static EventSection SectionOf(AttendanceActivityRole? role, bool isMusician, Gender gender)
     {
-        var plays = role is null ? isMusician : role == AttendanceActivityRole.Musician;
-        if (plays)
+        if (Plays(role, isMusician))
             return EventSection.Music;
 
         return gender == Gender.Female ? EventSection.Women : EventSection.Men;

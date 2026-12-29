@@ -1,4 +1,5 @@
 using System.Reflection;
+using Demizon.Core.Services.Event;
 using Demizon.Dal;
 using Demizon.Dal.Entities;
 using Demizon.Mvc.Pages.Admin.Attendance;
@@ -15,7 +16,7 @@ using MudBlazor;
 namespace Demizon.Tests.Unit;
 
 /// <summary>
-/// Webová docházka: Google část a akce změněná odjinud. Komponenta se nevykresluje: dostane skutečné služby
+/// Webová docházka: Google část, součty a akce nebo člen změněný odjinud. Komponenta se nevykresluje: dostane skutečné služby
 /// z jednoho scope (jako okruh Blazoru) a dialog, který hned vrátí zadanou odpověď.
 /// Úpravy jdou stejnou cestou jako kliknutí na buňku, bez obnovení stránky mezi nimi.
 /// </summary>
@@ -211,6 +212,81 @@ public class MemberAttendanceCalendarTests : IAsyncLifetime
         await CallAsync("PreviousMonth");
         Assert.DoesNotContain(Columns(), a => a.EventId == _factory.EventId);
     }
+
+    [Fact]
+    public async Task Clen_zmeneny_odjinud_se_po_prepnuti_mesice_ukaze_s_novymi_udaji()
+    {
+        await using (var db = _factory.NewContext())
+        {
+            var member = await db.Members.SingleAsync(m => m.Id == _factory.MemberId);
+            member.Surname = "Přejmenovaný";
+            member.IsMusician = true;
+            member.IsAttendanceVisible = false;
+            await db.SaveChangesAsync();
+        }
+
+        await CallAsync("NextMonth");
+
+        var row = ((List<MemberViewModel>)Property("TableMembers").GetValue(_page)!).Single(m => m.Id == _factory.MemberId);
+        Assert.Equal(("Přejmenovaný", true, false), (row.Surname, row.IsMusician, row.IsAttendanceVisible));
+        Assert.Equal([UserRole.Admin], row.Roles);
+    }
+
+    // ------------------------------------------------ součty
+
+    [Theory]
+    [InlineData(true, false, null, 1, 0)]
+    [InlineData(true, false, AttendanceActivityRole.Musician, 0, 1)]
+    [InlineData(true, false, AttendanceActivityRole.Dancer, 1, 0)]
+    [InlineData(true, true, null, 0, 1)]
+    [InlineData(true, true, AttendanceActivityRole.Dancer, 1, 0)]
+    [InlineData(true, true, AttendanceActivityRole.Musician, 0, 1)]
+    [InlineData(false, true, null, 0, 1)]
+    public async Task Soucty_sedi_s_obsazenim_akce(
+        bool dances, bool plays, AttendanceActivityRole? role, int dancers, int musicians)
+    {
+        await using (var db = _factory.NewContext())
+        {
+            db.Members.AddRange(
+                Attending("soucty-zena", Gender.Female, dances, plays, role),
+                Attending("soucty-muz", Gender.Male, dances, plays, role));
+            await db.SaveChangesAsync();
+        }
+
+        await CallAsync("LoadTableData");
+
+        var column = Columns().Single(a => a.EventId == _factory.EventId);
+        Assert.Equal(dancers, Count("CountAttendingFemaleDancers", column));
+        Assert.Equal(dancers, Count("CountAttendingMaleDancers", column));
+        Assert.Equal(2 * musicians, Count("CountAttendingMusicians", column));
+
+        var lineup = await _circuit.ServiceProvider.GetRequiredService<EventLineupService>().GetAsync(_factory.EventId);
+        Assert.Equal(2 * musicians,
+            lineup!.Count(m => m is { Status: AttendanceStatus.Yes, Section: EventSection.Music }));
+    }
+
+    private int Count(string method, AttendanceViewModel column) =>
+        (int)typeof(MemberAttendance).GetMethod(method, Any)!.Invoke(_page, [column])!;
+
+    private Member Attending(string login, Gender gender, bool dances, bool plays, AttendanceActivityRole? role) => new()
+    {
+        Name = login,
+        Surname = "Testovaci",
+        Login = login,
+        Email = $"{login}@demizon.test",
+        PasswordHash = "x",
+        Gender = gender,
+        IsDancer = dances,
+        IsMusician = plays,
+        Attendances =
+        [
+            new Attendance
+            {
+                EventId = _factory.EventId, Date = new DateTime(2026, 6, 1, 18, 0, 0),
+                Status = AttendanceStatus.Yes, ActivityRole = role,
+            },
+        ],
+    };
 
     // ------------------------------------------------ hlášení a log
 

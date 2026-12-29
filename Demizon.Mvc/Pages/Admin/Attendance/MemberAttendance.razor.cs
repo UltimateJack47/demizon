@@ -146,7 +146,10 @@ public partial class MemberAttendance : ComponentBase
     private async Task LoadTableData()
     {
         // Načteme všechny členy – viditelnost v docházce řídí IsAttendanceVisible, ne IsVisible
+        // Bez trackingu ze stejného důvodu jako akce. Role by jinak lazy loading četl po jednom členovi.
         TableMembers = MemberService.GetAll()
+            .AsNoTracking()
+            .Include(x => x.Roles)
             .ToList()
             .Select(x => x.ToViewModel())
             .ToList();
@@ -160,20 +163,6 @@ public partial class MemberAttendance : ComponentBase
         {
             member.Attendances = membersAttendances.Where(x => x.MemberId == member.Id).ToList();
         }
-    }
-
-    private string GetThemeStyle(AttendanceViewModel date)
-    {
-        var userAttendance = LoggedUser.Attendances.FirstOrDefault(x => x.Date == date.Date);
-        if (userAttendance is null)
-            return date.Event is not null ? "mud-theme-warning" : "mud-theme-info";
-
-        return userAttendance.Status switch
-        {
-            AttendanceStatus.Yes => "mud-theme-success",
-            AttendanceStatus.Maybe => "mud-theme-warning",
-            _ => "mud-theme-error"
-        };
     }
 
     /// <summary>
@@ -200,14 +189,14 @@ public partial class MemberAttendance : ComponentBase
             .Count(y => AttendsAs(y, col));
 
     // Počítá ženy označené jako tanečnice, které jsou přítomné.
-    // Pokud je členka zároveň muzikantka, počítá se jako tanečnice jen pokud má ActivityRole = Dancer.
+    // Kdo hraje, rozhoduje EventLineupService.Plays, aby součty seděly s obsazením akce.
     private int CountAttendingFemaleDancers(AttendanceViewModel col) =>
         FilteredFemales
             .Concat(FilteredExternals.Where(x => x.Gender == Gender.Female))
             .Where(m => m.IsDancer)
             .Count(m => m.Attendances.Any(a =>
                 AttendsAs(a, col) &&
-                (!m.IsMusician || a.ActivityRole == AttendanceActivityRole.Dancer)));
+                !EventLineupService.Plays(a.ActivityRole, m.IsMusician)));
 
     // Totéž pro muže tanečníky.
     private int CountAttendingMaleDancers(AttendanceViewModel col) =>
@@ -216,20 +205,18 @@ public partial class MemberAttendance : ComponentBase
             .Where(m => m.IsDancer)
             .Count(m => m.Attendances.Any(a =>
                 AttendsAs(a, col) &&
-                (!m.IsMusician || a.ActivityRole == AttendanceActivityRole.Dancer)));
+                !EventLineupService.Plays(a.ActivityRole, m.IsMusician)));
 
     // Počítá všechny přítomné muzikanty (obě pohlaví).
-    // Pokud je muzikant zároveň tanečník, počítá se jako muzikant jen pokud ActivityRole != Dancer (nebo null = default).
     private int CountAttendingMusicians(AttendanceViewModel col) =>
         TableMembers
-            .Where(x => x.IsMusician)
             .Where(x => GenderFilter == null || x.Gender == GenderFilter)
             .Where(x => ShowAttendanceHidden || x.IsAttendanceVisible)
             .Count(m => m.Attendances.Any(a =>
                 AttendsAs(a, col) &&
-                (!m.IsDancer || a.ActivityRole != AttendanceActivityRole.Dancer)));
+                EventLineupService.Plays(a.ActivityRole, m.IsMusician)));
 
-    // Rychlá akce z hlavičky sloupce zkoušky (jen admin)
+    // Rychlá akce z hlavičky sloupce zkoušky (admin a vůdce)
     private async Task CancelRehearsalAsync(AttendanceViewModel col)
     {
         if (await RehearsalAdminActions.CancelAsync(DialogService, Snackbar, RehearsalWorkflow, LoggedUser.Id, col.Date))
