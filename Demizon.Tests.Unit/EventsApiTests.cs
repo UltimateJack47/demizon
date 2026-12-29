@@ -272,6 +272,30 @@ public class EventsApiTests : IAsyncLifetime
         Assert.False(await db.Attendances.AnyAsync(a => a.EventId == _baseFactory.EventId));
     }
 
+    /// <summary>Akce na pátek ruší zkoušku, takže se při založení mažou její události členům.</summary>
+    [Fact]
+    public async Task Selhane_odpojeni_kalendare_neshodi_zalozeni_akce_ani_ostatni()
+    {
+        var friday = new DateTime(2026, 6, 12);
+        var failing = SeedAttendee("prvni", RevokedToken);
+        SeedAttendee("druhy", "ok");
+        await using (var db = _baseFactory.NewContext())
+        {
+            await db.Attendances.ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.EventId, (int?)null)
+                .SetProperty(a => a.Date, friday));
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE TRIGGER fail_disconnect BEFORE UPDATE ON Members BEGIN SELECT RAISE(ABORT, 'test'); END;");
+        }
+
+        var response = await _admin.PostAsJsonAsync("/api/events",
+            Create() with { DateFrom = friday.AddHours(18), DateTo = friday.AddHours(21) });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(["gcal-druhy"], _calendar.Deleted);
+        Assert.Contains(_log.Messages, m => m.Contains($"Odpojení Google Calendar člena {failing} selhalo"));
+    }
+
     private bool IsDisconnected(int memberId)
     {
         using var db = _baseFactory.NewContext();

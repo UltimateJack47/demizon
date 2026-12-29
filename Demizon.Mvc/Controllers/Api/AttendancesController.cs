@@ -28,6 +28,11 @@ public class AttendancesController(
     IRehearsalService rehearsalService,
     ILogger<AttendancesController> logger) : ControllerBase
 {
+    private const string CalendarWarningHeader = "X-GCal-Warning";
+
+    // ASCII only: Kestrel throws on any other character in a header value.
+    private const string CalendarDisconnected = "gcal-disconnected";
+
     [HttpGet("me")]
     public async Task<ActionResult<List<AttendanceDto>>> GetMyAttendances()
     {
@@ -67,7 +72,7 @@ public class AttendancesController(
 
         // Google Calendar sync — pouze PŘED uložením do DB
         var member = await memberService.GetOneAsync(memberId);
-        var gcalWarning = (string?)null;
+        var tokenRevoked = false;
         // Jen událost vytvořená v tomhle requestu se dá bezpečně vrátit zpět,
         // když se docházka neuloží. Už existující se rušit nesmí.
         var createdGoogleEventId = (string?)null;
@@ -110,9 +115,7 @@ public class AttendancesController(
             }
             catch (Common.Exceptions.GoogleTokenRevokedException)
             {
-                logger.LogWarning("Google token pro člena {MemberId} byl odvolán — mažu uložené credentials.", memberId);
-                await memberService.DisconnectGoogleCalendarAsync(memberId);
-                gcalWarning = "Propojení s Google Calendar vypršelo. Prosím znovu propojte v nastavení profilu.";
+                tokenRevoked = true;
             }
         }
         else
@@ -124,6 +127,7 @@ public class AttendancesController(
 
         // TEPRVE POTOM ulož do DB (s GoogleEventId buď vyplněným nebo null)
         var saved = await attendanceService.CreateOrUpdateAsync(attendance);
+        var disconnected = tokenRevoked && await TryDisconnectCalendarAsync(memberId);
         if (!saved.IsSuccess)
         {
             // Dřív se tady výsledek zahodil a akce vrátila 200 s DTO, takže
@@ -133,8 +137,8 @@ public class AttendancesController(
             return saved.ToErrorResponse();
         }
 
-        if (gcalWarning is not null)
-            Response.Headers.Append("X-GCal-Warning", gcalWarning);
+        if (disconnected)
+            Response.Headers.Append(CalendarWarningHeader, CalendarDisconnected);
         return Ok(attendance.ToDto());
     }
 
@@ -177,7 +181,7 @@ public class AttendancesController(
 
         // Google Calendar sync pro zkoušky
         var member = await memberService.GetOneAsync(memberId);
-        var gcalWarning = (string?)null;
+        var tokenRevoked = false;
         var createdGoogleEventId = (string?)null;
         var deletedGoogleEventId = (string?)null;
         if (!string.IsNullOrEmpty(member.GoogleRefreshToken) && !string.IsNullOrEmpty(member.GoogleCalendarId))
@@ -212,13 +216,12 @@ public class AttendancesController(
             }
             catch (Common.Exceptions.GoogleTokenRevokedException)
             {
-                logger.LogWarning("Google token pro člena {MemberId} byl odvolán — mažu uložené credentials.", memberId);
-                await memberService.DisconnectGoogleCalendarAsync(memberId);
-                gcalWarning = "Propojení s Google Calendar vypršelo. Prosím znovu propojte v nastavení profilu.";
+                tokenRevoked = true;
             }
         }
 
         var saved = await attendanceService.CreateOrUpdateAsync(attendance);
+        var disconnected = tokenRevoked && await TryDisconnectCalendarAsync(memberId);
         if (!saved.IsSuccess)
         {
             await ReconcileCalendarAfterFailedSaveAsync(
@@ -226,8 +229,8 @@ public class AttendancesController(
             return saved.ToErrorResponse();
         }
 
-        if (gcalWarning is not null)
-            Response.Headers.Append("X-GCal-Warning", gcalWarning);
+        if (disconnected)
+            Response.Headers.Append(CalendarWarningHeader, CalendarDisconnected);
         var result = attendance.ToDto();
         return Ok(result);
     }
@@ -280,6 +283,7 @@ public class AttendancesController(
         // Google Calendar sync for the target member.
         // member je deklarovaný před try, aby ho měl k dispozici i rollback níž.
         Dal.Entities.Member? member = null;
+        var tokenRevoked = false;
         var createdGoogleEventId = (string?)null;
         var deletedGoogleEventId = (string?)null;
         try
@@ -315,8 +319,7 @@ public class AttendancesController(
         }
         catch (Common.Exceptions.GoogleTokenRevokedException)
         {
-            logger.LogWarning("Google token pro člena {MemberId} byl odvolán — mažu uložené credentials.", memberId);
-            await memberService.DisconnectGoogleCalendarAsync(memberId);
+            tokenRevoked = true;
         }
         catch (Exception ex)
         {
@@ -324,6 +327,8 @@ public class AttendancesController(
         }
 
         var saved = await attendanceService.CreateOrUpdateAsync(attendance);
+        if (tokenRevoked)
+            await TryDisconnectCalendarAsync(memberId);
         if (!saved.IsSuccess)
         {
             await ReconcileCalendarAfterFailedSaveAsync(
@@ -450,19 +455,46 @@ public class AttendancesController(
 
             try
             {
-                await googleCalendarService.DeleteEventAsync(
+                var removed = await googleCalendarService.DeleteEventAsync(
                     member.GoogleRefreshToken, member.GoogleCalendarId, att.GoogleEventId);
+                if (!removed)
+                {
+                    logger.LogError(
+                        "GCal událost {GoogleEventId} se nepodařilo smazat, po smazání docházky {AttendanceId} zůstane osiřelá.",
+                        att.GoogleEventId, att.Id);
+                }
             }
             catch (GoogleTokenRevokedException)
             {
-                logger.LogWarning("Google token pro člena {MemberId} byl odvolán — mažu uložené credentials.", att.MemberId);
-                await memberService.DisconnectGoogleCalendarAsync(att.MemberId);
-                Response.Headers.Append("X-GCal-Warning", "Propojení s Google Calendar vypršelo. Prosím znovu propojte v nastavení profilu.");
+                if (await TryDisconnectCalendarAsync(att.MemberId))
+                    Response.Headers.Append(CalendarWarningHeader, CalendarDisconnected);
             }
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Úklid Google Calendar selhal při mazání docházky {AttendanceId}.", att.Id);
+        }
+    }
+
+    /// <summary>
+    /// Zapomene odvolaný Google token. Neúspěch se jen zaloguje, docházka na něm nestojí.
+    /// </summary>
+    /// <remarks>
+    /// Volat až po uložení docházky: neúspěšné odpojení zahodí rozpracované změny v change trackeru,
+    /// takže by se docházka uložila s původními hodnotami.
+    /// </remarks>
+    private async Task<bool> TryDisconnectCalendarAsync(int memberId)
+    {
+        logger.LogWarning("Google token pro člena {MemberId} byl odvolán — mažu uložené credentials.", memberId);
+        try
+        {
+            await memberService.DisconnectGoogleCalendarAsync(memberId);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Odpojení Google Calendar člena {MemberId} selhalo.", memberId);
+            return false;
         }
     }
 
