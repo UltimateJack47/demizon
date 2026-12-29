@@ -121,13 +121,18 @@ Rozhodnuto 2026-12-29 (Jožka). AC-G1 je bez migrace. AC-G2 a G3 přidávají ne
 - Dvě změny hesla současně se stejným starým heslem projdou obě, platí poslední.
 - Limit 10 přihlášení za minutu platí i pro nové přihlášení po změně hesla na webu. Při překročení je heslo
   změněné, ale člen vidí chybu bez vysvětlení.
-- Zařízení odhlášená změnou hesla dál dostávají push notifikace.
+- Odhlášení v mobilu ani pojistka proti krádeži tokenu registraci zařízení pro push neruší, odhlášený telefon tak
+  upozornění dál dostává. Změna hesla ji od 2026-12-29 ruší.
+- „Upozornění dostalo N členů“ počítá i webový odběr, kterému se odeslání nepovedlo (`WebPushSender` chybu jen loguje).
 - Admin nemá na webu pole pro heslo jiného člena, AC-E2 je pro tenhle případ splněné jen ve službě.
 
 - Role v mobilu se čtou při přihlášení a startu, nový vůdce uvidí „+“ až po restartu appky.
 - Úprava akce na webu přepíše `Recurrence` a `RecurrenceEndDate`, protože je formulář nenese. Pole jsou
   kandidáti na odstranění.
 - Přechod Flutteru z `package:flutter/material.dart` na `material_ui` (nová závislost).
+- „Dnešek“ podle serveru (UTC) místo Prahy zůstal v `RehearsalsController`, `Rehearsals.razor`, `Public/Events.razor`
+  a `MemberAttendance.razor.cs` (`DateTime.Today`). Vadí jen první hodinu nebo dvě po půlnoci.
+- Když Google jednou selže při mazání akce, událost v kalendáři člena zůstane, `EventWorkflow` ji podruhé nezkouší.
 
 ## Výsledek
 

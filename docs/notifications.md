@@ -217,6 +217,11 @@ Push notifikace jsou dva zcela samostatné systémy:
 - **Web Push**: subscription je uložena v `PushSubscriptions` tabulce (koncový bod prohlížeče)
 - **FCM**: device token je uložen v `DeviceTokens` tabulce (zařízení s Flutter
   appkou; dřív MAUI)
+- **Změna hesla** smaže zařízení i odběry člena. Mobil se znovu zaregistruje po změně nebo po přihlášení, prohlížeč
+  při prvním otevření administrace s novým heslem. Prohlížeč si k tomu v `localStorage` (`demizonPushOwner`) pamatuje
+  člena a otisk hesla, se kterým se upozornění zapnula. Se stejným otiskem nebo jiným členem se nic neobnoví.
+  Známé omezení: odběr zrušený přes „odregistrovat všechna zařízení“ se po pozdější změně hesla může v jiném
+  prohlížeči vrátit.
 
 Uživatel může mít aktivní oba, jen jeden, nebo žádný. Nemají vliv na sebe navzájem.
 Admin může v profilu vidět stav web push subscriptions. Mobilní device tokeny
