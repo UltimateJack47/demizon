@@ -42,6 +42,10 @@ class AuthInterceptor extends Interceptor {
   /// Značka v `RequestOptions.extra`, aby se jeden request nezopakoval dvakrát.
   static const _retriedKey = 'demizon.authRetried';
 
+  /// Login, pod kterým request vznikl. Když se mezitím přihlásí jiný člen, request s jeho tokenem
+  /// odejít nesmí.
+  static const _loginKey = 'demizon.authLogin';
+
   final TokenStorage _tokenStorage;
   final Dio _refreshDio;
 
@@ -82,6 +86,8 @@ class AuthInterceptor extends Interceptor {
       return;
     }
 
+    options.extra[_loginKey] = await _tokenStorage.login;
+
     await _waitForPasswordChange(options);
 
     // 1. linie: proaktivní refresh, dokud je token ještě platný.
@@ -90,6 +96,16 @@ class AuthInterceptor extends Interceptor {
     }
 
     final token = await _tokenStorage.readAccessToken();
+    if (await _isFromAnotherSession(options)) {
+      handler.reject(
+        DioException.requestCancelled(
+          requestOptions: options,
+          reason: 'Session ended before the request was sent.',
+        ),
+      );
+      return;
+    }
+
     if (token != null) {
       options.headers['Authorization'] = 'Bearer $token';
     }
@@ -128,7 +144,7 @@ class AuthInterceptor extends Interceptor {
         ? storedToken
         : await _refreshToken(force: true);
 
-    if (token == null) {
+    if (token == null || await _isFromAnotherSession(options)) {
       handler.next(err);
       return;
     }
@@ -145,6 +161,9 @@ class AuthInterceptor extends Interceptor {
       handler.next(e);
     }
   }
+
+  Future<bool> _isFromAnotherSession(RequestOptions options) async =>
+      await _tokenStorage.login != options.extra[_loginKey];
 
   /// Obnoví token. Souběžná volání sdílejí jeden probíhající pokus.
   /// Vrací nový access token, nebo `null`, když se obnova nepovedla.
@@ -169,6 +188,11 @@ class AuthInterceptor extends Interceptor {
 
     final login = await _tokenStorage.login;
 
+    // Odhlášení, přihlášení nebo změna hesla mohly tokeny během čekání na odpověď vyměnit.
+    // Odpověď se jich pak netýká.
+    Future<bool> replaced() async =>
+        await _tokenStorage.readRefreshToken() != refreshToken;
+
     try {
       final response = await _refreshDio.post<Map<String, dynamic>>(
         '/api/auth/refresh',
@@ -177,12 +201,16 @@ class AuthInterceptor extends Interceptor {
 
       final data = response.data;
       if (data == null) return null;
+      if (await replaced()) return _tokenStorage.readAccessToken();
 
       final tokens = TokenResponse.fromJson(data);
       await _tokenStorage.saveTokens(tokens, login ?? '');
       return tokens.token;
     } on DioException catch (e) {
-      if (isRefreshRejected(e)) await _endSession();
+      if (!isRefreshRejected(e)) return null;
+      if (await replaced()) return _tokenStorage.readAccessToken();
+
+      await _endSession();
       return null;
     } on FormatException {
       return null;

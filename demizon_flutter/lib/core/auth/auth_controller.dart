@@ -173,11 +173,15 @@ class AuthController extends AsyncNotifier<AuthState> {
   }
 
   /// Změní heslo a uloží nové tokeny. Server tím odhlásí ostatní zařízení, tohle zůstane přihlášené.
+  /// Když se člen mezitím odhlásil, tokeny se zahodí. Porovnává se login, ne refresh token: ten se
+  /// mohl před odesláním změny obnovit.
   Future<void> changePassword(ChangePasswordRequest request) =>
       ref.read(authInterceptorProvider).holdRequestsDuring(() async {
+        final login = await _tokens.login;
         final response =
             await ref.read(apiClientProvider).changePassword(request);
-        await _tokens.saveTokens(response, await _tokens.login ?? '');
+        if (await _tokens.login != login) return;
+        await _tokens.saveTokens(response, login ?? '');
       });
 
   /// Odhlášení — protějšek `ProfileViewModel.LogoutAsync()`.

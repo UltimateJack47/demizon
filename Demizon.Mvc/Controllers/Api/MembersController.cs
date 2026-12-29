@@ -49,7 +49,7 @@ public class MembersController(IMemberService memberService, TokenIssuer tokenIs
         var member = await memberService.GetOneAsync(memberId);
 
         if (!PasswordHasher.VerifyHashedPassword(member.PasswordHash, request.CurrentPassword))
-            return BadRequest(new { error = "Nesprávné aktuální heslo." });
+            return BadRequest(new { error = "Aktuální heslo je nesprávné." });
 
         if (ValidationHelpers.ValidateNewPassword(request.NewPassword) is { } passwordError)
             return BadRequest(new { error = passwordError });

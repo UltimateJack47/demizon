@@ -117,6 +117,21 @@ public class PasswordChangeApiTests(AuthApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await TryLoginAsync(login, OldPassword)).StatusCode);
     }
 
+    /// <summary>The mobile app shows this text to the member, a 400 alone does not say which password is wrong.</summary>
+    [Theory]
+    [InlineData("jine-heslo", NewPassword, "Aktuální heslo je nesprávné.")]
+    [InlineData(OldPassword, "1234567", "Heslo musí mít alespoň 8 znaků.")]
+    public async Task Odmitnuta_zmena_hesla_rekne_ktere_heslo_je_spatne(string current, string password, string error)
+    {
+        var tokens = await LoginAsync(SeedMember());
+
+        var response = await ChangePasswordAsync(tokens.Token, password, current);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+        Assert.Equal(error, body!["error"]);
+    }
+
     [Fact]
     public async Task Nove_heslo_s_osmi_znaky_projde()
     {

@@ -1,3 +1,4 @@
+import 'package:demizon/core/api_errors.dart';
 import 'package:demizon/core/auth/auth_controller.dart';
 import 'package:demizon/core/theme.dart';
 import 'package:demizon/models/models.dart';
@@ -83,19 +84,23 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         ),
       );
       context.pop();
-    } on DioException catch (e) {
-      // Server vrací 400, když aktuální heslo nesedí.
-      final message = e.response?.statusCode == 400
-          ? 'Aktuální heslo je nesprávné.'
-          : 'Nepodařilo se změnit heslo.';
-      if (mounted) setState(() => _errorMessage = message);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _errorMessage = 'Nepodařilo se změnit heslo.');
-      }
+    } catch (e) {
+      if (mounted) setState(() => _errorMessage = _errorText(e));
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
+  }
+
+  static String _errorText(Object error) {
+    final status = error is DioException ? error.response?.statusCode : null;
+
+    // Bez použitelné odpovědi není jisté, jestli server heslo změnit stihl.
+    if (status == null || status >= 500) {
+      return 'Server neodpověděl, heslo se ale mohlo změnit. Zkuste se přihlásit novým heslem.';
+    }
+
+    // 400 znamená špatné aktuální heslo, nebo nevyhovující nové. Které z nich, říká text serveru.
+    return apiErrorText(error, 'Nepodařilo se změnit heslo.');
   }
 
   @override
