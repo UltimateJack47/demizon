@@ -1,0 +1,17 @@
+@if (PhotoId is not null)
+{
+    @* Portraits are cropped to a landscape card; 20 % from the top keeps the head in it. *@
+    <img src="/api/files/@PhotoId/image" alt="@Name" loading="lazy"
+         style="display: block; width: 100%; height: 180px; object-fit: cover; object-position: center 20%;"/>
+}
+else
+{
+    <div class="demi-member-avatar">
+        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Large" Style="color: rgba(155,26,26,0.3); font-size: 4rem;"/>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public int? PhotoId { get; set; }
+    [Parameter, EditorRequired] public string Name { get; set; } = null!;
+}

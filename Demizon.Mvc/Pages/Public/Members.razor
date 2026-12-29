@@ -1,6 +1,7 @@
 ﻿@page "/Members"
 @using Demizon.Core.Services.Member
 @using Demizon.Dal.Entities
+@using Demizon.Mvc.Pages.Public.Components
 @using Demizon.Mvc.ViewModels
 @using Microsoft.EntityFrameworkCore
 
@@ -20,19 +21,7 @@ else
         {
             <MudItem xs="6" sm="4" md="3">
                 <MudCard Elevation="2" Class="demi-member-card">
-                    @{
-                        var photo = member.Photos.MaxBy(x => x.Id)?.Path;
-                    }
-                    @if (photo is not null)
-                    {
-                        <MudCardMedia Image="@photo" Height="180"/>
-                    }
-                    else
-                    {
-                        <div class="demi-member-avatar">
-                            <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Large" Style="color: rgba(155,26,26,0.3); font-size: 4rem;"/>
-                        </div>
-                    }
+                    <MemberCardPhoto PhotoId="PhotoOf(member)" Name="@($"{member.Name} {member.Surname}")"/>
                     <MudCardContent Class="pa-2">
                         <MudText Typo="Typo.subtitle1" Align="Align.Center">
                             <strong>@member.Name @member.Surname</strong>
@@ -64,19 +53,7 @@ else
         {
             <MudItem xs="6" sm="4" md="3">
                 <MudCard Elevation="2" Class="demi-member-card">
-                    @{
-                        var photoF = member.Photos.MaxBy(x => x.Id)?.Path;
-                    }
-                    @if (photoF is not null)
-                    {
-                        <MudCardMedia Image="@photoF" Height="180"/>
-                    }
-                    else
-                    {
-                        <div class="demi-member-avatar">
-                            <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Large" Style="color: rgba(155,26,26,0.3); font-size: 4rem;"/>
-                        </div>
-                    }
+                    <MemberCardPhoto PhotoId="PhotoOf(member)" Name="@($"{member.Name} {member.Surname}")"/>
                     <MudCardContent Class="pa-2">
                         <MudText Typo="Typo.subtitle1" Align="Align.Center">
                             <strong>@member.Name @member.Surname</strong>
@@ -105,13 +82,20 @@ else
 
     [Inject] private IMemberService MemberService { get; set; } = null!;
 
+    [Inject] private IMemberPhotoService MemberPhotoService { get; set; } = null!;
+
     private List<MemberViewModel> VisibleMembers { get; set; } = new();
+    private Dictionary<int, int> _publicPhotos = new();
 
     protected override async Task OnInitializedAsync()
     {
         PageService.SetTitle(@Localizer[nameof(DemizonLocales.Members)]);
         var members = await MemberService.GetAll().Where(x => x.IsVisible).OrderBy(x => x.Surname).ToListAsync();
         VisibleMembers = members.Select(x => x.ToViewModel()).ToList();
+        _publicPhotos = await MemberPhotoService.GetPublicIdsAsync();
     }
+
+    private int? PhotoOf(MemberViewModel member) =>
+        _publicPhotos.TryGetValue(member.Id, out var photoId) ? photoId : null;
 
 }

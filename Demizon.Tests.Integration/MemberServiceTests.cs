@@ -287,12 +287,11 @@ public class MemberServiceTests : IAsyncDisposable
     {
         await using var db = _fixture.NewContext();
         var member = await TestData.SeedMemberAsync(db, "ma-fotku");
-        var withPhoto = FromForm(member.Id, "ma-fotku", newHash: null);
-        withPhoto.Photos.Add(new Dal.Entities.File
+        db.Files.Add(new Dal.Entities.File
         {
             MemberId = member.Id, Path = "foto.jpg", FileExtension = ".jpg", ContentType = "image/jpeg",
         });
-        await CreateService(db).UpdateAsync(member.Id, withPhoto);
+        await db.SaveChangesAsync();
 
         await CreateService(db).UpdateAsync(member.Id, FromForm(member.Id, "ma-fotku", newHash: null));
 

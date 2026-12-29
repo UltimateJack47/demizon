@@ -1,0 +1,121 @@
+@using Demizon.Core.Services.FileUpload
+@using Demizon.Core.Services.Member
+
+@inject IMemberPhotoService MemberPhotoService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudStack Spacing="4">
+    @foreach (var isPublic in new[] { false, true })
+    {
+        var photoId = isPublic ? _photos.PublicId : _photos.InternalId;
+        var label = isPublic ? "Veřejná fotka" : "Interní fotka";
+        <div role="group" aria-label="@label" class="d-flex align-center gap-4">
+            <MemberAvatar PhotoId="photoId" Alt="@label"/>
+            <div>
+                <MudText Typo="Typo.subtitle1">@label</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                    @(isPublic
+                        ? "Uvidí ji kdokoli na internetu."
+                        : "Uvidí ji jen přihlášení. Když chybí, ukáže se jim veřejná.")
+                </MudText>
+                <div class="d-flex flex-wrap gap-2">
+                    <MudFileUpload T="IBrowserFile" FilesChanged="file => UploadAsync(isPublic, file)" Accept="image/*">
+                        <CustomContent Context="upload">
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                       StartIcon="@Icons.Material.Filled.CloudUpload" Disabled="_busy"
+                                       OnClick="@upload.OpenFilePickerAsync">
+                                @(photoId is null ? "Nahrát" : "Vyměnit")
+                            </MudButton>
+                        </CustomContent>
+                    </MudFileUpload>
+                    @if (photoId is not null)
+                    {
+                        <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" Disabled="_busy"
+                                   StartIcon="@Icons.Material.Filled.Delete" OnClick="() => RemoveAsync(isPublic)">
+                            Odebrat
+                        </MudButton>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+    @if (_busy)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary"/>
+    }
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public int MemberId { get; set; }
+
+    /// <summary>The signed-in member. The service decides whether they may change the photos.</summary>
+    [Parameter, EditorRequired] public int ActorId { get; set; }
+
+    private MemberPhotoIds _photos = new(null, null);
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync() =>
+        _photos = await MemberPhotoService.GetAsync(MemberId);
+
+    private async Task UploadAsync(bool isPublic, IBrowserFile? file)
+    {
+        if (file is null)
+            return;
+
+        _busy = true;
+        try
+        {
+            // The declared size, not the limit: OpenReadStream would throw above it, while the upload service
+            // checks FileSize before reading and returns a message for the user.
+            await using var stream = file.OpenReadStream(file.Size);
+            var saved = await MemberPhotoService.SetAsync(MemberId, isPublic, new FileUploadRequest
+            {
+                Stream = stream,
+                FileExtension = Path.GetExtension(file.Name),
+                FileName = Path.GetFileNameWithoutExtension(file.Name),
+                FileSize = file.Size,
+                ContentType = file.ContentType
+            }, ActorId);
+
+            if (!saved.IsSuccess)
+            {
+                Snackbar.Add(saved.Error!, Severity.Error);
+                return;
+            }
+
+            _photos = isPublic ? _photos with { PublicId = saved.Value } : _photos with { InternalId = saved.Value };
+            Snackbar.Add(isPublic ? "Veřejná fotka uložena." : "Interní fotka uložena.", Severity.Success);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RemoveAsync(bool isPublic)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            isPublic ? "Odebrat veřejnou fotku?" : "Odebrat interní fotku?", "", yesText: "Odebrat", cancelText: "Zrušit");
+        if (confirmed is not true)
+            return;
+
+        _busy = true;
+        try
+        {
+            var removed = await MemberPhotoService.RemoveAsync(MemberId, isPublic, ActorId);
+            if (!removed.IsSuccess)
+            {
+                Snackbar.Add(removed.Error!, Severity.Error);
+                return;
+            }
+
+            _photos = isPublic ? _photos with { PublicId = null } : _photos with { InternalId = null };
+            Snackbar.Add(isPublic ? "Veřejná fotka odebrána." : "Interní fotka odebrána.", Severity.Success);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}
