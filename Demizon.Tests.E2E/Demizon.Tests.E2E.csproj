@@ -8,6 +8,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Transitive via MudBlazor; pinned for GHSA-rqwp-67g9-2w53. Only the test projects restore it,
+         the web host takes it from the shared framework. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="Microsoft.Playwright" Version="1.56.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
