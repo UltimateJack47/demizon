@@ -57,6 +57,9 @@ abstract class ApiClient {
   @GET('/api/events/{id}/attendees')
   Future<EventAttendees> getEventAttendees(@Path('id') int id);
 
+  @GET('/api/events/{id}/program')
+  Future<EventProgram> getEventProgram(@Path('id') int id);
+
   // --------------------------------------------------------- Attendances
 
   @GET('/api/attendances/me')
@@ -188,6 +191,16 @@ abstract class ApiClient {
     @Body() UpdateEventRequest request,
     @Query('notify') bool notify,
   );
+
+  /// 409, když program mezitím uložil někdo jiný.
+  @PUT('/api/events/{id}/program')
+  Future<EventProgram> updateEventProgram(
+    @Path('id') int id,
+    @Body() UpdateEventProgramRequest request,
+  );
+
+  @POST('/api/events/{id}/program/notify')
+  Future<void> notifyEventProgram(@Path('id') int id);
 
   /// Jen admin, stejně jako připomínky docházky níže.
   @DELETE('/api/events/{id}')
