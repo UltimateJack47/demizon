@@ -281,6 +281,46 @@ else
             </MudCard>
         </MudItem>
 
+        <!-- ─── Noty ─── -->
+        @if (_notation is not null)
+        {
+            <MudItem xs="12">
+                <MudCard Elevation="2" Class="dance-notation-card">
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                <MudIcon Icon="@Icons.Material.Filled.MusicNote" Color="Color.Primary"/>
+                                <MudText Typo="Typo.h6">Noty</MudText>
+                            </MudStack>
+                        </CardHeaderContent>
+                        <CardHeaderActions>
+                            <MudButton StartIcon="@Icons.Material.Filled.OpenInFull" Href="@NotationUrl">Otevřít noty</MudButton>
+                        </CardHeaderActions>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <SheetMusic Notation="@_notation"/>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        }
+        else
+        {
+            <AuthorizeView Roles="@RoleNames.ContentEditors">
+                <MudItem xs="12">
+                    <MudCard Elevation="2" Class="dance-notation-card">
+                        <MudCardContent>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                <MudIcon Icon="@Icons.Material.Filled.MusicNote" Color="Color.Primary"/>
+                                <MudText Typo="Typo.h6">Noty</MudText>
+                                <MudSpacer/>
+                                <MudButton StartIcon="@Icons.Material.Filled.Add" Href="@NotationUrl">Přidat noty</MudButton>
+                            </MudStack>
+                        </MudCardContent>
+                    </MudCard>
+                </MudItem>
+            </AuthorizeView>
+        }
+
     </MudGrid>
 }
 
@@ -289,6 +329,10 @@ else
     [Parameter] public int Id { get; set; }
 
     private DanceViewModel Model { get; set; } = new();
+
+    private string? _notation;
+
+    private string NotationUrl => $"Dances/Detail/{Id}/Notation";
 
     private List<FileViewModel> Photos => Model.Files.Where(f => f.Kind == FileKind.Image).ToList();
     private List<FileViewModel> Documents => Model.Files.Where(f => f.Kind == FileKind.Document).ToList();
@@ -304,6 +348,8 @@ else
             .Include(x => x.Videos)
             .FirstOrDefaultAsync(x => x.Id == Id);
         if (dance is null) return;
+        // Mimo sledovanou entitu, ta může mít v okruhu staré noty.
+        _notation = await DanceService.GetAll().Where(x => x.Id == Id).Select(x => x.Notation).FirstOrDefaultAsync();
         Model = dance.ToViewModel();
         Model.Videos = dance.Videos.OrderByDescending(x => x.Year).Select(x => x.ToViewModel()).ToList();
         Model.Files = await FileService.GetAll()

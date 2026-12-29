@@ -1,0 +1,128 @@
+@using Demizon.Dal
+@using Microsoft.AspNetCore.Mvc.ViewFeatures
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject IFileVersionProvider FileVersions
+@inject ILogger<NotationEditor> Logger
+
+<div class="notation-editor">
+    <div class="notation-source">
+        <label for="notation-text">Zápis v ABC notaci</label>
+        @* Hodnotu Blazor záměrně nezná, text drží jen prohlížeč (viz startEditing v sheet-music.js). *@
+        <textarea id="notation-text" @ref="_textarea" readonly="@(Disabled || !_ready)" rows="16" spellcheck="false"
+                  autocapitalize="off" autocomplete="off"></textarea>
+        <div class="notation-messages" role="status" @ref="_messages"></div>
+        <details class="notation-help">
+            <summary>Jak noty zapsat</summary>
+            <pre>@Example</pre>
+            <ul>
+                <li><code>X:</code> začíná melodii, <code>T:</code> je název, <code>M:</code> takt,
+                    <code>L:</code> základní délka noty, <code>K:</code> tónina (povinná, poslední v hlavičce).</li>
+                <li><code>C D E</code> jsou noty, <code>c d e</code> o oktávu výš, <code>c'</code> ještě výš,
+                    <code>C,</code> níž. <code>A2</code> je dvakrát delší, <code>A/2</code> poloviční, <code>z</code> pomlka.</li>
+                <li><code>^F</code> je křížek, <code>_B</code> béčko (naše „b“), <code>=F</code> odrážka.
+                    <code>B</code> je naše „h“.</li>
+                <li><code>"G"</code> před notou je akord, <code>|</code> takt, <code>|:</code> a <code>:|</code> repetice.</li>
+                <li><code>w:</code> pod řádkem not je text písně, slabiky dělí <code>-</code>.</li>
+                <li>Další melodie začíná novým <code>X:</code>. Prázdný řádek melodii ukončí.</li>
+            </ul>
+        </details>
+    </div>
+    <div class="notation-preview">
+        <div class="sheet-music" @ref="_preview"></div>
+    </div>
+</div>
+
+@code {
+    private const string Example =
+        """
+        X:1
+        T:Název písně
+        M:2/4
+        L:1/8
+        K:G
+        "G"GA Bd|"D"dc A2|"G"GA Bd|"D"A2 "G"G2|
+        w:Pří-liš žlu-ťouč-ký kůň ú-pěl ďá-bel-ské ó-dy
+        """;
+
+    /// <summary>Text před úpravou. Pozdější změna parametru rozepsaný text nemění.</summary>
+    [Parameter] public string? Notation { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Jestli se text liší od toho před úpravou.</summary>
+    [Parameter] public EventCallback<bool> DirtyChanged { get; set; }
+
+    private ElementReference _textarea;
+    private ElementReference _preview;
+    private ElementReference _messages;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<NotationEditor>? _self;
+
+    /// <summary>Až pole dostane text. Dřívější uložení by noty smazalo.</summary>
+    private bool _ready;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            _self = DotNetObjectReference.Create(this);
+            _module = await SheetMusic.ImportAsync(JS, FileVersions);
+            await _module.InvokeVoidAsync("startEditing", _textarea, _preview, _messages, Notation ?? "", _self);
+            _ready = true;
+            StateHasChanged();
+        }
+        catch (JSDisconnectedException)
+        {
+            // Okruh je pryč i s prohlížečem.
+        }
+        catch (JSException ex)
+        {
+            Logger.LogError(ex, "Notation editor was not started.");
+        }
+    }
+
+    [JSInvokable]
+    public Task OnDirtyChanged(bool dirty) => InvokeAsync(() => DirtyChanged.InvokeAsync(dirty));
+
+    /// <returns>Rozepsaný text, <c>null</c> = je tak dlouhý, že se ani nečetl.</returns>
+    public async Task<string?> ReadAsync()
+    {
+        if (!_ready)
+            throw new InvalidOperationException("The editor has no text yet.");
+
+        await using var bytes = await _module!.InvokeAsync<IJSStreamReference>("read", _textarea);
+        // Znak UTF-16 zabere v UTF-8 nejvýš tři bajty, delší text by neprošel ani uložením.
+        if (bytes.Length > MaxBytes)
+            return null;
+
+        await using var stream = await bytes.OpenReadStreamAsync(MaxBytes);
+        using var reader = new StreamReader(stream);
+        return (await reader.ReadToEndAsync())[..^1];
+    }
+
+    private const long MaxBytes = DemizonContext.DanceNotationMaxLength * 3L + 1;
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("stopEditing", _textarea, _preview);
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException ex)
+        {
+            Logger.LogWarning(ex, "Notation editor was not released.");
+        }
+        _self?.Dispose();
+    }
+}

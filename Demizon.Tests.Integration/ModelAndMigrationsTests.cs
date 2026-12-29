@@ -127,6 +127,34 @@ public class ModelAndMigrationsTests : IAsyncDisposable
         Assert.All(tokens, t => Assert.Null(t.RotatedAt));
     }
 
+    [Fact]
+    public async Task Migrace_not_prida_jen_sloupec_a_necha_stavajici_tance()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<DemizonContext>().UseSqlite(connection).Options;
+        await using var db = new DemizonContext(options);
+        var migrator = db.GetService<IMigrator>();
+        const string danceColumns = "SELECT name AS Value FROM pragma_table_info('Dances')";
+
+        await migrator.MigrateAsync("20261229211245_AddEventProgramItems");
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO Dances (Name, IsVisible, Lyrics, Region) VALUES ('Verbuňk', 1, 'text', 'Horňácko');
+            """);
+        var schema = await SchemaAsync(db);
+        var columns = await db.Database.SqlQueryRaw<string>(danceColumns).ToListAsync();
+
+        await migrator.MigrateAsync("AddDanceNotation");
+
+        Assert.Contains("\"Dances\"", Assert.Single((await SchemaAsync(db)).Except(schema)));
+        Assert.Contains("\"Dances\"", Assert.Single(schema.Except(await SchemaAsync(db))));
+        Assert.Equal([.. columns, "Notation"], await db.Database.SqlQueryRaw<string>(danceColumns).ToListAsync());
+        await migrator.MigrateAsync();
+        var dance = await db.Dances.SingleAsync();
+        Assert.Equal(("Verbuňk", true, "text", "Horňácko"), (dance.Name, dance.IsVisible, dance.Lyrics, dance.Region));
+        Assert.Null(dance.Notation);
+    }
+
     /// <summary>Sloupce jsou nepovinné: akce z doby před nimi zůstanou a pokyny mají prázdné.</summary>
     [Fact]
     public async Task Migrace_pokynu_necha_stavajici_akce()
@@ -177,13 +205,14 @@ public class ModelAndMigrationsTests : IAsyncDisposable
         var schemaBefore = await SchemaAsync(db);
         Assert.DoesNotContain(schemaBefore, s => s.Contains("EventProgramItems"));
 
-        await migrator.MigrateAsync();
+        await migrator.MigrateAsync("20261229211245_AddEventProgramItems");
 
         var added = (await SchemaAsync(db)).Except(schemaBefore).ToList();
         Assert.Equal(3, added.Count); // tabulka a dva indexy cizích klíčů
         Assert.All(added, s => Assert.Contains("EventProgramItems", s));
         Assert.Empty(schemaBefore.Except(await SchemaAsync(db)));
 
+        await migrator.MigrateAsync();
         var ev = await db.Events.Include(e => e.Attendances).SingleAsync();
         Assert.Equal(("Hody", "U sokolovny"), (ev.Name, ev.MeetingPlace));
         Assert.Single(ev.Attendances);
