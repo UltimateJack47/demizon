@@ -242,6 +242,8 @@ public class MemberAttendanceCalendarTests : IAsyncLifetime
     [InlineData(true, true, AttendanceActivityRole.Dancer, 1, 0)]
     [InlineData(true, true, AttendanceActivityRole.Musician, 0, 1)]
     [InlineData(false, true, null, 0, 1)]
+    [InlineData(false, true, AttendanceActivityRole.Dancer, 1, 0)]
+    [InlineData(false, false, null, 1, 0)]
     public async Task Soucty_sedi_s_obsazenim_akce(
         bool dances, bool plays, AttendanceActivityRole? role, int dancers, int musicians)
     {
@@ -255,18 +257,27 @@ public class MemberAttendanceCalendarTests : IAsyncLifetime
 
         await CallAsync("LoadTableData");
 
-        var column = Columns().Single(a => a.EventId == _factory.EventId);
-        Assert.Equal(dancers, Count("CountAttendingFemaleDancers", column));
-        Assert.Equal(dancers, Count("CountAttendingMaleDancers", column));
-        Assert.Equal(2 * musicians, Count("CountAttendingMusicians", column));
+        var eventColumn = Columns().Single(a => a.EventId == _factory.EventId);
+        var rehearsalColumn = Columns().Single(a => a.EventId is null && a.Date == Rehearsal);
+        foreach (var column in new[] { eventColumn, rehearsalColumn })
+        {
+            Assert.Equal(dancers, Count("CountAttendingFemaleDancers", column));
+            Assert.Equal(dancers, Count("CountAttendingMaleDancers", column));
+            Assert.Equal(2 * musicians, Count("CountAttendingMusicians", column));
+        }
 
         var lineup = await _circuit.ServiceProvider.GetRequiredService<EventLineupService>().GetAsync(_factory.EventId);
-        Assert.Equal(2 * musicians,
-            lineup!.Count(m => m is { Status: AttendanceStatus.Yes, Section: EventSection.Music }));
+        int Coming(EventSection section) =>
+            lineup!.Count(m => m.Status == AttendanceStatus.Yes && m.Section == section);
+        Assert.Equal(dancers, Coming(EventSection.Women));
+        Assert.Equal(dancers, Coming(EventSection.Men));
+        Assert.Equal(2 * musicians, Coming(EventSection.Music));
     }
 
     private int Count(string method, AttendanceViewModel column) =>
         (int)typeof(MemberAttendance).GetMethod(method, Any)!.Invoke(_page, [column])!;
+
+    private static readonly DateTime Rehearsal = new(2026, 6, 12);
 
     private Member Attending(string login, Gender gender, bool dances, bool plays, AttendanceActivityRole? role) => new()
     {
@@ -285,6 +296,7 @@ public class MemberAttendanceCalendarTests : IAsyncLifetime
                 EventId = _factory.EventId, Date = new DateTime(2026, 6, 1, 18, 0, 0),
                 Status = AttendanceStatus.Yes, ActivityRole = role,
             },
+            new Attendance { Date = Rehearsal, Status = AttendanceStatus.Yes, ActivityRole = role },
         ],
     };
 

@@ -151,8 +151,9 @@
                     // Bez trackingu: termín mohl mezitím změnit někdo jiný.
                     var stored = await EventService.GetAll().AsNoTracking().SingleAsync(e => e.Id == viewModel!.Id);
                     var before = Span(stored.DateFrom, stored.DateTo, stored.IsCancelled);
+                    // Formulář zrušení neukazuje, hodnota z otevření dialogu by akci mlčky obnovila.
+                    entity.IsCancelled = stored.IsCancelled;
                     await EventService.UpdateAsync(viewModel!.Id, entity);
-                    await EventWorkflow.SyncCalendarAsync(entity);
                     await RehearsalWorkflow.EventChangedAsync(before, Span(entity.DateFrom, entity.DateTo, entity.IsCancelled));
                     var notified = form.Notify ? await RehearsalWorkflow.NotifyEventChangedAsync(viewModel.Id) : 0;
                     Snackbar.Add(
@@ -173,6 +174,9 @@
                 }
 
                 await RefreshTable();
+                // Až nakonec: volá Google za každého člena zvlášť a upozornění na to čekat nesmí.
+                if (isUpdate)
+                    await EventWorkflow.SyncCalendarAsync(entity);
             }
             catch (Exception ex)
             {

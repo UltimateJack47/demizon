@@ -22,16 +22,22 @@
     <DialogContent>
         <MudGrid Spacing="2">
             <MudItem xs="12">
-                <MudRadioGroup T="AttendanceStatus" @bind-Value="Model.Status">
-                    <MudRadio Value="AttendanceStatus.Yes" Color="Color.Success">Zúčastním se</MudRadio>
-                    <MudRadio Value="AttendanceStatus.Maybe" Color="Color.Warning">Nevím</MudRadio>
-                    <MudRadio Value="AttendanceStatus.No" Color="Color.Error">Nezúčastním se</MudRadio>
+                <MudRadioGroup T="AttendanceStatus?" @bind-Value="_status">
+                    <MudRadio T="AttendanceStatus?" Value="AttendanceStatus.Yes" Color="Color.Success">Zúčastním se</MudRadio>
+                    <MudRadio T="AttendanceStatus?" Value="AttendanceStatus.Maybe" Color="Color.Warning">Nevím</MudRadio>
+                    <MudRadio T="AttendanceStatus?" Value="AttendanceStatus.No" Color="Color.Error">Nezúčastním se</MudRadio>
                 </MudRadioGroup>
+                @if (_status is null)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        Zatím bez odpovědi. Než potvrdíš, vyber jednu z možností.
+                    </MudText>
+                }
             </MudItem>
-            @if (Model.Member.IsDancer && Model.Member.IsMusician && Model.Status == AttendanceStatus.Yes)
+            @if (Model.Member.IsDancer && Model.Member.IsMusician && _status == AttendanceStatus.Yes)
             {
                 <MudItem xs="12">
-                    <MudSelect T="AttendanceActivityRole?" @bind-Value="Model.ActivityRole"
+                    <MudSelect T="AttendanceActivityRole?" @bind-Value="_activityRole"
                                Label="Role na akci" Clearable="true" Variant="Variant.Outlined"
                                Margin="Margin.Dense" HelperText="Nevyplněno = muzikant (výchozí)">
                         <MudSelectItem T="AttendanceActivityRole?" Value="AttendanceActivityRole.Dancer">Tanečník/Tanečnice</MudSelectItem>
@@ -40,7 +46,7 @@
                 </MudItem>
             }
             <MudItem xs="12">
-                <MudTextField @bind-Value="Model.Comment" Label="Poznámka"
+                <MudTextField @bind-Value="_comment" Label="Poznámka"
                               Variant="Variant.Outlined" Margin="Margin.Dense"/>
             </MudItem>
         </MudGrid>
@@ -52,7 +58,8 @@
         {
             <MudButton Color="Color.Warning" OnClick="ClickedReset">Resetovat</MudButton>
         }
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ClickedOk">Potvrdit</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ClickedOk"
+                   Disabled="@(_status is null)">Potvrdit</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -61,7 +68,30 @@
 
     [Parameter] public AttendanceViewModel Model { get; set; } = new();
 
+    // The model is the row shown in the table, so it changes only when the dialog is confirmed.
+    private AttendanceStatus? _status;
+    private AttendanceActivityRole? _activityRole;
+    private string? _comment;
+
+    protected override void OnInitialized()
+    {
+        // Nobody has answered yet, and that must not look like "no". A rehearsal does default to "no".
+        _status = Model.Id == 0 && Model.EventId is not null ? null : Model.Status;
+        _activityRole = Model.ActivityRole;
+        _comment = Model.Comment;
+    }
+
     private void Cancel() => MudDialog.Cancel();
-    private void ClickedOk() => MudDialog.Close(DialogResult.Ok(Model));
+
+    private void ClickedOk()
+    {
+        if (_status is not { } status) return;
+
+        Model.Status = status;
+        Model.ActivityRole = _activityRole;
+        Model.Comment = _comment;
+        MudDialog.Close(DialogResult.Ok(Model));
+    }
+
     private void ClickedReset() => MudDialog.Close(DialogResult.Ok<AttendanceViewModel?>(null));
 }

@@ -5,14 +5,24 @@ import 'dart:typed_data';
 import 'package:demizon/api/api_client.dart';
 import 'package:demizon/core/auth/auth_controller.dart';
 import 'package:demizon/core/auth/token_storage.dart';
+import 'package:demizon/core/notifications/device_registration.dart';
 import 'package:demizon/core/providers.dart';
+import 'package:demizon/core/router.dart';
 import 'package:demizon/core/theme.dart';
+import 'package:demizon/features/auth/login_screen.dart';
 import 'package:demizon/features/profile/change_password_screen.dart';
+import 'package:demizon/features/shell/main_shell.dart';
 import 'package:demizon/models/models.dart';
 import 'package:dio/dio.dart';
+import 'package:firebase_core/firebase_core.dart';
+// ignore: depend_on_referenced_packages
+import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Úložiště v paměti: `flutter_secure_storage` potřebuje platformu.
 class _Tokens implements TokenStorage {
@@ -82,6 +92,10 @@ class _Server implements HttpClientAdapter {
   int passwordStatus = 200;
   String? passwordError;
 
+  /// Token, se kterým prošla registrace zařízení.
+  final registeredWith = <Object?>[];
+  int deviceStatus = 204;
+
   /// Odpověď na změnu hesla se ztratí.
   DioExceptionType? passwordFailure;
 
@@ -114,6 +128,13 @@ class _Server implements HttpClientAdapter {
 
     if (options.headers['Authorization'] != 'Bearer access-$_issued') {
       return _json(401, const {});
+    }
+
+    if (options.path == _devicePath) {
+      if (deviceStatus == 204) {
+        registeredWith.add((options.data as Map<String, dynamic>)['token']);
+      }
+      return ResponseBody.fromString('', deviceStatus);
     }
 
     if (options.path == changePasswordPath) {
@@ -154,6 +175,8 @@ class _Server implements HttpClientAdapter {
   @override
   void close({bool force = false}) {}
 }
+
+const _devicePath = '/api/notifications/device';
 
 const _request = ChangePasswordRequest(
   currentPassword: 'stare-heslo',
@@ -262,6 +285,130 @@ void main() {
       await container.read(apiClientProvider).getUpcomingEvents(),
       isEmpty,
     );
+  });
+
+  group('upozornění zapnutá v tomhle zařízení', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const messaging = MethodChannel('plugins.flutter.io/firebase_messaging');
+    const permissions =
+        MethodChannel('flutter.baseflow.com/permissions/methods');
+
+    setUpAll(() async {
+      setupFirebaseCoreMocks();
+      await Firebase.initializeApp();
+      await initializeDateFormatting('cs');
+    });
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({kNotificationsPrefKey: true});
+      messenger.setMockMethodCallHandler(
+        messaging,
+        (call) async =>
+            call.method == 'Messaging#getToken' ? {'token': 'fcm-1'} : null,
+      );
+      // 1 = PermissionStatus.granted
+      messenger.setMockMethodCallHandler(permissions, (_) async => 1);
+    });
+
+    tearDown(() {
+      messenger.setMockMethodCallHandler(messaging, null);
+      messenger.setMockMethodCallHandler(permissions, null);
+    });
+
+    test('se po změně hesla zaregistrují znovu s novým tokenem', () async {
+      await container.read(authControllerProvider.future);
+
+      await changePassword().timeout(const Duration(seconds: 5));
+      await pumpEventQueue();
+
+      expect(server.registeredWith, ['fcm-1']);
+      expect(server.log, [changePasswordPath, _devicePath]);
+      expectSignedInWith(2);
+    });
+
+    test('selhání registrace změnu hesla nepokazí', () async {
+      await container.read(authControllerProvider.future);
+      server.deviceStatus = 500;
+
+      await changePassword();
+      await pumpEventQueue();
+
+      expect(server.log, contains(_devicePath));
+      expect(server.registeredWith, isEmpty);
+      expectSignedInWith(2);
+    });
+
+    test('se po neúspěšné změně hesla neregistrují', () async {
+      await container.read(authControllerProvider.future);
+      server.passwordStatus = 400;
+
+      await expectLater(changePassword(), throwsA(isA<DioException>()));
+      await pumpEventQueue();
+
+      expect(server.log, isNot(contains(_devicePath)));
+    });
+
+    test('se po odhlášení během změny hesla neregistrují', () async {
+      await container.read(authControllerProvider.future);
+      server.holdPasswordResponse = Completer<void>();
+      final change = changePassword();
+      await server.passwordChanged.future;
+
+      await container.read(authControllerProvider.notifier).logout();
+      server.holdPasswordResponse!.complete();
+      await change;
+      await pumpEventQueue();
+
+      expect(server.log, isNot(contains(_devicePath)));
+    });
+
+    testWidgets('se v odhlášeném zařízení zaregistrují po novém přihlášení',
+        (tester) async {
+      Future<void> settle() async {
+        for (var i = 0; i < 20; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          // Interceptor vznikl v setUp, mimo falešný čas testu.
+          await tester.runAsync(pumpEventQueue);
+        }
+      }
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            theme: DemizonTheme.light,
+            routerConfig: container.read(routerProvider),
+          ),
+        ),
+      );
+      await settle();
+      expect(find.byType(MainShell), findsOneWidget);
+      expect(server.registeredWith, hasLength(1));
+
+      // Heslo se změnilo jinde: server odmítne access i refresh token.
+      server._issue();
+      unawaited(
+        expectLater(
+          container.read(apiClientProvider).getUpcomingEvents(),
+          throwsA(isA<DioException>()),
+        ),
+      );
+      await settle();
+      expect(find.byType(LoginScreen), findsOneWidget);
+      server.log.clear();
+      server.registeredWith.clear();
+
+      unawaited(
+        container
+            .read(authControllerProvider.notifier)
+            .login('clen', 'nove-heslo'),
+      );
+      await settle();
+      expect(find.byType(MainShell), findsOneWidget);
+      expect(server.registeredWith, isNotEmpty);
+    });
   });
 
   group('odpověď dorazí až po', () {

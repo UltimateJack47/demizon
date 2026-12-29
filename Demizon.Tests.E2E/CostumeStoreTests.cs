@@ -165,6 +165,24 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
         await input.PressAsync("Enter");
     }
 
+    [Fact]
+    public async Task Skener_se_nacte_s_verzi_podle_obsahu()
+    {
+        await LoginAsKeeperAsync();
+        await Page.GotoAsync("/Admin/Costumes/Handover?mode=issue", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+
+        var response = await Page.RunAndWaitForResponseAsync(
+            () => Page.GetByRole(AriaRole.Button, new() { Name = "Skenovat kamerou" }).ClickAsync(),
+            r => r.Url.Contains("costume-scanner.js"));
+
+        Assert.True(response.Ok, $"{response.Url}: {response.Status}");
+        Assert.Matches(@"/js/costume-scanner\.js\?v=[\w-]{20,}$", response.Url);
+        // Prohlížeč v testu kameru nemá. Hlášku vrací až načtený modul.
+        await Expect(Page.Locator(".mud-alert", new() { HasText = "Napiš kód ručně." }).Or(
+                Page.Locator(".mud-alert", new() { HasText = "Kameru se nepodařilo spustit" })))
+            .ToBeVisibleAsync(new() { Timeout = 10_000 });
+    }
+
     private async Task PhotographAllAsync()
     {
         var path = Path.Combine(Fixture.ArtifactDirectory, "stav-kusu.jpg");

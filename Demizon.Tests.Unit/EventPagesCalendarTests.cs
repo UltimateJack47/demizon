@@ -18,7 +18,8 @@ namespace Demizon.Tests.Unit;
 
 /// <summary>
 /// Úprava, zrušení a smazání akce na webu a Google události akce i zkoušek. Stránky se nevykreslují, dostanou skutečné služby
-/// z jednoho scope (jako okruh Blazoru) a dialogy, které se hned potvrdí.
+/// z jednoho scope (jako okruh Blazoru) a dialogy, které se hned potvrdí. Co se stalo mezi otevřením a uložením
+/// formuláře, dělá <see cref="_whileOpen"/>.
 /// </summary>
 [Collection("WebHost")]
 public class EventPagesCalendarTests : IAsyncLifetime
@@ -31,6 +32,8 @@ public class EventPagesCalendarTests : IAsyncLifetime
     private WebApplicationFactory<Program>? _recordingFactory;
     private IServiceScope _circuit = null!;
     private DateTime _newDay;
+    private bool _notify;
+    private Action _whileOpen = () => { };
 
     public Task InitializeAsync()
     {
@@ -50,14 +53,19 @@ public class EventPagesCalendarTests : IAsyncLifetime
     private EventsApiTests.RecordingCalendar UseRecordingCalendar()
     {
         var calendar = new EventsApiTests.RecordingCalendar();
+        UseCalendar(calendar);
+        return calendar;
+    }
+
+    private void UseCalendar(IGoogleCalendarService calendar)
+    {
         _recordingFactory = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IGoogleCalendarService>();
-            services.AddSingleton<IGoogleCalendarService>(calendar);
+            services.AddSingleton(calendar);
         }));
         _circuit.Dispose();
         OpenCircuit(_recordingFactory.Services);
-        return calendar;
     }
 
     public Task DisposeAsync()
@@ -77,8 +85,13 @@ public class EventPagesCalendarTests : IAsyncLifetime
             property.SetValue(page, _circuit.ServiceProvider.GetRequiredService(property.PropertyType));
         }
 
+        // StateHasChanged by bez rendereru spadlo, takhle čeká na vykreslení, které nepřijde.
+        typeof(ComponentBase).GetField("_hasPendingQueuedRender", Any)!.SetValue(page, true);
+
         var dialogs = DispatchProxy.Create<IDialogService, MovingDialogs>();
         ((MovingDialogs)(object)dialogs).NewDay = () => _newDay;
+        ((MovingDialogs)(object)dialogs).Notify = () => _notify;
+        ((MovingDialogs)(object)dialogs).WhileOpen = () => _whileOpen();
         typeof(T).GetProperty("DialogService", Any)!.SetValue(page, dialogs);
         return page;
     }
@@ -206,6 +219,74 @@ public class EventPagesCalendarTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Uprava_neobnovi_akci_kterou_mezitim_nekdo_zrusil(bool detail)
+    {
+        _newDay = Friday.AddDays(5);
+        _whileOpen = () =>
+        {
+            using var db = _factory.NewContext();
+            db.Events.Single(e => e.Id == _factory.EventId).IsCancelled = true;
+            db.SaveChanges();
+        };
+
+        await EditOn(detail)();
+
+        Assert.True(StoredEvent().IsCancelled);
+        Assert.Equal(_newDay, StoredEvent().DateFrom.Date);
+    }
+
+    /// <summary>Google odpovídá za každého člena zvlášť, admin mezitím může stránku zavřít.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Upozorneni_a_hlaska_odejdou_driv_nez_se_zavola_kalendar(bool detail)
+    {
+        SeedAttendee("prvni", "ok");
+        var seen = new List<(bool Notified, bool Reported)>();
+        var calendar = DispatchProxy.Create<IGoogleCalendarService, WatchedCalendar>();
+        ((WatchedCalendar)(object)calendar).OnUpdate = () =>
+        {
+            using var db = _factory.NewContext();
+            seen.Add((db.SentNotifications.Any(n => n.NotificationType == NotificationType.EventChanged),
+                _circuit.ServiceProvider.GetRequiredService<ISnackbar>().ShownSnackbars.Any()));
+        };
+        UseCalendar(calendar);
+        _newDay = DateTime.Today.AddDays(30);
+        _notify = true;
+
+        await EditOn(detail)();
+
+        Assert.Equal([(true, true)], seen);
+    }
+
+    /// <summary>Stránka zůstává stejná instance, i když se mezitím přepne na jinou akci.</summary>
+    [Fact]
+    public async Task Uprava_v_detailu_ulozi_akci_na_ktere_se_dialog_otevrel()
+    {
+        int otherId;
+        await using (var db = _factory.NewContext())
+        {
+            var other = new Event { Name = "Jiná akce", DateFrom = Friday.AddHours(18), DateTo = Friday.AddHours(20) };
+            db.Events.Add(other);
+            await db.SaveChangesAsync();
+            otherId = other.Id;
+        }
+        var page = CreatePage<Detail>();
+        page.Id = _factory.EventId;
+        _newDay = Friday.AddDays(5);
+        _whileOpen = () => page.Id = otherId;
+
+        await (Task)typeof(Detail).GetMethod("OpenEditDialog", Any)!.Invoke(page, [])!;
+
+        Assert.Equal(_newDay, StoredEvent().DateFrom.Date);
+        await using var verify = _factory.NewContext();
+        var untouched = await verify.Events.SingleAsync(e => e.Id == otherId);
+        Assert.Equal(("Jiná akce", Friday), (untouched.Name, untouched.DateFrom.Date));
+    }
+
+    [Theory]
     [InlineData(EventsApiTests.BrokenToken)]
     [InlineData(EventsApiTests.RevokedToken)]
     public async Task Smazani_smaze_dochazku_i_udalost_v_kalendari_i_kdyz_jinemu_clenovi_selze(string failingToken)
@@ -231,10 +312,26 @@ public class EventPagesCalendarTests : IAsyncLifetime
             db.Members.Single(m => m.Id == memberId).GoogleRefreshToken is null);
     }
 
+    public class WatchedCalendar : DispatchProxy
+    {
+        public Action OnUpdate { get; set; } = null!;
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            if (targetMethod!.Name != nameof(IGoogleCalendarService.UpdateEventAsync))
+                return Task.FromResult<string?>(null);
+
+            OnUpdate();
+            return Task.FromResult(true);
+        }
+    }
+
     /// <summary>Místo vykreslení se formulář hned uloží s novým termínem a dotazy se potvrdí.</summary>
     public class MovingDialogs : DispatchProxy
     {
         public Func<DateTime> NewDay { get; set; } = null!;
+        public Func<bool> Notify { get; set; } = null!;
+        public Action WhileOpen { get; set; } = null!;
 
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
@@ -250,7 +347,8 @@ public class EventPagesCalendarTests : IAsyncLifetime
 
             var model = (EventViewModel)args!.OfType<DialogParameters>().Single()["EventModel"]!;
             model.Date = new DateRange(NewDay().AddHours(18), NewDay().AddHours(20));
-            dialog.Dismiss(DialogResult.Ok(new EventForm.EventFormResult(model, false)));
+            WhileOpen();
+            dialog.Dismiss(DialogResult.Ok(new EventForm.EventFormResult(model, Notify())));
             return Task.FromResult<IDialogReference>(dialog);
         }
     }
