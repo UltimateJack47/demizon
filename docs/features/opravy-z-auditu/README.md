@@ -136,6 +136,8 @@ Kroky A až D jsou sloučené v `master`. Testy: 321 unit, 238 integračních, 7
   neodešle. Uložení člena navíc odpojovalo dříve nahranou fotku a ze starší otevřené stránky obnovilo smazaného
   člena. Audit vynechává i `CostumeQrToken` a u push odběrů `Endpoint` a `Auth`. Starší záznamy s tokenem
   zmizí samy po 90 dnech. Text 400 při špatném aktuálním hesle je nově „Aktuální heslo je nesprávné.“
+  Stránky členů vybírají nejnovější fotku, zatím se ale neukáže žádná: `MemberViewModel` fotky nemapuje
+  a `File.Path` je u fotek z databáze jen `db-stored`, ne adresa. Na `/Members` i v detailu člena je vždy silueta.
 
 **Poučení:** `TestServer` nekontroluje hlavičky, chyby na úrovni Kestrelu zachytí jen test přes
 `UseKestrel(0)` (`GoogleTokenRevokedKestrelTests`).

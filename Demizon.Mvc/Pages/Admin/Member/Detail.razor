@@ -24,7 +24,7 @@
                 <MudCardContent>
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="4" Wrap="Wrap.Wrap">
                         @{
-                            var photo = Model.Photos.FirstOrDefault()?.Path;
+                            var photo = Model.Photos.MaxBy(x => x.Id)?.Path;
                         }
                         @if (photo is not null)
                         {

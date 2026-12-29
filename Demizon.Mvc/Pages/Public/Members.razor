@@ -21,7 +21,7 @@ else
             <MudItem xs="6" sm="4" md="3">
                 <MudCard Elevation="2" Class="demi-member-card">
                     @{
-                        var photo = member.Photos.FirstOrDefault()?.Path;
+                        var photo = member.Photos.MaxBy(x => x.Id)?.Path;
                     }
                     @if (photo is not null)
                     {
@@ -65,7 +65,7 @@ else
             <MudItem xs="6" sm="4" md="3">
                 <MudCard Elevation="2" Class="demi-member-card">
                     @{
-                        var photoF = member.Photos.FirstOrDefault()?.Path;
+                        var photoF = member.Photos.MaxBy(x => x.Id)?.Path;
                     }
                     @if (photoF is not null)
                     {
