@@ -706,6 +706,7 @@ a, .btn-link {
 }
 
 .announcement-title > .mud-icon-root {
+    margin-right: 4px;
     vertical-align: text-bottom;
 }
 
