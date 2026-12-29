@@ -8,6 +8,7 @@
 @inject IMemberService MemberService
 @inject IMemberPhotoService MemberPhotoService
 @inject NavigationManager NavigationManager
+@attribute [Authorize]
 @layout AdminMainLayout
 
 <PageTitle>@Model.Name @Model.Surname</PageTitle>
