@@ -64,6 +64,26 @@ public sealed class EventProgramServiceTests : IAsyncLifetime
 
     private static string[] Titles(EventProgram program) => program.Items.Select(i => i.Title).ToArray();
 
+    // -------------------------------------------------- AC-B5 akce ke zkopírování
+
+    [Fact]
+    public async Task Ke_zkopirovani_nabidne_jen_jine_akce_s_programem_od_nejnovejsi()
+    {
+        await using var db = _database.NewContext();
+        var older = TestData.Event("Starší");
+        older.DateFrom = new DateTime(2024, 5, 1, 18, 0, 0);
+        var newer = TestData.Event("Novější");
+        newer.DateFrom = new DateTime(2025, 5, 1, 18, 0, 0);
+        db.AddRange(older, newer, TestData.Event("Bez programu"));
+        await db.SaveChangesAsync();
+        foreach (var id in new[] { _eventId, older.Id, newer.Id })
+            ResultAssert.Ok(await Programs(db).SaveAsync(id, (await Programs(db).GetAsync(id))!.Version, [Text("Slovo")]));
+
+        Assert.Equal(
+            [new EventWithProgram(newer.Id, "Novější", newer.DateFrom), new(older.Id, "Starší", older.DateFrom)],
+            await Programs(db).GetOtherEventsWithProgramAsync(_eventId));
+    }
+
     // -------------------------------------------------- AC-A1 uložení a čtení
 
     [Fact]

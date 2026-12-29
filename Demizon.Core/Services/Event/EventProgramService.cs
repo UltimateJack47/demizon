@@ -20,6 +20,9 @@ public sealed record EventProgramEntry(
 public sealed record EventProgram(
     string Version, int TotalMinutes, int ItemsWithoutMinutes, IReadOnlyList<EventProgramEntry> Items);
 
+/// <summary>Akce, ze které jde program zkopírovat.</summary>
+public sealed record EventWithProgram(int Id, string Name, DateTime DateFrom);
+
 /// <summary>Program vystoupení. Společné pro web i API.</summary>
 public class EventProgramService(DemizonContext db, ILogger<EventProgramService> logger)
 {
@@ -31,6 +34,15 @@ public class EventProgramService(DemizonContext db, ILogger<EventProgramService>
     /// <returns><c>null</c> = akce neexistuje. Akce bez programu má prázdný seznam.</returns>
     public async Task<EventProgram?> GetAsync(int eventId, CancellationToken ct = default) =>
         await db.Events.AnyAsync(e => e.Id == eventId, ct) ? await LoadAsync(eventId, ct) : null;
+
+    /// <summary>Ostatní akce s neprázdným programem od nejnovější.</summary>
+    public Task<List<EventWithProgram>> GetOtherEventsWithProgramAsync(int eventId, CancellationToken ct = default) =>
+        db.Events
+            .Where(e => e.Id != eventId && db.EventProgramItems.Any(i => i.EventId == e.Id))
+            .OrderByDescending(e => e.DateFrom)
+            .ThenByDescending(e => e.Id)
+            .Select(e => new EventWithProgram(e.Id, e.Name, e.DateFrom))
+            .ToListAsync(ct);
 
     /// <summary>
     /// Nahradí celý program. Když <paramref name="version"/> neodpovídá uloženému stavu, nic nezmění
