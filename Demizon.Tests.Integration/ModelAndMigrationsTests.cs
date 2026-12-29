@@ -127,6 +127,32 @@ public class ModelAndMigrationsTests : IAsyncDisposable
         Assert.All(tokens, t => Assert.Null(t.RotatedAt));
     }
 
+    /// <summary>Sloupce jsou nepovinné: akce z doby před nimi zůstanou a pokyny mají prázdné.</summary>
+    [Fact]
+    public async Task Migrace_pokynu_necha_stavajici_akce()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<DemizonContext>().UseSqlite(connection).Options;
+        await using var db = new DemizonContext(options);
+        var migrator = db.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("20261229161534_AddRefreshTokenRotatedAt");
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO Events (Name, DateFrom, DateTo, Information, IsPublic, CreatedAt)
+            VALUES ('Hody', '2026-06-01 18:00:00', '2026-06-01 21:00:00', 'Kroje s sebou', 1, '2026-01-01 00:00:00');
+            """);
+
+        await migrator.MigrateAsync();
+
+        var stored = await db.Events.SingleAsync();
+        Assert.Equal("Hody", stored.Name);
+        Assert.Equal("Kroje s sebou", stored.Information);
+        Assert.Null(stored.MeetingAt);
+        Assert.Null(stored.MeetingPlace);
+        Assert.Null(stored.CostumeNote);
+    }
+
     // ---------------------------------------------------------------- chování schématu
 
     [Fact]

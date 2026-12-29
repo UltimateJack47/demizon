@@ -1,4 +1,5 @@
 using Demizon.Common;
+using Demizon.Common.Configuration;
 using Demizon.Common.Exceptions;
 using Demizon.Core.Services.Attendance;
 using Demizon.Core.Services.GoogleCalendar;
@@ -9,6 +10,7 @@ using Demizon.Dal.Entities;
 using Demizon.Dal.Extensions;
 using Demizon.Mvc.Services.Notification;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Demizon.Mvc.Services.Rehearsal;
 
@@ -29,6 +31,7 @@ public sealed class RehearsalWorkflow(
     IGoogleCalendarService calendar,
     IMemberService members,
     AttendanceReminderService sender,
+    IOptions<GoogleCalendarSettings> calendarOptions,
     ILogger<RehearsalWorkflow> logger)
 {
     /// <summary>Stejný název jako při vyplnění docházky (API i Blazor).</summary>
@@ -120,24 +123,43 @@ public sealed class RehearsalWorkflow(
         if (replacement is not null)
             body += $". Místo ní je zkouška {replacement.StartsAt:d. M.} v {replacement.StartsAt:H:mm}.";
 
-        var declined = await db.Attendances
-            .Where(a => a.EventId == eventId && a.Status == AttendanceStatus.No)
-            .Select(a => a.MemberId)
-            .ToListAsync(ct);
-        var recipients = await db.Members
-            .Where(m => !declined.Contains(m.Id))
-            .Select(m => m.Id)
-            .ToListAsync(ct);
+        return await SendEventPushAsync(eventId, "Akce odpadá", body, NotificationType.EventCancelled, ct);
+    }
 
-        var data = new Dictionary<string, string> { ["eventId"] = eventId.ToString() };
-        return await SendAsync(recipients, "Akce odpadá", body, data,
-            memberId => new SentNotification
-            {
-                MemberId = memberId,
-                EventId = eventId,
-                NotificationType = NotificationType.EventCancelled,
-                SentAt = DateTime.UtcNow,
-            }, ct);
+    /// <summary>
+    /// Push o změně akce členům, kteří na ni nemají „ne“. Zrušená nebo už zahájená akce nic neposílá.
+    /// </summary>
+    /// <returns>Kolik členů push opravdu dostalo (měli zařízení).</returns>
+    public async Task<int> NotifyEventChangedAsync(int eventId, CancellationToken ct = default)
+    {
+        var ev = await db.Events.AsNoTracking().FirstOrDefaultAsync(e => e.Id == eventId, ct);
+        if (ev is null || ev.IsCancelled)
+            return 0;
+
+        // Event.DateFrom je místní čas.
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(calendarOptions.Value.TimeZone);
+        if (ev.DateFrom <= TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZone))
+            return 0;
+
+        return await SendEventPushAsync(
+            eventId, "Změna akce", EventChangedBody(ev), NotificationType.EventChanged, ct);
+    }
+
+    internal static string EventChangedBody(Event ev)
+    {
+        var body = $"{ev.Name} – {ev.DateFrom:d. M. yyyy}";
+        if (ev.MeetingAt is { } meetingAt)
+        {
+            body += $". Sraz {meetingAt:d. M.} v {meetingAt:H:mm}";
+            if (ev.MeetingPlace is not null)
+                body += $", {ev.MeetingPlace}";
+        }
+        else if (ev.MeetingPlace is not null)
+        {
+            body += $". Sraz: {ev.MeetingPlace}";
+        }
+
+        return body;
     }
 
     // ------------------------------------------------------------ Google Calendar
@@ -279,12 +301,35 @@ public sealed class RehearsalWorkflow(
             }, ct);
     }
 
+    private async Task<int> SendEventPushAsync(
+        int eventId, string title, string body, NotificationType type, CancellationToken ct)
+    {
+        var declined = await db.Attendances
+            .Where(a => a.EventId == eventId && a.Status == AttendanceStatus.No)
+            .Select(a => a.MemberId)
+            .ToListAsync(ct);
+        var recipients = await db.Members
+            .Where(m => !declined.Contains(m.Id))
+            .Select(m => m.Id)
+            .ToListAsync(ct);
+
+        var data = new Dictionary<string, string> { ["eventId"] = eventId.ToString() };
+        return await SendAsync(recipients, title, body, data,
+            memberId => new SentNotification
+            {
+                MemberId = memberId,
+                EventId = eventId,
+                NotificationType = type,
+                SentAt = DateTime.UtcNow,
+            }, ct);
+    }
+
     private async Task<int> SendAsync(
         IReadOnlyList<int> recipients, string title, string body, Dictionary<string, string> data,
         Func<int, SentNotification> record, CancellationToken ct)
     {
-        // Zrušení už je uložené. Selhání pushe ho nesmí vrátit jako chybu,
-        // admin by to zkusil znovu a narazil na „už zrušeno“.
+        // Zrušení nebo úprava už jsou uložené. Selhání pushe je nesmí vrátit jako chybu,
+        // admin by to zkusil znovu a u zrušení narazil na „už zrušeno“.
         var reached = 0;
         try
         {

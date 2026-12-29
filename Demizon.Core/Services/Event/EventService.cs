@@ -27,6 +27,7 @@ public class EventService(DemizonContext demizonContext, ILogger<EventService> l
         {
             throw new EntityNotFoundException($"Event with id: {id} not found.");
         }
+        ClearEmptyInstructions(updatedEvent);
         DemizonContext.Entry(entity).CurrentValues.SetValues(updatedEvent);
         DemizonContext.Entry(entity).State = EntityState.Modified;
 
@@ -40,6 +41,7 @@ public class EventService(DemizonContext demizonContext, ILogger<EventService> l
     {
         try
         {
+            ClearEmptyInstructions(newEvent);
             await DemizonContext.AddAsync(newEvent);
             await DemizonContext.SaveChangesAsync();
             return Common.Result<int>.Ok(newEvent.Id);
@@ -88,5 +90,11 @@ public class EventService(DemizonContext demizonContext, ILogger<EventService> l
             ?? throw new EntityNotFoundException($"Event with id: {id} not found.");
         entity.IsCancelled = isCancelled;
         await DemizonContext.SaveChangesWithRecoveryAsync();
+    }
+
+    private static void ClearEmptyInstructions(Dal.Entities.Event ev)
+    {
+        if (string.IsNullOrWhiteSpace(ev.MeetingPlace)) ev.MeetingPlace = null;
+        if (string.IsNullOrWhiteSpace(ev.CostumeNote)) ev.CostumeNote = null;
     }
 }
