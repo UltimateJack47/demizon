@@ -2,14 +2,12 @@ using Demizon.Contracts.Events;
 using Demizon.Contracts.Notifications;
 using Demizon.Core.Services.Attendance;
 using Demizon.Core.Services.Event;
-using Demizon.Core.Services.GoogleCalendar;
-using Demizon.Core.Services.Member;
 using Demizon.Core.Services.Rehearsal;
-using Demizon.Dal;
 using Demizon.Dal.Entities;
 using Demizon.Mvc.Extensions;
 using Demizon.Mvc.Mapping;
 using Demizon.Mvc.Services.Authentication;
+using Demizon.Mvc.Services.Events;
 using Demizon.Mvc.Services.Notification;
 using Demizon.Mvc.Services.Rehearsal;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -26,13 +24,10 @@ public class EventsController(
     IEventService eventService,
     EventLineupService eventLineup,
     IAttendanceService attendanceService,
-    IMemberService memberService,
-    IGoogleCalendarService googleCalendarService,
-    DemizonContext dbContext,
     IRehearsalService rehearsalService,
     RehearsalWorkflow rehearsalWorkflow,
-    AttendanceReminderService attendanceReminder,
-    ILogger<EventsController> logger) : ControllerBase
+    EventWorkflow eventWorkflow,
+    AttendanceReminderService attendanceReminder) : ControllerBase
 {
     [HttpGet("upcoming")]
     public async Task<ActionResult<List<EventDto>>> GetUpcoming()
@@ -216,7 +211,7 @@ public class EventsController(
             await eventService.UpdateAsync(id, ev);
 
             // Sync updated time/name to Google Calendar for all attendees
-            await SyncGoogleCalendarForEventAsync(ev);
+            await eventWorkflow.SyncCalendarAsync(ev);
             await rehearsalWorkflow.EventChangedAsync(before, Span(ev));
             if (notify)
                 await rehearsalWorkflow.NotifyEventChangedAsync(id);
@@ -238,21 +233,9 @@ public class EventsController(
             // Verify event exists
             var before = Span(await eventService.GetOneAsync(id));
 
-            var calendarAttendances = await GetCalendarAttendancesAsync(id);
-
-            // One transaction: a failed event delete must not leave the event without its attendance.
-            await using (var transaction = await dbContext.Database.BeginTransactionAsync())
-            {
-                await DeleteAttendancesForEventAsync(id);
-
-                var deleted = await eventService.DeleteAsync(id);
-                if (!deleted.IsSuccess)
-                    return deleted.ToErrorResponse();
-
-                await transaction.CommitAsync();
-            }
-
-            await CleanupGoogleCalendarAsync(calendarAttendances);
+            var deleted = await eventWorkflow.DeleteAsync(id);
+            if (!deleted.IsSuccess)
+                return deleted.ToErrorResponse();
 
             // Pátek po smazané akci je zase zkouška.
             await rehearsalWorkflow.EventChangedAsync(before, null);
@@ -339,100 +322,4 @@ public class EventsController(
     }
 
     private static EventSpan Span(Dal.Entities.Event ev) => new(ev.DateFrom, ev.DateTo, ev.IsCancelled);
-
-    /// <summary>Docházka na akci, která má událost v Google Calendar propojeného člena.</summary>
-    private Task<List<Dal.Entities.Attendance>> GetCalendarAttendancesAsync(int eventId) =>
-        attendanceService.GetAll()
-            .AsNoTracking()
-            .Include(a => a.Member)
-            .Where(a => a.EventId == eventId && a.GoogleEventId != null && a.GoogleEventId != "")
-            .Where(a => a.Member.GoogleRefreshToken != null && a.Member.GoogleRefreshToken != ""
-                        && a.Member.GoogleCalendarId != null && a.Member.GoogleCalendarId != "")
-            .ToListAsync();
-
-    /// <summary>
-    /// Aktualizuje Google Calendar události pro všechny členy, kteří mají attendance s GoogleEventId pro danou akci.
-    /// </summary>
-    private async Task SyncGoogleCalendarForEventAsync(Dal.Entities.Event ev)
-    {
-        foreach (var att in await GetCalendarAttendancesAsync(ev.Id))
-        {
-            try
-            {
-                await googleCalendarService.UpdateEventAsync(
-                    att.Member.GoogleRefreshToken!,
-                    att.Member.GoogleCalendarId!,
-                    att.GoogleEventId!,
-                    ev.DateFrom,
-                    ev.DateTo,
-                    ev.Name);
-            }
-            catch (Exception ex)
-            {
-                await HandleCalendarErrorAsync(ex, att);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Smaže Google Calendar události smazané akce. Volá se až po smazání z DB, jinak by neúspěšné smazání
-    /// nechalo docházku s ID událostí, které už neexistují.
-    /// </summary>
-    private async Task CleanupGoogleCalendarAsync(List<Dal.Entities.Attendance> attendances)
-    {
-        foreach (var att in attendances)
-        {
-            try
-            {
-                await googleCalendarService.DeleteEventAsync(
-                    att.Member.GoogleRefreshToken!,
-                    att.Member.GoogleCalendarId!,
-                    att.GoogleEventId!);
-            }
-            catch (Exception ex)
-            {
-                await HandleCalendarErrorAsync(ex, att);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Chyba kalendáře u jednoho člena nesmí shodit změnu akce ani zastavit ostatní členy.
-    /// </summary>
-    private async Task HandleCalendarErrorAsync(Exception error, Dal.Entities.Attendance att)
-    {
-        logger.LogWarning(error, "Google Calendar sync selhal pro člena {MemberId}, akce {EventId}.",
-            att.MemberId, att.EventId);
-
-        if (error is not Common.Exceptions.GoogleTokenRevokedException)
-            return;
-
-        try
-        {
-            await memberService.DisconnectGoogleCalendarAsync(att.MemberId);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Odpojení Google Calendar člena {MemberId} selhalo.", att.MemberId);
-        }
-    }
-
-    /// <summary>
-    /// Smaže všechny attendance a sent notification záznamy pro daný event.
-    /// SQLite nemá spolehlivý ON DELETE CASCADE, proto mažeme ručně.
-    /// </summary>
-    private async Task DeleteAttendancesForEventAsync(int eventId)
-    {
-        var attendances = await dbContext.Attendances
-            .Where(a => a.EventId == eventId)
-            .ToListAsync();
-        dbContext.Attendances.RemoveRange(attendances);
-
-        var notifications = await dbContext.SentNotifications
-            .Where(n => n.EventId == eventId)
-            .ToListAsync();
-        dbContext.SentNotifications.RemoveRange(notifications);
-
-        await dbContext.SaveChangesAsync();
-    }
 }

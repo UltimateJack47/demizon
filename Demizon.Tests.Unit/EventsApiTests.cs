@@ -32,8 +32,8 @@ namespace Demizon.Tests.Unit;
 [Collection("WebHost")]
 public class EventsApiTests : IAsyncLifetime
 {
-    private const string BrokenToken = "broken";
-    private const string RevokedToken = "revoked";
+    internal const string BrokenToken = "broken";
+    internal const string RevokedToken = "revoked";
 
     private readonly RecordingCalendar _calendar = new();
     private readonly WarningLog _log = new();
@@ -723,10 +723,11 @@ public class EventsApiTests : IAsyncLifetime
     // ------------------------------------------------------------ dvojníci
 
     /// <summary>O chybě rozhoduje token člena, takže v jednom testu jeden selže a druhý projde.</summary>
-    private sealed class RecordingCalendar : IGoogleCalendarService
+    internal sealed class RecordingCalendar : IGoogleCalendarService
     {
         public List<string> Updated { get; } = [];
         public List<string> Deleted { get; } = [];
+        public List<DateTime> UpdatedDates { get; } = [];
 
         public Task<string?> ExchangeCodeForRefreshTokenAsync(string authorizationCode, CancellationToken ct = default) =>
             Task.FromResult<string?>(null);
@@ -735,8 +736,11 @@ public class EventsApiTests : IAsyncLifetime
             DateTime? dateTo, string? eventTitle, CancellationToken ct = default) => Task.FromResult<string?>(null);
 
         public Task<bool> UpdateEventAsync(string refreshToken, string calendarId, string googleEventId,
-            DateTime dateFrom, DateTime? dateTo, string? eventTitle, CancellationToken ct = default) =>
-            Record(Updated, refreshToken, googleEventId);
+            DateTime dateFrom, DateTime? dateTo, string? eventTitle, CancellationToken ct = default)
+        {
+            UpdatedDates.Add(dateFrom);
+            return Record(Updated, refreshToken, googleEventId);
+        }
 
         public Task<bool> DeleteEventAsync(string refreshToken, string calendarId, string googleEventId,
             CancellationToken ct = default) => Record(Deleted, refreshToken, googleEventId);
