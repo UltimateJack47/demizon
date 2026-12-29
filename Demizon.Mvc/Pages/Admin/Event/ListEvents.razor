@@ -23,7 +23,7 @@
         <MudText Typo="Typo.subtitle1"><b>Události</b></MudText>
         <MudSpacer/>
         <MudIconButton Class="mt-0" Size="Size.Medium" aria-label="refresh" OnClick="RefreshTable" Icon="@Icons.Material.Filled.Refresh"/>
-        <AuthorizeView Roles="Admin">
+        <AuthorizeView Roles="@RoleNames.EventManagers">
             <MudButton Size="Size.Medium" Variant="Variant.Filled" ButtonType="ButtonType.Button" Color="Color.Primary"
                        @onclick="() => OpenFormDialog()">
                 Vytvořit
@@ -61,9 +61,9 @@
         <MudTd DataLabel="Akce">
             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0" Style="white-space: nowrap;">
             <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Visibility" OnClick="() => NavigateToDetail(upcomingEvent.Id)" title="Detail"/>
-            <AuthorizeView Roles="Admin">
-                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" OnClick="() => OpenFormDialog(upcomingEvent)"/>
-                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.RemoveCircle" Color="Color.Error" OnClick="() => RemoveEvent(upcomingEvent.Id)"/>
+            <AuthorizeView Roles="@RoleNames.EventManagers">
+                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" title="Upravit"
+                               OnClick="() => OpenFormDialog(upcomingEvent)"/>
                 @if (!upcomingEvent.IsCancelled)
                 {
                     <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.EventBusy"
@@ -76,6 +76,10 @@
                                    Color="Color.Success" title="Reaktivovat událost"
                                    OnClick="() => CancelEvent(upcomingEvent.Id, false)"/>
                 }
+            </AuthorizeView>
+            <AuthorizeView Roles="@RoleNames.Admin">
+                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.RemoveCircle" Color="Color.Error" title="Smazat"
+                               OnClick="() => RemoveEvent(upcomingEvent.Id)"/>
             </AuthorizeView>
             </MudStack>
         </MudTd>
@@ -104,30 +108,45 @@
     private async Task OpenFormDialog(EventViewModel? viewModel = null)
     {
         var isUpdate = viewModel is not null;
+        var model = new EventViewModel();
+        if (viewModel is not null)
+        {
+            // Ne řádek tabulky: formulář píše rovnou do modelu a po zavření bez uložení by v ní zůstaly neuložené hodnoty.
+            var current = await EventService.GetAll().AsNoTracking().FirstOrDefaultAsync(e => e.Id == viewModel.Id);
+            if (current is null)
+            {
+                Snackbar.Add("Událost už neexistuje.", Severity.Error);
+                return;
+            }
+
+            model = current.ToViewModel();
+        }
+
         var options = new DialogOptions {CloseOnEscapeKey = true};
         var parameters = new DialogParameters
         {
             {"IsUpdate", isUpdate},
-            {"EventModel", viewModel ?? new EventViewModel()}
+            {"EventModel", model}
         };
         var dialog = await DialogService.ShowAsync<EventForm>("Event form", parameters, options);
         var result = await dialog.Result;
 
         if (!result!.Canceled)
         {
-            var memberResult = result.Data as EventViewModel;
+            var form = (EventForm.EventFormResult)result.Data!;
             try
             {
-                var entity = memberResult!.ToEntity();
+                var entity = form.Event.ToEntity();
                 if (isUpdate)
                 {
-                    // viewModel je řádek tabulky, ale formulář binduje na tutéž instanci,
-                    // takže původní termín je potřeba vzít z databáze.
                     var stored = await EventService.GetOneAsync(viewModel!.Id);
                     var before = Span(stored.DateFrom, stored.DateTo, stored.IsCancelled);
                     await EventService.UpdateAsync(viewModel.Id, entity);
                     await RehearsalWorkflow.EventChangedAsync(before, Span(entity.DateFrom, entity.DateTo, entity.IsCancelled));
-                    Snackbar.Add("Událost byla upravena.", Severity.Success);
+                    var notified = form.Notify ? await RehearsalWorkflow.NotifyEventChangedAsync(viewModel.Id) : 0;
+                    Snackbar.Add(
+                        form.Notify ? $"Událost byla upravena, upozornění dostalo {notified} členů." : "Událost byla upravena.",
+                        Severity.Success);
                 }
                 else
                 {

@@ -1,3 +1,4 @@
+@using Demizon.Core.Services.Event
 @using Demizon.Mvc.ViewModels
 <MudDialog Style="min-width: min(520px, calc(100vw - 32px))">
     <TitleContent>
@@ -21,8 +22,34 @@
                                     Variant="Variant.Outlined" Margin="Margin.Dense" Editable="true"
                                     Required="true" RequiredError="Termín je povinný!"/>
             </MudItem>
+            <MudItem xs="6">
+                <MudTimePicker @bind-Time="_timeFrom" Label="Čas od" TimeFormat="H:mm"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" Editable="true"
+                               Required="true" RequiredError="Čas od je povinný!"/>
+            </MudItem>
+            <MudItem xs="6">
+                <MudTimePicker @bind-Time="_timeTo" Label="Čas do" TimeFormat="H:mm"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" Editable="true"
+                               Required="true" RequiredError="Čas do je povinný!"/>
+            </MudItem>
             <MudItem xs="12">
                 <MudTextField @bind-Value="EventModel.Place" Label="Místo"
+                              Variant="Variant.Outlined" Margin="Margin.Dense"/>
+            </MudItem>
+            <MudItem xs="6">
+                <MudDatePicker @bind-Date="_meetingDate" Label="Datum srazu" Clearable="true"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" Editable="true"/>
+            </MudItem>
+            <MudItem xs="6">
+                <MudTimePicker @bind-Time="_meetingTime" Label="Čas srazu" TimeFormat="H:mm" Clearable="true"
+                               Variant="Variant.Outlined" Margin="Margin.Dense" Editable="true"/>
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="EventModel.MeetingPlace" Label="Místo srazu"
+                              Variant="Variant.Outlined" Margin="Margin.Dense"/>
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="EventModel.CostumeNote" Label="Kroj"
                               Variant="Variant.Outlined" Margin="Margin.Dense"/>
             </MudItem>
             <MudItem xs="12">
@@ -35,10 +62,23 @@
                     <MudItem xs="12" sm="6">
                         <MudCheckBox @bind-Value="EventModel.IsPublic" Label="Veřejné" Color="Color.Primary"/>
                     </MudItem>
+                    @if (IsUpdate)
+                    {
+                        <MudItem xs="12">
+                            <MudCheckBox @bind-Value="_notify" Color="Color.Primary"
+                                         Label="Upozornit členy (kdo nemá „nepřijdu“)"/>
+                        </MudItem>
+                    }
                 </MudGrid>
             </MudItem>
         </MudGrid>
         </MudForm>
+        @if (_error is not null)
+        {
+            @* Přilepené dole: na telefonu formulář roluje a chybné pole může být mimo obrazovku. *@
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Class="mt-2"
+                      Style="position: sticky; bottom: 0; z-index: 1;">@_error</MudAlert>
+        }
     </DialogContent>
 
     <DialogActions>
@@ -56,6 +96,24 @@
     [Parameter] public bool IsUpdate { get; set; }
 
     private MudForm _form = null!;
+    private TimeSpan? _timeFrom = new(18, 0, 0);
+    private TimeSpan? _timeTo = new(20, 0, 0);
+    private DateTime? _meetingDate;
+    private TimeSpan? _meetingTime;
+    private bool _notify;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        if (!IsUpdate)
+            return;
+
+        // Akce bez času ho nesmí tiše dostat, uživatel ho musí doplnit.
+        _timeFrom = EventModel.HasTime ? EventModel.DateFrom.TimeOfDay : null;
+        _timeTo = EventModel.HasTime ? EventModel.DateTo.TimeOfDay : null;
+        _meetingDate = EventModel.MeetingAt?.Date;
+        _meetingTime = EventModel.MeetingAt?.TimeOfDay;
+    }
 
     private void Cancel() => MudDialog.Cancel();
 
@@ -67,10 +125,38 @@
     /// </summary>
     private async Task ClickedOk()
     {
-        await _form.Validate();
-        if (!_form.IsValid)
+        await _form.ValidateAsync();
+        _error = _form.IsValid ? ApplyTimes() : _form.Errors.FirstOrDefault() ?? "Zkontroluj označená pole.";
+        if (_error is not null)
             return;
 
-        MudDialog.Close(DialogResult.Ok(EventModel));
+        MudDialog.Close(DialogResult.Ok(new EventFormResult(EventModel, _notify)));
     }
+
+    /// <summary>Složí datum a čas do modelu.</summary>
+    /// <returns>Proč termín nebo sraz nejde uložit, jinak <c>null</c>.</returns>
+    private string? ApplyTimes()
+    {
+        if (EventModel.Date is not { Start: { } firstDay, End: { } lastDay } || _timeFrom is null || _timeTo is null)
+            return "Vyplň začátek i konec akce.";
+
+        var from = firstDay.Date + _timeFrom.Value;
+        var to = lastDay.Date + _timeTo.Value;
+        if (to <= from)
+            return "Konec akce musí být po začátku.";
+
+        if (_meetingDate is null != _meetingTime is null)
+            return "U srazu vyplň datum i čas.";
+
+        var meetingAt = _meetingDate?.Date + _meetingTime;
+        var meeting = EventRules.ValidateMeeting(from, meetingAt);
+        if (!meeting.IsSuccess)
+            return meeting.Error;
+
+        EventModel.Date = new DateRange(from, to);
+        EventModel.MeetingAt = meetingAt;
+        return null;
+    }
+
+    public sealed record EventFormResult(EventViewModel Event, bool Notify);
 }
