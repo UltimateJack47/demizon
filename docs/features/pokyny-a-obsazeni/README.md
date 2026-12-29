@@ -41,8 +41,9 @@ kdo neví a kdo ještě neodpověděl.
 - **Stará akce z webu** se začátkem i koncem v 0:00 ukazuje jen datum a při úpravě si čas vyžádá.
 - **Obsazení** dělí na ženy, muže a muziku jen ty, kdo přijdou. „Neví“, „Nepřijde“ a „Bez odpovědi“ jsou jednoduché
   seznamy. Poznámka je text pod jménem.
-- **Vlastní odpověď v mobilu:** kdo na akci neodpověděl, nemá předvybrané nic a bez výběru nic neuloží. U zkoušek
-  zůstává výchozí „Nepřijdu“.
+- **Vlastní odpověď v mobilu:** kdo na akci neodpověděl, nemá předvybrané nic a bez výběru nic neuloží. Stejně
+  se od 2026-12-29 chová webový formulář docházky a docházka člena, kterou v mobilu mění admin. U zkoušek zůstává
+  výchozí „Nepřijdu“. API u chybějící odpovědi dál vrací `id = 0` a `"no"`.
 - **Upozornění na změnu** popisuje [`notifications.md`](../../notifications.md), sekce 6. Neposílá se u zrušené ani
   zahájené akce, tedy ani druhý den vícedenní akce.
 - **Docházka patří do měsíce podle začátku akce**, ne podle `Attendance.Date`. To se při přesunu akce nemění, takže
@@ -62,16 +63,6 @@ srazu s akcí, chybějící test textu upozornění, zastaralý seznam akcí a z
 ## Odloženo do plánu
 
 - Obsazení zkoušek.
-- Připomínky docházky (ruční i automatické) počítají i externisty a skryté členy.
-- Bez odpovědi jako „ne“: webový formulář docházky má předvybrané „Nezúčastním se“ a admin v mobilu vidí u cizího
-  člena „ne“ (`GetMemberAttendance`).
-- Měsíční tabulka na webu nepočítá roli „Muzikant“ u člena, který není označený jako muzikant. Obsazení ano, takže se
-  počty mohou lišit.
-- Zastaralá data v dlouho otevřené stránce: zrušení akce už zrušené a obnovené odjinud se neuloží, ale ohlásí úspěch
-  (`EventService.SetCancelledAsync`). Zrušení a smazání v seznamu bere termín z řádku tabulky a tabulka docházky drží
-  staré údaje členů.
-- Detail neexistující akce na webu ukazuje pořád načítání.
-- `GET /api/attendances/me` řadí přesunutou akci podle původního data. `MemberAttendance.GetThemeStyle` nikdo nevolá.
 
 ## Testy
 

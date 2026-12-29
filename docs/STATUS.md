@@ -14,7 +14,7 @@
 
 | | Stav |
 |---|---|
-| Testy | **799** — 394 unit + 294 integration + 111 E2E; Flutter 158 (2026-12-29 zelené) |
+| Testy | **860** — 430 unit + 298 integration + 132 E2E; Flutter 167 (2026-12-29 zelené) |
 | CI | [`test.yml`](../.github/workflows/test.yml) — tři úlohy: `Demizon.Backend.slnf`, `Demizon.E2E.slnf` a Flutter |
 | Docker image | 30 MB publish payload, 190 MB image (`aspnet:10.0-alpine` + ICU + tzdata, stejný base jako mru.sk) |
 
@@ -236,13 +236,15 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
 - [x] Heslo aspoň 8 znaků, jeho změna odhlásí ostatní zařízení, víc mobilů najednou (2026-12-29, kroky E a F).
 - [x] Odhlášení v mobilu i na serveru a odhlášení všech mobilů při podezření na krádež tokenu (2026-12-29, krok G).
 - [x] Profilovky členů: interní a veřejná zvlášť (2026-12-29, `docs/features/profilovky/`).
-- [ ] Akce smazaná nebo upravená **na webu** se nepromítne do Google kalendářů členů (API to umí).
+- [x] Akce smazaná nebo upravená na webu se promítne do Google kalendářů členů (2026-12-29, `EventWorkflow`).
       Další drobnosti jsou v záznamu auditu, *Odloženo do plánu*.
 - [x] Pokyny k akci (čas a místo srazu, kroj), obsazení akce po skupinách a správa akcí pro vůdce (2026-12-29):
       [`pokyny-a-obsazeni`](features/pokyny-a-obsazeni/README.md). Drobné nálezy jsou v záznamu, *Odloženo do plánu*.
 - [x] Docházku ostatních mění na webu jen admin, vlastní každý (2026-12-29): [role](features/role-clenu/README.md).
-- [ ] Vůdce nezruší zkoušku z hlavičky tabulky docházky, jen na stránce Zkoušky (`MemberAttendance.razor`, `Roles="Admin"`).
-- [ ] `site.css` se načítá bez verze (`_Layout.cshtml`), prohlížeč tak může po nasazení chvíli držet starý vzhled.
+- [x] Vůdce zruší i obnoví zkoušku z hlavičky tabulky docházky, vlastní CSS a JS se načítají s verzí (2026-12-29).
+- [x] Připomínky docházky nechodí externistům ani skrytým členům, člen bez odpovědi na akci není „ne“ a součty
+      v tabulce sedí s obsazením akce (2026-12-29).
+- [x] Změna hesla vypne upozornění na odhlášených zařízeních (2026-12-29): [`notifications.md`](notifications.md).
 - [ ] Program vystoupení: pořadí tanců u akce, v mobilu i k tisku.
       Naplánováno 2026-12-29: [`program-vystoupeni`](features/program-vystoupeni/README.md).
 - [ ] Oznámení souboru: zpráva všem, notifikace a seznam. Začít až po sloučení programu vystoupení.
