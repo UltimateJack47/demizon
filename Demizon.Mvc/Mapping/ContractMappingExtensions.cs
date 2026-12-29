@@ -2,6 +2,7 @@ using Demizon.Contracts.Attendances;
 using Demizon.Contracts.Dances;
 using Demizon.Contracts.Events;
 using Demizon.Contracts.Members;
+using Demizon.Core.Services.Event;
 
 namespace Demizon.Mvc.Mapping;
 
@@ -10,7 +11,12 @@ public static class ContractMappingExtensions
     public static EventDto ToDto(this Dal.Entities.Event e, AttendanceDto? myAttendance = null) =>
         new(e.Id, e.Name, e.DateFrom, e.DateTo, e.Place, e.IsCancelled,
             e.Recurrence.ToString(), myAttendance,
-            IsPublic: e.IsPublic, NotifyBeforeDays: e.NotifyBeforeDays, Information: e.Information);
+            IsPublic: e.IsPublic, NotifyBeforeDays: e.NotifyBeforeDays, Information: e.Information,
+            MeetingAt: e.MeetingAt, MeetingPlace: e.MeetingPlace, CostumeNote: e.CostumeNote);
+
+    public static EventAttendeeDto ToDto(this EventLineupMember m) =>
+        new(m.MemberId, m.FullName, m.Section.ToString().ToLowerInvariant(),
+            m.Status?.ToString().ToLowerInvariant(), m.Comment);
 
     public static MemberProfileDto ToProfileDto(this Dal.Entities.Member m) =>
         new(m.Id, m.Name, m.Surname, m.Login, m.Email, m.ToRoleNames(), m.Gender.ToString());

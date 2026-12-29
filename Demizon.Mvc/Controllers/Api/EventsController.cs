@@ -24,6 +24,7 @@ namespace Demizon.Mvc.Controllers.Api;
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class EventsController(
     IEventService eventService,
+    EventLineupService eventLineup,
     IAttendanceService attendanceService,
     IMemberService memberService,
     IGoogleCalendarService googleCalendarService,
@@ -120,7 +121,7 @@ public class EventsController(
     }
 
     [HttpPost]
-    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = RoleNames.EventCreators)]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = RoleNames.EventManagers)]
     public async Task<ActionResult<EventDto>> Create([FromBody] CreateEventRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
@@ -128,6 +129,10 @@ public class EventsController(
 
         if (request.DateFrom >= request.DateTo)
             return BadRequest(new { error = "Datum začátku musí být před datem konce." });
+
+        var meeting = EventRules.ValidateMeeting(request.DateFrom, request.MeetingAt);
+        if (!meeting.IsSuccess)
+            return meeting.ToErrorResponse();
 
         var recurrence = request.Recurrence?.ToLowerInvariant() switch
         {
@@ -144,6 +149,9 @@ public class EventsController(
             Place = request.Place,
             Recurrence = recurrence,
             Information = string.IsNullOrWhiteSpace(request.Information) ? null : request.Information,
+            MeetingAt = request.MeetingAt,
+            MeetingPlace = request.MeetingPlace,
+            CostumeNote = request.CostumeNote,
         };
 
         var created = await eventService.CreateAsync(ev);
@@ -158,34 +166,27 @@ public class EventsController(
     [HttpGet("{id:int}/attendees")]
     public async Task<ActionResult<EventAttendeesDto>> GetAttendees(int id)
     {
-        var attendees = await attendanceService.GetAll()
-            .Where(a => a.EventId == id && a.Status == AttendanceStatus.Yes)
-            .Include(a => a.Member)
-            .ToListAsync();
+        var lineup = await eventLineup.GetAsync(id);
+        if (lineup is null)
+            return NotFound();
 
-        var dtos = attendees
-            .Select(a => new EventAttendeeDto(
-                a.MemberId,
-                $"{a.Member.Name} {a.Member.Surname}",
-                a.ActivityRole?.ToString().ToLowerInvariant()))
-            .OrderBy(a => a.FullName)
-            .ToList();
-
-        var dancerCount = dtos.Count(a => a.ActivityRole == "dancer");
-        var musicianCount = dtos.Count(a => a.ActivityRole == "musician");
-
-        return Ok(new EventAttendeesDto(dtos, dancerCount, musicianCount, dtos.Count));
+        return Ok(new EventAttendeesDto(lineup.Select(m => m.ToDto()).ToList()));
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
-    public async Task<IActionResult> Update(int id, [FromBody] UpdateEventRequest request)
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = RoleNames.EventManagers)]
+    public async Task<IActionResult> Update(
+        int id, [FromBody] UpdateEventRequest request, [FromQuery] bool notify = false)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
             return BadRequest(new { error = "Název akce je povinný." });
 
         if (request.DateFrom >= request.DateTo)
             return BadRequest(new { error = "Datum začátku musí být před datem konce." });
+
+        var meeting = EventRules.ValidateMeeting(request.DateFrom, request.MeetingAt);
+        if (!meeting.IsSuccess)
+            return meeting.ToErrorResponse();
 
         try
         {
@@ -208,12 +209,17 @@ public class EventsController(
             ev.IsCancelled = request.IsCancelled;
             if (request.Information is not null)
                 ev.Information = string.IsNullOrWhiteSpace(request.Information) ? null : request.Information;
+            ev.MeetingAt = request.MeetingAt;
+            ev.MeetingPlace = request.MeetingPlace;
+            ev.CostumeNote = request.CostumeNote;
 
             await eventService.UpdateAsync(id, ev);
 
             // Sync updated time/name to Google Calendar for all attendees
             await SyncGoogleCalendarForEventAsync(ev);
             await rehearsalWorkflow.EventChangedAsync(before, Span(ev));
+            if (notify)
+                await rehearsalWorkflow.NotifyEventChangedAsync(id);
 
             return Ok(ev.ToDto());
         }
@@ -259,7 +265,7 @@ public class EventsController(
     }
 
     [HttpPatch("{id:int}/cancel")]
-    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = RoleNames.EventManagers)]
     public async Task<IActionResult> ToggleCancelled(int id, [FromQuery] bool notify = false)
     {
         try
@@ -282,7 +288,7 @@ public class EventsController(
     }
 
     [HttpPatch("{id:int}/public")]
-    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = RoleNames.EventManagers)]
     public async Task<IActionResult> TogglePublic(int id)
     {
         try

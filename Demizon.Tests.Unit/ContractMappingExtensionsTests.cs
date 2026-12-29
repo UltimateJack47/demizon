@@ -23,6 +23,9 @@ public class ContractMappingExtensionsTests
             DateTo = new DateTime(2026, 2, 15, 2, 0, 0, DateTimeKind.Utc),
             Place = "Kulturní dům",
             Information = "Sraz v 17:00",
+            MeetingAt = new DateTime(2026, 2, 14, 17, 30, 0),
+            MeetingPlace = "U sokolovny",
+            CostumeNote = "Ženy kopanický",
             IsCancelled = true,
             IsPublic = true,
             NotifyBeforeDays = 7,
@@ -37,6 +40,9 @@ public class ContractMappingExtensionsTests
         Assert.Equal(entity.DateTo, dto.DateTo);
         Assert.Equal("Kulturní dům", dto.Place);
         Assert.Equal("Sraz v 17:00", dto.Information);
+        Assert.Equal(entity.MeetingAt, dto.MeetingAt);
+        Assert.Equal("U sokolovny", dto.MeetingPlace);
+        Assert.Equal("Ženy kopanický", dto.CostumeNote);
         Assert.True(dto.IsCancelled);
         Assert.True(dto.IsPublic);
         Assert.Equal(7, dto.NotifyBeforeDays);
