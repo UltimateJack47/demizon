@@ -22,9 +22,12 @@ public class DanceVisibilityApiTests : IAsyncLifetime
 {
     private const string HiddenDance = "Skryty-verbunk";
     private const string VisibleDance = "Verejny-verbunk";
+    private const string HiddenVideo = "Skryte-video";
+    private const string VisibleVideo = "Verejne-video";
 
     private CalendarApiFactory _factory = null!;
     private int _hiddenDanceId;
+    private int _visibleDanceId;
     private int _privatePhotoId;
     private int _publicPhotoId;
 
@@ -38,9 +41,15 @@ public class DanceVisibilityApiTests : IAsyncLifetime
         document.Kind = FileKind.Document;
         document.ContentType = "application/pdf";
         var hidden = new Dance { Name = HiddenDance, IsVisible = false, Files = [privatePhoto, publicPhoto, document] };
-        db.Dances.AddRange(hidden, new Dance { Name = VisibleDance, IsVisible = true });
+        var visible = new Dance
+        {
+            Name = VisibleDance, IsVisible = true,
+            Videos = [Video(HiddenVideo, isVisible: false), Video(VisibleVideo, isVisible: true)],
+        };
+        db.Dances.AddRange(hidden, visible);
         db.SaveChanges();
         _hiddenDanceId = hidden.Id;
+        _visibleDanceId = visible.Id;
         _privatePhotoId = privatePhoto.Id;
         _publicPhotoId = publicPhoto.Id;
         return Task.CompletedTask;
@@ -52,6 +61,11 @@ public class DanceVisibilityApiTests : IAsyncLifetime
     {
         Path = path, FileExtension = ".jpg", ContentType = "image/jpeg", FileSize = 3,
         Data = [1, 2, 3], ThumbnailData = [1], IsPublic = isPublic,
+    };
+
+    private static VideoLink Video(string name, bool isVisible) => new()
+    {
+        Name = name, Url = $"https://example.test/{name}", Year = 2026, IsVisible = isVisible,
     };
 
     private HttpClient ClientWithToken(string token)
@@ -88,6 +102,32 @@ public class DanceVisibilityApiTests : IAsyncLifetime
 
         Assert.Contains(VisibleDance, page);
         Assert.DoesNotContain(HiddenDance, page);
+    }
+
+    [Fact]
+    public async Task Clen_dostane_u_tance_i_skryte_video()
+    {
+        using var client = ClientWithToken(_factory.MemberToken());
+
+        var detail = await client.GetFromJsonAsync<DanceDto>($"/api/dances/{_visibleDanceId}");
+        var list = await client.GetFromJsonAsync<List<DanceDto>>("/api/dances");
+
+        Assert.Equal([HiddenVideo, VisibleVideo], detail!.Videos.Select(v => v.Name).Order());
+        Assert.Equal([HiddenVideo, VisibleVideo],
+            list!.Single(d => d.Id == _visibleDanceId).Videos.Select(v => v.Name).Order());
+    }
+
+    [Theory]
+    [InlineData("/Dances")]
+    [InlineData("/Videos")]
+    public async Task Verejny_web_skryte_video_neukaze(string path)
+    {
+        using var client = _factory.CreateClient();
+
+        var page = await client.GetStringAsync(path);
+
+        Assert.Contains(VisibleVideo, page);
+        Assert.DoesNotContain(HiddenVideo, page);
     }
 
     // ------------------------------------------------------------- fotky
