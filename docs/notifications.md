@@ -1,7 +1,8 @@
 # Notifikační systém – Demizon
 
-> Poslední aktualizace: 2026-10-01 (kalendář zkoušek: připomínky přeskakují
-> zrušené zkoušky, volitelný push při zrušení). Mobilní kanál je Flutter, ne MAUI.
+> Poslední aktualizace: 2026-12-29 (automatické připomínky docházky až od 17:00
+> pražského času, viz [`features/opravy-z-auditu`](features/opravy-z-auditu/README.md)).
+> Mobilní kanál je Flutter, ne MAUI.
 
 ## Přehled
 
@@ -13,6 +14,19 @@ Notifikace jsou plně automatické. Odesílají se pomocí `UnifiedNotificationS
 
 Každý kanál je nezávislý. Povolení notifikací v prohlížeči nespojuje ani neruší mobilní notifikace a naopak.
 
+### V kolik hodin
+
+| Notifikace | Kdy během dne |
+|---|---|
+| Milníky akcí (2) a připomínky zkoušek (4) | první hodinová kontrola **od 17:00 pražského času** |
+| Nová akce (1) | kdykoli, hodinu po založení |
+| Ruční a při zrušení (3, 5, 6), krojárka (7, 8) | hned |
+
+- Dny do akce nebo zkoušky se počítají z pražského data (`GoogleCalendar:TimeZone`).
+- Když v 17:00 aplikace neběží, připomínku pošle první další kontrola: týž večer, jinak
+  následující den od 17:00. Každý milník má proto okno aspoň dva dny.
+- Připomínka zkoušky už neodejde, jakmile zkouška začala.
+
 ---
 
 ## Typy notifikací
@@ -21,7 +35,8 @@ Každý kanál je nezávislý. Povolení notifikací v prohlížeči nespojuje a
 - **Kdy**: 1 hodinu po vytvoření akce (`Event.CreatedAt + 1h`)
 - **Komu**: všem členům
 - **Obsah**: název akce + datum + místo (pokud uvedeno)
-- **Deduplikace**: jeden záznam na akci (`SentNotification` s `MemberId = null`)
+- **Deduplikace**: jeden záznam na akci (`SentNotification` s `MemberId = null`). Úklid
+  starých záznamů ho nemaže, dokud akce existuje, jinak by zpráva odešla podruhé.
 
 > Akce zadané před nasazením nové verze (s `CreatedAt = DateTime.MinValue`) jsou přeskočeny, aby nedošlo ke spamu.
 
@@ -48,7 +63,8 @@ Příklad: akce zadána 20 dní před konáním → milník 60d i 30d se přesko
 - **Kdy**: jen pro budoucí, nezrušené akce
 - **Komu**: členům, kteří **nemají vyplněnou docházku** na danou akci (stejný filtr jako automatické milníky)
 - **Kanály**: FCM + Web Push paralelně
-- **Deduplikace**: žádná – je to explicitní akce admina. Nezapisuje se do `SentNotification`, takže nezasahuje do milníkové logiky.
+- **Deduplikace**: žádná – je to explicitní akce admina. Zapisuje ale `EventManualReminder`
+  na každého adresáta a automatické milníky téže akce ho pak přeskočí.
 - **Odpověď**: `NotifyMissingAttendanceResponse { NotifiedCount, SkippedWithAttendance }` pro zobrazení v UI.
 
 ### 4. Připomínky zkoušky (nevyplněná docházka)
@@ -59,7 +75,8 @@ Příklad: akce zadána 20 dní před konáním → milník 60d i 30d se přesko
   není. **Zrušená zkouška se přeskočí.**
 - **Komu**: pouze členům, kteří **nemají vyplněnou docházku** na daný pátek
 - **Obsah**: „Zkouška DD.MM.YYYY – nezapomeň vyplnit docházku!"
-- **Deduplikace**: jeden záznam na člena + pátek + milník
+- **Deduplikace**: jeden záznam na člena + pátek + milník. Koho na tu zkoušku už upozornil
+  admin ručně (sekce 5), toho všechny další milníky přeskočí.
 
 ### 5. Manuální připomínka docházky (admin, zkouška)
 - **Endpoint**: `POST /api/events/rehearsals/notify-missing-attendance?date=yyyy-MM-dd`
@@ -141,8 +158,10 @@ SentNotification
 ├── EventId? (FK → Event) – pro akce
 ├── MemberId? (FK → Member) – pro individuální (zkoušky), null = broadcast
 ├── RehearsalDate? (DateTime) – pro zkoušky
-└── SentAt (DateTime)
+└── SentAt (DateTime, UTC)
 ```
+
+`DiskMaintenanceService` maže záznamy starší než 180 dní, kromě `NewEvent` u existující akce.
 
 ### NotificationType enum
 | Hodnota | Popis |
@@ -181,7 +200,8 @@ Firebase konfiguraci zajišťuje `FcmService` – nejdřív env
 
 ### Perioda
 Service se spouští každou hodinu (`PeriodicTimer(TimeSpan.FromHours(1))`).
-Po startu aplikace proběhne první kontrola s 30sekundovým zpožděním.
+Po startu aplikace proběhne první kontrola s 30sekundovým zpožděním. Chyba v kterémkoli
+cyklu (i v prvním) se zaloguje a další cyklus běží dál; host kvůli ní nespadne.
 
 ---
 

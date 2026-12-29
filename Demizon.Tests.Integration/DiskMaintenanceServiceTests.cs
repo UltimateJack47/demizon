@@ -78,6 +78,28 @@ public class DiskMaintenanceServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Purge_necha_zaznam_o_nove_akci_dokud_akce_existuje()
+    {
+        // Bez záznamu by „Nová akce“ odešla podruhé.
+        await using var seed = _fixture.NewContext();
+        var ev = TestData.Event();
+        seed.Events.Add(ev);
+        await seed.SaveChangesAsync();
+        var old = DateTime.UtcNow - DiskMaintenanceService.SentNotificationRetention - TimeSpan.FromDays(1);
+        seed.SentNotifications.Add(new SentNotification
+            { EventId = ev.Id, NotificationType = NotificationType.NewEvent, SentAt = old });
+        seed.SentNotifications.Add(new SentNotification
+            { EventId = ev.Id, NotificationType = NotificationType.EventReminder60Days, SentAt = old });
+        await seed.SaveChangesAsync();
+
+        await using var db = _fixture.NewContext();
+        await Service(db).RunCycleAsync();
+
+        await using var verify = _fixture.NewContext();
+        Assert.Equal(NotificationType.NewEvent, (await verify.SentNotifications.SingleAsync()).NotificationType);
+    }
+
+    [Fact]
     public async Task Purge_nesaha_na_cleny_ani_soubory()
     {
         await using var seed = _fixture.NewContext();

@@ -1,4 +1,5 @@
 using Demizon.Dal;
+using Demizon.Dal.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -34,8 +35,11 @@ public sealed class DiskMaintenanceService(
             .Where(t => t.IsRevoked || t.ExpiresAt < now)
             .ExecuteDeleteAsync(ct);
 
+        // The "new event" record is the only thing that stops the push from going out again, so it
+        // stays as long as its event does (one row per event, deleted together with it).
         var notifDeleted = await db.SentNotifications
-            .Where(n => n.SentAt < now - SentNotificationRetention)
+            .Where(n => n.SentAt < now - SentNotificationRetention
+                        && !(n.NotificationType == NotificationType.NewEvent && n.EventId != null))
             .ExecuteDeleteAsync(ct);
 
         if (auditDeleted > 0 || tokensDeleted > 0 || notifDeleted > 0)

@@ -1,15 +1,18 @@
+using Demizon.Common.Configuration;
 using Demizon.Core.Services.Notification;
 using Demizon.Core.Services.Rehearsal;
 using Demizon.Dal;
 using Demizon.Dal.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Demizon.Mvc.Services.Notification;
 
 /// <summary>
 /// Unified background service that handles all notification logic:
-/// - Rehearsal attendance reminders (5d, 3d, 1d before Friday)
-/// - Event reminders with intelligent milestone timing (1h after creation, 60d, 30d, 14d before event)
+/// - "New event" push 1 hour after creation, at any time of day
+/// - Rehearsal attendance reminders (5d, 3d, 1d before Friday), from 17:00 local time
+/// - Event reminders with intelligent milestone timing (60d, 30d, 14d before event), from 17:00 local time
 /// All sending is delegated to <see cref="AttendanceReminderService"/> so admin-triggered and
 /// scheduled pushes share the same fan-out + cleanup logic.
 /// </summary>
@@ -18,6 +21,13 @@ public sealed class UnifiedNotificationService(
     ILogger<UnifiedNotificationService> logger)
     : BackgroundService
 {
+    /// <summary>Attendance reminders go out from this local hour on, never at night.</summary>
+    private const int ReminderHour = 17;
+
+    // Shortened by tests only.
+    internal TimeSpan InitialDelay { get; init; } = TimeSpan.FromSeconds(30);
+    internal TimeSpan Period { get; init; } = TimeSpan.FromHours(1);
+
     // Event milestones in days before event
     private static readonly (int Days, NotificationType Type)[] EventMilestones =
     [
@@ -39,40 +49,48 @@ public sealed class UnifiedNotificationService(
         logger.LogInformation("UnifiedNotificationService started.");
 
         // Small initial delay to let app fully start
-        await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
+        await Task.Delay(InitialDelay, stoppingToken);
 
-        using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
+        using var timer = new PeriodicTimer(Period);
 
         // Run immediately on startup, then every hour
-        await RunCheckAsync(stoppingToken);
-
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        do
         {
             try
             {
-                await RunCheckAsync(stoppingToken);
+                await RunCheckAsync(DateTime.UtcNow, stoppingToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            // Not "ex is not OperationCanceledException": an HTTP timeout is one too, and it would stop the host.
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 logger.LogError(ex, "Error in UnifiedNotificationService check cycle.");
             }
-        }
+        } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
-    private async Task RunCheckAsync(CancellationToken ct)
+    /// <param name="now">UTC.</param>
+    internal async Task RunCheckAsync(DateTime now, CancellationToken ct)
     {
-        logger.LogInformation("Running notification check at {Time}.", DateTime.UtcNow);
+        logger.LogInformation("Running notification check at {Time}.", now);
 
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<DemizonContext>();
         var sender = scope.ServiceProvider.GetRequiredService<AttendanceReminderService>();
         var rehearsals = scope.ServiceProvider.GetRequiredService<IRehearsalService>();
 
-        var now = DateTime.UtcNow;
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(
+            scope.ServiceProvider.GetRequiredService<IOptions<GoogleCalendarSettings>>().Value.TimeZone);
 
         await CheckNewEventNotificationsAsync(db, sender, now, ct);
-        await CheckEventMilestoneNotificationsAsync(db, sender, now, ct);
-        await CheckRehearsalRemindersAsync(db, sender, rehearsals, now, ct);
+
+        // A missed hour is caught up by any later run: the same evening, or the next one,
+        // because every milestone window spans at least two days.
+        var localNow = TimeZoneInfo.ConvertTimeFromUtc(now, timeZone);
+        if (localNow.Hour < ReminderHour)
+            return;
+
+        await CheckEventMilestoneNotificationsAsync(db, sender, now, timeZone, ct);
+        await CheckRehearsalRemindersAsync(db, sender, rehearsals, now, localNow, ct);
     }
 
     /// <summary>
@@ -124,15 +142,19 @@ public sealed class UnifiedNotificationService(
     /// Skips milestones that already passed at event creation time.
     /// </summary>
     private async Task CheckEventMilestoneNotificationsAsync(
-        DemizonContext db, AttendanceReminderService sender, DateTime now, CancellationToken ct)
+        DemizonContext db, AttendanceReminderService sender, DateTime now, TimeZoneInfo timeZone,
+        CancellationToken ct)
     {
+        // Event.DateFrom is local, CreatedAt is UTC. Days are counted between local dates.
+        var localNow = TimeZoneInfo.ConvertTimeFromUtc(now, timeZone);
         var futureEvents = await db.Events
-            .Where(e => !e.IsCancelled && e.DateFrom > now)
+            .Where(e => !e.IsCancelled && e.DateFrom > localNow)
             .ToListAsync(ct);
 
         foreach (var ev in futureEvents)
         {
-            var daysUntilEvent = (ev.DateFrom.Date - now.Date).TotalDays;
+            var daysUntilEvent = (ev.DateFrom.Date - localNow.Date).TotalDays;
+            var createdOn = TimeZoneInfo.ConvertTimeFromUtc(ev.CreatedAt, timeZone).Date;
 
             foreach (var (milestoneDays, notifType) in EventMilestones)
             {
@@ -148,7 +170,7 @@ public sealed class UnifiedNotificationService(
                 if (daysUntilEvent <= nextSmallerMilestone) continue;
 
                 // Intelligent skip: if the event was created when this milestone had already passed, skip it
-                var daysFromCreationToEvent = (ev.DateFrom.Date - ev.CreatedAt.Date).TotalDays;
+                var daysFromCreationToEvent = (ev.DateFrom.Date - createdOn).TotalDays;
                 if (daysFromCreationToEvent <= milestoneDays)
                 {
                     // This milestone was already irrelevant at creation time
@@ -237,21 +259,22 @@ public sealed class UnifiedNotificationService(
     /// Rehearsal reminders for members who haven't filled in attendance.
     /// Checks 5d, 3d, 1d before each rehearsal. Cancelled rehearsals are skipped.
     /// </summary>
-    internal static async Task CheckRehearsalRemindersAsync(
+    private static async Task CheckRehearsalRemindersAsync(
         DemizonContext db, AttendanceReminderService sender, IRehearsalService rehearsals,
-        DateTime now, CancellationToken ct)
+        DateTime now, DateTime localNow, CancellationToken ct)
     {
         // Zkoušky v příštích 7 dnech podle společného kalendáře: vícedenní akce
         // a zrušené zkoušky tím přeskočí stejně jako na všech ostatních místech.
-        var today = DateOnly.FromDateTime(now);
+        var today = DateOnly.FromDateTime(localNow);
         var rehearsalFridays = (await rehearsals.GetRangeAsync(today, today.AddDays(7), ct))
-            .Where(r => !r.IsCancelled)
+            // Dohnaná připomínka z předchozího dne nesmí přijít až po začátku zkoušky.
+            .Where(r => !r.IsCancelled && r.StartsAt > localNow)
             .Select(r => r.Day)
             .ToList();
 
         foreach (var friday in rehearsalFridays)
         {
-            var daysUntil = (friday - now.Date).TotalDays;
+            var daysUntil = (friday - localNow.Date).TotalDays;
 
             foreach (var (milestoneDays, notifType) in RehearsalMilestones)
             {
@@ -271,11 +294,12 @@ public sealed class UnifiedNotificationService(
 
                 foreach (var memberId in membersToNotify)
                 {
-                    // Check if already sent for this member + rehearsal + type
+                    // Already sent for this milestone, or covered by an admin manual reminder.
                     var alreadySent = await db.SentNotifications
                         .AnyAsync(n => n.MemberId == memberId
                             && n.RehearsalDate == friday
-                            && n.NotificationType == notifType, ct);
+                            && (n.NotificationType == notifType
+                                || n.NotificationType == NotificationType.EventManualReminder), ct);
 
                     if (alreadySent) continue;
 
