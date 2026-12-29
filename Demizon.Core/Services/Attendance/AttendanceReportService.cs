@@ -32,13 +32,17 @@ public class AttendanceReportService(DemizonContext db) : IAttendanceReportServi
         var totalRehearsals = rehearsalDays.Count(d => !IsCancelledRehearsal(d, null));
 
         var totalActions = await db.Attendances
-            .Where(a => a.Date >= dateFrom && a.Date <= dateTo && a.EventId != null)
+            // Attendance.Date se při přesunu akce nemění, u akce proto rozhoduje její začátek.
+            .Where(a => a.Event != null && a.Event.DateFrom >= dateFrom && a.Event.DateFrom <= dateTo)
             .Select(a => a.EventId)
             .Distinct()
             .CountAsync();
 
         var records = (await db.Attendances
-            .Where(a => a.Date >= dateFrom && a.Date <= dateTo && a.Member.IsAttendanceVisible)
+            .Where(a => a.Member.IsAttendanceVisible)
+            .Where(a => a.Event == null
+                ? a.Date >= dateFrom && a.Date <= dateTo
+                : a.Event.DateFrom >= dateFrom && a.Event.DateFrom <= dateTo)
             .Select(a => new { a.MemberId, a.Member.Name, a.Member.Surname, a.Status, a.EventId, a.Date })
             .ToListAsync())
             .Where(a => !IsCancelledRehearsal(a.Date, a.EventId))

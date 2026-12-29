@@ -197,6 +197,30 @@ public class AttendanceReportServiceTests : IAsyncDisposable
         Assert.Equal(1, stat.TotalRehearsals);
     }
 
+    /// <summary>Attendance.Date se při přesunu akce nemění, období určuje začátek akce.</summary>
+    [Fact]
+    public async Task Presunuta_akce_se_pocita_do_noveho_obdobi_a_zkousky_zustanou()
+    {
+        await using var db = _fixture.NewContext();
+        var member = await TestData.SeedMemberAsync(db);
+        var moved = TestData.Event("Hody", Day(6, 5), Day(6, 6));
+        db.Events.Add(moved);
+        await db.SaveChangesAsync();
+        db.Attendances.AddRange(
+            TestData.ActionAttendance(member.Id, moved.Id, Day(5, 29), AttendanceStatus.Yes),
+            TestData.RehearsalAttendance(member.Id, Day(5, 22), AttendanceStatus.Yes),
+            TestData.RehearsalAttendance(member.Id, Day(6, 12), AttendanceStatus.No));
+        await db.SaveChangesAsync();
+
+        var may = Assert.Single(await GetStatsAsync(Day(5, 1), Day(5, 31)));
+        Assert.Equal((0, 0), (may.TotalActions, may.AttendedActions));
+        Assert.Equal((1, 1), (may.TotalRehearsals, may.AttendedRehearsals));
+
+        var june = Assert.Single(await GetStatsAsync(Day(6, 1), Day(6, 30)));
+        Assert.Equal((1, 1), (june.TotalActions, june.AttendedActions));
+        Assert.Equal((1, 0), (june.TotalRehearsals, june.AttendedRehearsals));
+    }
+
     [Fact]
     public async Task Prazdne_obdobi_vrati_prazdny_seznam_a_ne_deleni_nulou()
     {
