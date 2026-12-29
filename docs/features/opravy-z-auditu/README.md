@@ -91,7 +91,23 @@ smí být v mobilu přihlášený na víc zařízeních. Bez migrace: cookie i J
 - **AC-E4** Přihlášení na druhém zařízení první neodhlásí. Použitý refresh token dál platí jen jednou.
 - **AC-E5** Úprava člena beze změny hesla nikoho neodhlásí.
 
+## Krok F: nálezy z review kroku E
+
+- **AC-F1** Odpověď, která v mobilu dorazí po odhlášení nebo po přihlášení jiného člena, jeho tokeny nepřepíše.
+  Platí pro změnu hesla i pro běžnou obnovu tokenu.
+- **AC-F2** Když se odpověď na změnu hesla ztratí (timeout, výpadek), mobil netvrdí, že se heslo nezměnilo.
+- **AC-F3** Uložení člena na webu nesmaže `CostumeQrToken`.
+- **AC-F4** `GoogleRefreshToken` se nezapisuje do `AuditLogs`.
+- **AC-F5** Externistu jde na webu založit a člena na externistu převést (nejdřív ověřit, že to dnes nejde).
+- Nepoužívaný `AuthenticationService.IssueToken` pryč.
+
 ## Odloženo do plánu
+
+- Dvě změny hesla současně se stejným starým heslem projdou obě, platí poslední.
+- Limit 10 přihlášení za minutu platí i pro nové přihlášení po změně hesla na webu. Při překročení je heslo
+  změněné, ale člen vidí chybu bez vysvětlení.
+- Zařízení odhlášená změnou hesla dál dostávají push notifikace.
+- Admin nemá na webu pole pro heslo jiného člena, AC-E2 je pro tenhle případ splněné jen ve službě.
 
 - Smazání a úprava akce **na webu** se nepromítne do Google kalendářů členů. API obojí dělá v `EventsController`,
   web volá jen `EventService`. Náprava: společný úklid a synchronizace mimo controller.
