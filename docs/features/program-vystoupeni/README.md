@@ -72,7 +72,8 @@ Dnešní `ResultErrorKind` konflikt nezná (`Rejected` je záměrně 400). Přid
   na `Text` s aktuálním názvem.
 - **AC-A5** Běžný člen dostane na `PUT` a `notify` 403, nepřihlášený 401 na všechno.
 - **AC-A6** Upozornění dostanou všichni kromě „nepřijdu“, stejnou cestou jako „Změna akce“ z `pokyny-a-obsazeni`.
-  Data pushe nesou `eventId` a `program=true`.
+  Data pushe nesou `eventId` a `program=true`. Webový push otevře stránku programu: `WebPushSender.SendAsync` má
+  parametr `url`, `AttendanceReminderService.SendToMemberAsync` ho dnes nepředává.
 - **AC-A7** Součet a počet položek bez minut počítá jen služba, web i mobil ho přebírají. Nadpisy se nepočítají.
 
 ## Krok B: web (po A)
@@ -120,8 +121,7 @@ přepíše na popis dnešního chování.
 
 ## Mimo rozsah
 
-Úpravy bez signálu, texty písní v tisku, pojmenované šablony, program u zkoušek, kdo který tanec tančí,
-odkaz na program ve webovém pushi (web dnes odkaz v notifikaci nenese).
+Úpravy bez signálu, texty písní v tisku, pojmenované šablony, program u zkoušek, kdo který tanec tančí.
 
 ## Předání nové session
 
