@@ -1,3 +1,4 @@
+using Demizon.Common.Configuration;
 using Demizon.Contracts.Events;
 using Demizon.Contracts.Notifications;
 using Demizon.Core.Services.Attendance;
@@ -14,6 +15,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Demizon.Mvc.Controllers.Api;
 
@@ -27,13 +29,18 @@ public class EventsController(
     IRehearsalService rehearsalService,
     RehearsalWorkflow rehearsalWorkflow,
     EventWorkflow eventWorkflow,
-    AttendanceReminderService attendanceReminder) : ControllerBase
+    AttendanceReminderService attendanceReminder,
+    IOptions<GoogleCalendarSettings> calendarOptions,
+    TimeProvider timeProvider) : ControllerBase
 {
     [HttpGet("upcoming")]
     public async Task<ActionResult<List<EventDto>>> GetUpcoming()
     {
         var memberId = User.GetMemberId();
-        var today = DateTime.UtcNow.Date;
+
+        // Event.DateFrom je místní čas.
+        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(calendarOptions.Value.TimeZone);
+        var today = TimeZoneInfo.ConvertTimeFromUtc(timeProvider.GetUtcNow().UtcDateTime, timeZone).Date;
 
         var events = await eventService.GetAll()
             .Where(e => e.DateFrom >= today)

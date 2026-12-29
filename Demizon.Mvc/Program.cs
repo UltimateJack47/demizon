@@ -117,6 +117,7 @@ builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeys));
 
 builder.Services.AddControllers();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<FcmService>();
 builder.Services.AddScoped<Demizon.Mvc.Services.Notification.WebPushSender>();
 builder.Services.AddScoped<Demizon.Mvc.Services.Notification.AttendanceReminderService>();

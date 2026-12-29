@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -602,6 +603,37 @@ public class EventsApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    // ------------------------------------------------------ nadcházející akce
+
+    /// <summary>Po pražské půlnoci je v UTC ještě včera a včerejší akce by v seznamu zůstala.</summary>
+    [Theory]
+    [InlineData("2026-07-14T21:59:00Z", 14)]
+    [InlineData("2026-07-14T22:01:00Z", 15)]
+    [InlineData("2026-12-14T22:59:00Z", 14)]
+    [InlineData("2026-12-14T23:01:00Z", 15)]
+    public async Task Nadchazejici_akce_zacinaji_prazskym_dnem(string utcNow, int firstDay)
+    {
+        var now = DateTimeOffset.Parse(utcNow, CultureInfo.InvariantCulture);
+        await using (var db = _baseFactory.NewContext())
+        {
+            for (var day = 13; day <= 15; day++)
+            {
+                var start = new DateTime(now.Year, now.Month, day, 18, 0, 0);
+                db.Events.Add(new Event { Name = $"Den {day}", DateFrom = start, DateTo = start.AddHours(2) });
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        await using var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<TimeProvider>(new FixedTime(now))));
+        using var client = ClientFor(factory, "clen-pulnoc");
+
+        var events = await client.GetFromJsonAsync<List<EventDto>>("/api/events/upcoming");
+
+        Assert.Equal(new DateTime(now.Year, now.Month, firstDay, 18, 0, 0), events![0].DateFrom);
+    }
+
     // ----------------------------------------------------------- kalendář
 
     [Theory]
@@ -756,6 +788,11 @@ public class EventsApiTests : IAsyncLifetime
             log.Add(googleEventId);
             return Task.FromResult(true);
         }
+    }
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 
     /// <summary>Podvržená HTTP vrstva pod skutečným Firebase klientem.</summary>
