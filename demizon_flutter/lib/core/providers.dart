@@ -53,17 +53,19 @@ final refreshDioProvider = Provider<Dio>((ref) {
   return dio;
 });
 
+final authInterceptorProvider = Provider<AuthInterceptor>(
+  (ref) => AuthInterceptor(
+    tokenStorage: ref.watch(tokenStorageProvider),
+    refreshDio: ref.watch(refreshDioProvider),
+    onSessionExpired: () => ref.read(sessionExpiredProvider).fire(),
+  ),
+);
+
 /// Hlavní HTTP klient — s autorizací a obnovou tokenu.
 final dioProvider = Provider<Dio>((ref) {
   final dio = Dio(_baseOptions());
   dio.interceptors.add(_dateTimeQueryInterceptor);
-  dio.interceptors.add(
-    AuthInterceptor(
-      tokenStorage: ref.watch(tokenStorageProvider),
-      refreshDio: ref.watch(refreshDioProvider),
-      onSessionExpired: () => ref.read(sessionExpiredProvider).fire(),
-    ),
-  );
+  dio.interceptors.add(ref.watch(authInterceptorProvider));
   ref.onDispose(dio.close);
   return dio;
 });

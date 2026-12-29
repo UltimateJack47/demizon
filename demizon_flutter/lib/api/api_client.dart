@@ -7,6 +7,8 @@ import '../models/models.dart';
 
 part 'api_client.g.dart';
 
+const changePasswordPath = '/api/members/me/password';
+
 /// Typovaný klient Demizon API — protějšek `Demizon.Maui/Services/IApiClient.cs`.
 ///
 /// Retrofit zde nahrazuje Refit. Názvy metod jsou převzaté z `IApiClient.cs`
@@ -174,8 +176,9 @@ abstract class ApiClient {
   @PUT('/api/members/me')
   Future<void> updateMyProfile(@Body() UpdateProfileRequest request);
 
-  @PUT('/api/members/me/password')
-  Future<void> changePassword(@Body() ChangePasswordRequest request);
+  /// Volat přes `AuthController.changePassword`: odpověď nese nové tokeny, staré už neplatí.
+  @PUT(changePasswordPath)
+  Future<TokenResponse> changePassword(@Body() ChangePasswordRequest request);
 
   // --------------------------------------------- Správa akcí (jen admin)
 

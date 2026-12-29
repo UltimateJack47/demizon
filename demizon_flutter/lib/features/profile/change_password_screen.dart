@@ -1,10 +1,13 @@
-import 'package:demizon/core/providers.dart';
+import 'package:demizon/core/auth/auth_controller.dart';
 import 'package:demizon/core/theme.dart';
 import 'package:demizon/models/models.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+/// Stejné minimum jako `ValidationHelpers.MinPasswordLength` na serveru.
+const kMinPasswordLength = 8;
 
 /// Přepis `Pages/ChangePasswordPage.xaml` + `ChangePasswordViewModel.cs`.
 class ChangePasswordScreen extends ConsumerStatefulWidget {
@@ -49,8 +52,11 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       return;
     }
 
-    if (_newPassword.text.length < 4) {
-      setState(() => _errorMessage = 'Nové heslo musí mít alespoň 4 znaky.');
+    if (_newPassword.text.length < kMinPasswordLength) {
+      setState(
+        () => _errorMessage =
+            'Nové heslo musí mít alespoň $kMinPasswordLength znaků.',
+      );
       return;
     }
 
@@ -61,7 +67,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
 
     setState(() => _isBusy = true);
     try {
-      await ref.read(apiClientProvider).changePassword(
+      await ref.read(authControllerProvider.notifier).changePassword(
             ChangePasswordRequest(
               currentPassword: _current.text,
               newPassword: _newPassword.text,
@@ -70,7 +76,11 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Heslo bylo úspěšně změněno.')),
+        const SnackBar(
+          content: Text(
+            'Heslo bylo změněno, ostatní zařízení jsou odhlášená.',
+          ),
+        ),
       );
       context.pop();
     } on DioException catch (e) {

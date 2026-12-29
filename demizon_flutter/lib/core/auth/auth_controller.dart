@@ -172,6 +172,14 @@ class AuthController extends AsyncNotifier<AuthState> {
     }
   }
 
+  /// Změní heslo a uloží nové tokeny. Server tím odhlásí ostatní zařízení, tohle zůstane přihlášené.
+  Future<void> changePassword(ChangePasswordRequest request) =>
+      ref.read(authInterceptorProvider).holdRequestsDuring(() async {
+        final response =
+            await ref.read(apiClientProvider).changePassword(request);
+        await _tokens.saveTokens(response, await _tokens.login ?? '');
+      });
+
   /// Odhlášení — protějšek `ProfileViewModel.LogoutAsync()`.
   /// Navigaci na přihlášení řeší router podle stavu, ne tato metoda.
   Future<void> logout() async {

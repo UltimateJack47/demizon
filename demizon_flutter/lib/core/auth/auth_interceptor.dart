@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 
+import '../../api/api_client.dart';
 import '../../models/models.dart';
 import 'token_storage.dart';
 
@@ -49,6 +52,31 @@ class AuthInterceptor extends Interceptor {
 
   Future<String?>? _refreshInFlight;
 
+  Future<void>? _passwordChange;
+
+  /// Změna hesla zneplatní všechny vydané tokeny a nové přinese až její odpověď. Než je [change]
+  /// uloží, ostatní requesty čekají: obnova starým refresh tokenem by skončila 401 a odhlášením.
+  Future<void> holdRequestsDuring(Future<void> Function() change) async {
+    // Odpověď rozběhlé obnovy by jinak nové tokeny přepsala starými.
+    while (_refreshInFlight != null) {
+      await _refreshInFlight;
+    }
+
+    final finished = Completer<void>();
+    _passwordChange = finished.future;
+    try {
+      await change();
+    } finally {
+      _passwordChange = null;
+      finished.complete();
+    }
+  }
+
+  Future<void> _waitForPasswordChange(RequestOptions options) async {
+    // Samotná změna hesla na sebe čekat nesmí.
+    if (options.path != changePasswordPath) await _passwordChange;
+  }
+
   @override
   Future<void> onRequest(
     RequestOptions options,
@@ -58,6 +86,8 @@ class AuthInterceptor extends Interceptor {
       handler.next(options);
       return;
     }
+
+    await _waitForPasswordChange(options);
 
     // 1. linie: proaktivní refresh, dokud je token ještě platný.
     if (_tokenStorage.isExpiringSoon) {
@@ -87,6 +117,8 @@ class AuthInterceptor extends Interceptor {
       handler.next(err);
       return;
     }
+
+    await _waitForPasswordChange(options);
 
     // 2. linie: záchranná síť na 401.
     //
