@@ -3,6 +3,7 @@
 > **Where the plan lives:** [`docs/STATUS.md`](docs/STATUS.md) is the single
 > forward-looking plan — what is done, what is left, in what order. Start there.
 > [`docs/README.md`](docs/README.md) indexes everything else.
+> Work is delegated to subagents; the rules for them are in [`docs/agenti.md`](docs/agenti.md).
 >
 > Documentation is organised per body of work: `docs/features/<name>/README.md`
 > records a feature's brief, status and what was done, with `pruzkum.md` /

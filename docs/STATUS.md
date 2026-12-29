@@ -1,7 +1,7 @@
 # Stav projektu a plán další práce
 
 > **Živý dokument a vstupní bod.** Průběžně aktualizovat při každé dokončené položce.
-> Založeno: 2026-09-08. Poslední aktualizace: 2026-10-14 (Flutter proklikaný na emulátoru, sekce B).
+> Založeno: 2026-09-08. Poslední aktualizace: 2026-12-29 (audit proti kódu, sekce H).
 >
 > Účel: předat kontext další session (Claude / kdokoli) — co je hotové, na co
 > nesahat, co zbývá a v jakém pořadí.
@@ -230,6 +230,20 @@ a potvrzením příjemce, předávky člen → člen, údržba, inventura.
 
 ---
 
+## H. Opravy z auditu a nové funkce
+
+Práci dělají subagenti podle [`agenti.md`](agenti.md).
+
+- [ ] **Opravy z auditu**, kroky A a B běží souběžně, pak C:
+      [`opravy-z-auditu`](features/opravy-z-auditu/README.md)
+- [ ] Pokyny k akci (čas a místo srazu, kroj) + obsazení akce (ženy, muži, muzika, „nevím“, bez odpovědi)
+- [ ] Program vystoupení: pořadí tanců u akce, v mobilu i k tisku
+- [ ] Oznámení souboru: zpráva všem, notifikace a seznam
+
+Další nápady bez termínu: odběr kalendáře (.ics), prezenčka, poptávka vystoupení a nábor, kdo co tančí.
+
+---
+
 ## Doporučené pořadí
 
 1. **Flutter na telefonu. (B)** Odloženo. Postup:
@@ -238,9 +252,8 @@ a potvrzením příjemce, předávky člen → člen, údržba, inventura.
    [`nasazeni.md`](nasazeni.md) → *Až budeš nasazovat*. nginx vhost, secrets, seed,
    VAPID, `VACUUM`, cron záloh + vyzkoušená obnova, CI.
 
-Bez telefonu a bez domény **není co nutně dopsat v kódu.** Položky v E
-(oddělit HTTP testy, zátěž paměti, bUnit) a test `GoogleCalendarService`
-jsou úklid s nízkou prioritou — nedělej je místo nasazení.
+Bez telefonu a bez domény je na řadě **H**. Položky v E (oddělit HTTP testy, zátěž paměti,
+bUnit) jsou úklid s nízkou prioritou.
 
 Nezačínej další diskovou optimalizaci ani per-page render mode.
 

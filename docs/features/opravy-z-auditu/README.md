@@ -1,0 +1,69 @@
+# Opravy z auditu 2026-12-29
+
+> Stav: 🔨 probíhá. Založeno 2026-12-29. Postup práce: [`../../agenti.md`](../../agenti.md).
+
+Audit porovnal `STATUS.md` s kódem a našel chyby, které v plánu nebyly. Nálezy pocházejí ze čtení kódu,
+za běhu je reprodukoval jen pád CI.
+
+## Rozhodnutí (Jožka, 2026-12-29)
+
+1. Akce smí přes API a mobil zakládat jen `Admin` a `Leader`. Dřív to mohl každý člen.
+   Web se nemění, tam zakládá admin.
+2. Automatické připomínky docházky (zkoušky i milníky akcí) odcházejí od 17:00 pražského času.
+3. `EventDto` a requesty pro založení a úpravu nesou `Information` (pokyny k akci).
+4. Změny DB a API se schvalují jednou, v plánu každé feature.
+
+## Krok A: kalendář a úlohy na pozadí
+
+**Vlastní:** `GoogleCalendarService`, `AttendancesController`, Google část `MemberAttendance.razor.cs`,
+`RehearsalWorkflow`, `UnifiedNotificationService`, `DiskMaintenance*`, jejich testy, `docs/notifications.md`.
+
+- **AC-A1** Odvolaný Google token (`invalid_grant`) projde z create, update i delete k volajícímu jako
+  `GoogleTokenRevokedException`. Dnes ho spolkne obecný `catch` v `GoogleCalendarService`, takže větve
+  volajících jsou mrtvé. Ostatní chyby se dál logují a vracejí `null`/`false`. Test musí běžet nad
+  skutečnou službou, ne nad dvojníkem. Prověř všechny volající, ať výjimka neshodí uložení docházky.
+- **AC-A2** Když smazání události v kalendáři vrátí `false`, `GoogleEventId` zůstane uložené
+  (vzor: `RehearsalWorkflow.RemoveEventAsync`).
+- **AC-A3** Výjimka v prvním cyklu `UnifiedNotificationService` ani `DiskMaintenanceHostedService`
+  nezastaví host. Zaloguje se a další cyklus proběhne.
+- **AC-A4** Připomínky zkoušek a milníky akcí neodejdou před 17:00 pražského času a dny se počítají
+  z pražského data. Zmeškaná hodina (restart) se dožene při dalším běhu. „Nová akce“ se nemění.
+- **AC-A5** „Nová akce“ se nepošle podruhé ani u akce založené víc než 180 dní předem.
+- **AC-A6** Ruční připomínka zkoušky potlačí automatické milníky stejného člena, jak už tvrdí
+  `docs/notifications.md`.
+- Prázdné `catch` v `AttendancesController` musí logovat.
+
+## Krok B: mobil, API a CI
+
+**Vlastní:** `Demizon.Contracts`, `ContractMappingExtensions`, `EventsController`, `DancesController`,
+`FilesController`, jejich testy, `demizon_flutter/`, `.github/workflows/`.
+
+- **AC-B1** CI zase projde: runner připnutý na `ubuntu-24.04` (Playwright 1.56 nezná 26.04). Samostatný
+  první commit.
+- **AC-B2** CI má úlohu Flutter: připnutá verze SDK, `pub get --enforce-lockfile`, `build_runner`,
+  `analyze`, `test`. Lockfile sedí s připnutou verzí.
+- **AC-B3** Přihlášený člen vidí v mobilu i neveřejné fotky u tance, i po vypršení access tokenu.
+  Anonymní požadavek na neveřejnou fotku dál vrací 404.
+- **AC-B4** API tanců vrací členům i tance s `IsVisible == false`. Veřejný web je dál neukazuje.
+- **AC-B5** `Information` projde API oběma směry a je v detailu akce i ve formuláři v mobilu. Úprava
+  od klienta, který pole nepošle, ho nesmí smazat.
+- **AC-B6** `POST /api/events` vrací 403 členovi bez role `Admin` nebo `Leader`. Tlačítko v mobilu
+  vidí jen oni.
+- **AC-B7** `GET /api/events/month` vrací na neplatný rok nebo měsíc 400, ne 500.
+- **AC-B8** Neúspěšné smazání akce nechá její docházku na místě. Prázdné `catch` v `EventsController`
+  musí logovat.
+
+## Krok C: závislosti a dokumentace
+
+Po A a B. Zranitelné tranzitivní balíčky (`Microsoft.Bcl.Cryptography`, `Microsoft.Extensions.Validation`),
+posouzení GHSA-v76p-62qx-wwq2 u ImageSharp, zastaralé odškrtnutí v `testing-plan.md`
+a `disk-optimalizace`, počty testů ve `STATUS.md`.
+
+## Mimo rozsah, čeká na rozhodnutí
+
+- Změna hesla neodhlásí ostatní zařízení a API bere heslo od 4 znaků.
+- Refresh token platí jen pro jedno zařízení, další přihlášení to první odhlásí. Test to zamyká.
+
+## Výsledek
+
+Doplní se po převzetí kroků.

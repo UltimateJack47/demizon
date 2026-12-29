@@ -1,6 +1,6 @@
 # Rozcestník dokumentace
 
-> Poslední aktualizace: 2026-09-09.
+> Poslední aktualizace: 2026-12-29.
 
 ## Kde začít
 
@@ -11,6 +11,7 @@
 | psát nebo spouštět testy | [`testing-plan.md`](testing-plan.md) |
 | nasadit to na server | [`nasazeni.md`](nasazeni.md) — checklist od domény po CI |
 | dělat na mobilní appce | [`features/flutter-prepis/`](features/flutter-prepis/README.md) |
+| pracovat s agenty | [`agenti.md`](agenti.md) — kdo zadává, kdo píše, co musí být zelené |
 | rozumět notifikacím | [`notifications.md`](notifications.md) |
 | vědět, **proč** je něco jak je | složka té feature ve `features/` |
 
@@ -50,6 +51,7 @@ soubor vypadá jako chybějící práce — což je horší než žádný.
 
 | Feature | Stav |
 |---|---|
+| [`features/opravy-z-auditu/`](features/opravy-z-auditu/README.md) | 🔨 probíhá — chyby nalezené auditem 2026-12-29. |
 | [`features/flutter-prepis/`](features/flutter-prepis/README.md) | 🔨 probíhá — kód bez telefonu je hotový; zbývá Firebase + fyzické zařízení (**odloženo**). |
 | [`features/zkousky-kalendar/`](features/zkousky-kalendar/README.md) | 📝 plán — páteční pravidlo na jednom místě, rušení zkoušek, vícedenní akce. |
 | [`features/krojarka/`](features/krojarka/README.md) | ✅ v kódu — inventář krojů, QR štítky, předávky s fotkou a potvrzením příjemce, údržba, inventura. Flutter čeká na telefon. |
