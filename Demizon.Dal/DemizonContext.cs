@@ -23,6 +23,8 @@ public class DemizonContext(DbContextOptions options) : DbContext(options)
     public DbSet<SentNotification> SentNotifications { get; set; } = null!;
     public DbSet<RehearsalCancellation> RehearsalCancellations { get; set; } = null!;
 
+    public DbSet<Announcement> Announcements { get; set; } = null!;
+    public DbSet<AnnouncementRead> AnnouncementReads { get; set; } = null!;
     public DbSet<Costume> Costumes { get; set; } = null!;
     public DbSet<CostumePart> CostumeParts { get; set; } = null!;
     public DbSet<CostumeItem> CostumeItems { get; set; } = null!;
@@ -235,6 +237,25 @@ public class DemizonContext(DbContextOptions options) : DbContext(options)
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
+        modelBuilder.Entity<Announcement>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Title).HasMaxLength(AnnouncementTitleMaxLength).IsRequired();
+            b.Property(x => x.Body).HasMaxLength(AnnouncementBodyMaxLength).IsRequired();
+            b.HasOne<Member>().WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<AnnouncementRead>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.AnnouncementId, x.MemberId }).IsUnique();
+            b.HasOne<Announcement>()
+                .WithMany(a => a.Reads)
+                .HasForeignKey(x => x.AnnouncementId)
+                .OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Member>().WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         ConfigureCostumes(modelBuilder);
     }
 
@@ -385,6 +406,8 @@ public class DemizonContext(DbContextOptions options) : DbContext(options)
 
     public const int RehearsalCancellationReasonMaxLength = 200;
     public const int DanceNotationMaxLength = 20_000;
+    public const int AnnouncementTitleMaxLength = 100;
+    public const int AnnouncementBodyMaxLength = 4000;
     public const int EventProgramTitleMaxLength = 200;
     public const int EventProgramNoteMaxLength = 500;
     public const int CostumeNameMaxLength = 100;
