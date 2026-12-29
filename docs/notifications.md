@@ -54,8 +54,9 @@ Odesílají se pro každou **budoucí, nezrušenou** akci:
 - **Legacy kompatibilita**: pokud pro daný milník existuje starý broadcast záznam (`MemberId = null`) z doby před per-member režimem, milník se přeskočí jako již doručený (nezasílá se znovu každému).
 
 #### Inteligentní přeskakování milníků
-Pokud je akce zadána pozdě (blíže než daný milník), starší milníky se přeskočí.
-Příklad: akce zadána 20 dní před konáním → milník 60d i 30d se přeskočí, odešle se pouze 14d.
+Pokud je akce zadána pozdě (přesně v den milníku nebo blíž), milník se přeskočí, protože ho
+pokryla „Nová akce“. Příklady: akce zadaná 45 dní před konáním → přeskočí se 60d, odejde 30d
+a 14d. Akce zadaná 20 dní před konáním → přeskočí se 60d i 30d, odejde pouze 14d.
 
 ### 3. Manuální připomínka docházky (admin, akce)
 - **Kdo spouští**: admin ručně přes tlačítko „🔔 Upozornit na docházku" v detailu akce v mobilní aplikaci

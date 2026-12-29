@@ -169,22 +169,9 @@ public sealed class UnifiedNotificationService(
 
                 if (daysUntilEvent <= nextSmallerMilestone) continue;
 
-                // Intelligent skip: if the event was created when this milestone had already passed, skip it
+                // The milestone had already passed when the event was created: "new event" covers it.
                 var daysFromCreationToEvent = (ev.DateFrom.Date - createdOn).TotalDays;
-                if (daysFromCreationToEvent <= milestoneDays)
-                {
-                    // This milestone was already irrelevant at creation time
-                    // But only skip if there's a larger milestone that was also skipped
-                    // (i.e., the event was created within this milestone window)
-                    // We still want to send if this is the first applicable milestone
-                    var largerMilestones = EventMilestones.Where(m => m.Days > milestoneDays).ToList();
-                    if (largerMilestones.Count > 0 && daysFromCreationToEvent <= largerMilestones.Min(m => m.Days))
-                    {
-                        // All larger milestones were also irrelevant, skip this one only if
-                        // the "new event" notification effectively covered it
-                        continue;
-                    }
-                }
+                if (daysFromCreationToEvent <= milestoneDays) continue;
 
                 // Legacy compat: pre-change runs stored broadcast records (MemberId == null).
                 // If one exists for this event+milestone, consider it fully delivered under old rules

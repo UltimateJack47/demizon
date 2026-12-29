@@ -144,6 +144,29 @@ public class NotificationScheduleTests : IDisposable
         Assert.Equal(eventId, sent.EventId);
     }
 
+    [Theory]
+    [InlineData(45, new[] { NotificationType.EventReminder30Days, NotificationType.EventReminder14Days })]
+    [InlineData(20, new[] { NotificationType.EventReminder14Days })]
+    [InlineData(60, new[] { NotificationType.EventReminder30Days, NotificationType.EventReminder14Days })]
+    [InlineData(61, new[]
+    {
+        NotificationType.EventReminder60Days, NotificationType.EventReminder30Days, NotificationType.EventReminder14Days
+    })]
+    public async Task Milnik_ktery_pri_zalozeni_uz_minul_se_preskoci(int daysAhead, NotificationType[] expected)
+    {
+        var created = Utc(6, 1, 8);
+        var eventId = await AddEventAsync(created.Date.AddDays(daysAhead).AddHours(18), created);
+
+        for (var day = 0; day < daysAhead; day++)
+            await RunAsync(created.Date.AddDays(day).AddHours(15));
+
+        var milestones = (await SentAsync())
+            .Where(n => n.EventId == eventId && n.NotificationType != NotificationType.NewEvent)
+            .OrderBy(n => n.SentAt)
+            .Select(n => n.NotificationType);
+        Assert.Equal(expected, milestones);
+    }
+
     [Fact]
     public async Task Den_zalozeni_akce_se_pocita_v_prazskem_case()
     {
