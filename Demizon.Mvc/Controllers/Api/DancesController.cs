@@ -28,11 +28,14 @@ public class DancesController(IDanceService danceService, IFileService fileServi
 
     private static readonly string[] AllowedDocumentExtensions = { ".pdf", ".doc", ".docx" };
 
+    /// <remarks>
+    /// <c>IsVisible</c> means "shown on the public web". Every caller here is a signed-in member, so hidden
+    /// dances are included.
+    /// </remarks>
     [HttpGet]
     public async Task<ActionResult<List<DanceDto>>> GetAll()
     {
         var dances = await danceService.GetAll()
-            .Where(d => d.IsVisible)
             .Include(d => d.Videos)
             .OrderBy(d => d.Name)
             .ToListAsync();
@@ -46,7 +49,6 @@ public class DancesController(IDanceService danceService, IFileService fileServi
         try
         {
             var dance = await danceService.GetOneAsync(id);
-            if (!dance.IsVisible) return NotFound();
             return Ok(dance.ToDto());
         }
         catch (Common.Exceptions.EntityNotFoundException)
