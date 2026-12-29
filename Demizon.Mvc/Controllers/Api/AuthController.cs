@@ -1,5 +1,6 @@
 using CryptoHelper;
 using Demizon.Contracts.Auth;
+using Demizon.Core.Services.Authentication;
 using Demizon.Core.Services.Member;
 using Demizon.Mvc.Services.Authentication;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,8 @@ namespace Demizon.Mvc.Controllers.Api;
 [Route("api/auth")]
 public class AuthController(
     IMemberService memberService,
-    TokenIssuer tokenIssuer) : ControllerBase
+    TokenIssuer tokenIssuer,
+    RefreshTokenService refreshTokenService) : ControllerBase
 {
     private static readonly string DummyHash = PasswordHasher.HashPassword("timing-attack-defense");
 
@@ -35,5 +37,17 @@ public class AuthController(
     {
         var tokens = await tokenIssuer.RefreshAsync(request.RefreshToken);
         return tokens is null ? Unauthorized(new { error = "Invalid or expired refresh token." }) : Ok(tokens);
+    }
+
+    /// <summary>
+    /// Signs out the device that holds the refresh token. The JWT may have expired by then, so none is required,
+    /// and the answer is the same for an unknown token so that it does not reveal which ones exist.
+    /// </summary>
+    [HttpPost("logout")]
+    [EnableRateLimiting("refresh")]
+    public async Task<IActionResult> Logout([FromBody] RefreshRequest request)
+    {
+        await refreshTokenService.RevokeAsync(request.RefreshToken);
+        return NoContent();
     }
 }

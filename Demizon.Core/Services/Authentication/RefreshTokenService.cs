@@ -68,6 +68,12 @@ public class RefreshTokenService(DemizonContext db)
         return match.MemberId;
     }
 
+    /// <summary>
+    /// Zruší jen tenhle token, ostatní zařízení člena zůstanou přihlášená. Neznámý, prošlý nebo už
+    /// zrušený token není chyba: <see cref="ValidateAsync"/> platný token spotřebuje, ostatní nechá být.
+    /// </summary>
+    public Task RevokeAsync(string? rawToken) => ValidateAsync(rawToken);
+
     private static string GenerateSecureToken()
     {
         var bytes = new byte[TokenByteLength];

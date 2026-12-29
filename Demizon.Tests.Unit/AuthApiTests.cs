@@ -3,9 +3,11 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text;
 using System.Text.Json;
 using Demizon.Contracts.Auth;
 using Demizon.Tests.Unit.Infrastructure;
+using Microsoft.IdentityModel.Tokens;
 
 namespace Demizon.Tests.Unit;
 
@@ -141,6 +143,45 @@ public class AuthApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Logout_zrusi_refresh_token_jen_tohoto_zarizeni()
+    {
+        var phone = await LoginAsync(AuthApiFactory.StandardLogin, AuthApiFactory.StandardPassword);
+        var tablet = await LoginAsync(AuthApiFactory.StandardLogin, AuthApiFactory.StandardPassword);
+
+        var logout = await _client.PostAsJsonAsync("/api/auth/logout", new RefreshRequest(phone.RefreshToken));
+
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, await RefreshStatusAsync(phone.RefreshToken));
+        Assert.Equal(HttpStatusCode.OK, await RefreshStatusAsync(tablet.RefreshToken));
+    }
+
+    [Fact]
+    public async Task Logout_neznameho_i_uz_zruseneho_tokenu_vrati_204()
+    {
+        var login = await LoginAsync(AuthApiFactory.StandardLogin, AuthApiFactory.StandardPassword);
+
+        foreach (var token in new[] { "neznamy-refresh-token", "", login.RefreshToken, login.RefreshToken })
+        {
+            var logout = await _client.PostAsJsonAsync("/api/auth/logout", new RefreshRequest(token));
+            Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task Logout_projde_i_s_proslym_jwt()
+    {
+        var login = await LoginAsync(AuthApiFactory.StandardLogin, AuthApiFactory.StandardPassword);
+        using var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ExpiredJwt(login.Token));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/members/me")).StatusCode);
+
+        var logout = await client.PostAsJsonAsync("/api/auth/logout", new RefreshRequest(login.RefreshToken));
+
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, await RefreshStatusAsync(login.RefreshToken));
+    }
+
+    [Fact]
     public async Task AttendancesMe_bez_tokenu_vrati_401()
     {
         var response = await _client.GetAsync("/api/attendances/me");
@@ -196,6 +237,22 @@ public class AuthApiTests : IAsyncLifetime
         using var doc = JsonDocument.Parse(json);
         Assert.False(doc.RootElement.TryGetProperty("passwordHash", out _));
         Assert.Equal(AuthApiFactory.StandardLogin, doc.RootElement.GetProperty("login").GetString());
+    }
+
+    private async Task<HttpStatusCode> RefreshStatusAsync(string refreshToken) =>
+        (await _client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(refreshToken))).StatusCode;
+
+    /// <summary>The same token as the server issued, only an hour past its expiration.</summary>
+    private static string ExpiredJwt(string token)
+    {
+        var issued = new JwtSecurityTokenHandler().ReadJwtToken(token);
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(AuthApiFactory.JwtSecret));
+        return new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(
+            issued.Issuer,
+            issued.Audiences.Single(),
+            issued.Claims.Where(c => c.Type is not ("iss" or "aud" or "exp")),
+            expires: DateTime.UtcNow.AddHours(-1),
+            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256)));
     }
 
     private async Task<TokenResponse> LoginAsync(string login, string password)
