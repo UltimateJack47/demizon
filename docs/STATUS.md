@@ -14,7 +14,7 @@
 
 | | Stav |
 |---|---|
-| Testy | **708** — 350 unit + 273 integration + 85 E2E; Flutter 125 (2026-12-29 zelené) |
+| Testy | **779** — 376 unit + 294 integration + 109 E2E; Flutter 158 (2026-12-29 zelené) |
 | CI | [`test.yml`](../.github/workflows/test.yml) — tři úlohy: `Demizon.Backend.slnf`, `Demizon.E2E.slnf` a Flutter |
 | Docker image | 30 MB publish payload, 190 MB image (`aspnet:10.0-alpine` + ICU + tzdata, stejný base jako mru.sk) |
 
@@ -200,7 +200,7 @@ Google Calendar a volitelný push řeší `RehearsalWorkflow`.
 - [x] A–C: `RehearsalSchedule` + `IRehearsalService`, přepojit pět míst, validace upsertu
 - [x] D–G: tabulka `RehearsalCancellation`, admin UI, úklid Google Calendar, Flutter
 - [x] Rušení a obnovení zkoušky z appky, smí i vůdce (2026-10-29).
-- [ ] Flutter část (zrušená zkouška, zamčená docházka) ověřit na telefonu spolu s B.
+- [ ] Flutter část (zrušená zkouška, zamčená docházka) ověřit na telefonu spolu s B. Stejně pokyny a obsazení akce (H).
 - [ ] `Event.Recurrence` / `RecurrenceEndDate` jsou kandidáti na odstranění
       (rozhodnutí 7), ale až samostatně, protože pole nese `EventDto`.
 
@@ -238,8 +238,10 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
 - [x] Profilovky členů: interní a veřejná zvlášť (2026-12-29, `docs/features/profilovky/`).
 - [ ] Akce smazaná nebo upravená **na webu** se nepromítne do Google kalendářů členů (API to umí).
       Další drobnosti jsou v záznamu auditu, *Odloženo do plánu*.
-- [ ] Pokyny k akci (čas a místo srazu, kroj) + obsazení akce (ženy, muži, muzika, „nevím“, bez odpovědi).
-      Naplánováno 2026-12-29: [`pokyny-a-obsazeni`](features/pokyny-a-obsazeni/README.md).
+- [x] Pokyny k akci (čas a místo srazu, kroj), obsazení akce po skupinách a správa akcí pro vůdce (2026-12-29):
+      [`pokyny-a-obsazeni`](features/pokyny-a-obsazeni/README.md). Drobné nálezy jsou v záznamu, *Odloženo do plánu*.
+- [ ] **Docházku kohokoli může na webu změnit každý přihlášený** kliknutím v měsíční tabulce (`MemberAttendance`).
+      Podle [rolí](features/role-clenu/README.md) to smí jen admin a API to tak hlídá. Opravit jako další.
 - [ ] Program vystoupení: pořadí tanců u akce, v mobilu i k tisku
 - [ ] Oznámení souboru: zpráva všem, notifikace a seznam
 

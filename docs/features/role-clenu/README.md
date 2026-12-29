@@ -14,6 +14,8 @@
   s krojárkou. Mimo krojárku vůdce nic navíc nedostává (rozhodnuto 2026-10-26).
   **Změněno 2026-10-29:** vůdce smí navíc rušit a obnovovat zkoušky
   (`RoleNames.RehearsalManagers`), viz [kalendář zkoušek](../zkousky-kalendar/README.md).
+  **Změněno 2026-12-29:** vůdce smí akce zakládat, upravovat, rušit a zveřejňovat
+  (`RoleNames.EventManagers`), viz [pokyny a obsazení](../pokyny-a-obsazeni/README.md).
 - Aplikace ještě není v produkci, takže přestavba je teď levná.
 
 ## Jak to funguje dnes
@@ -44,7 +46,8 @@ odvozené přes `nameof(UserRole.X)`.
 | Tance: úpravy, dokumenty, videa u tance | — | ✔ | — | ✔ |
 | Video odkazy (`/Admin/Videos`, `/api/videos` zápis) | — | ✔ | — | ✔ |
 | Galerie (`/Admin/Photos`, `/api/gallery`) | — | ✔ | — | ✔ |
-| Akce: úpravy, mazání, rušení, veřejnost, připomínky | — | — | — | ✔ |
+| Akce: založení, úpravy, rušení, veřejnost (web, `/api/events`, appka) | — | — | ✔ | ✔ |
+| Akce: mazání a ruční připomínka docházky | — | — | — | ✔ |
 | Zkoušky: rušení a obnovení (`/Admin/Rehearsals`, `/api/rehearsals/cancellations`, appka) | — | — | ✔ | ✔ |
 | Docházka za ostatní | — | — | — | ✔ |
 | Krojárka: čtení celé (katalog, kdo co má) | — | — | ✔ | ✔ |
@@ -52,7 +55,7 @@ odvozené přes `nameof(UserRole.X)`.
 
 Správce krojárky (`CostumeKeeper`) je popsaný v [krojárce](../krojarka/README.md).
 
-Akce zůstaly jen adminovi, i když se ukazují na webu. Řídí totiž docházku,
+Správce obsahu akce neupravuje, i když se ukazují na webu. Řídí totiž docházku,
 Google Calendar a push notifikace, takže to není jen obsah. Kdyby je měl
 `ContentManager` dostat, stačí změnit atributy v `EventsController` a stránkách
 `Admin/Event` na `RoleNames.ContentEditors`.

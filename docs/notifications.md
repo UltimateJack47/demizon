@@ -88,21 +88,23 @@ a 14d. Akce zadaná 20 dní před konáním → přeskočí se 60d i 30d, odejde
 - Zapisuje `EventManualReminder` s `RehearsalDate`, aby automatické milníky stejného
   člena přeskočily.
 
-### 6. Zrušení zkoušky nebo akce (volitelné)
-- **Kdo spouští**: admin, jen když zaškrtne „Upozornit členy“. Výchozí je vypnuto.
+### 6. Zrušení zkoušky nebo akce, změna akce (volitelné)
+- **Kdo spouští**: admin nebo vůdce, jen když zaškrtne „Upozornit členy“. Výchozí je vypnuto.
   - zkouška: `POST /api/rehearsals/cancellations` s `notify: true`, nebo Blazor
     `/Admin/Rehearsals` a hlavička sloupce v tabulce docházky
   - akce: `PATCH /api/events/{id}/cancel?notify=true` nebo Blazor seznam akcí.
     Reaktivace akce push neposílá nikdy.
+  - změna akce: `PUT /api/events/{id}?notify=true` nebo úprava akce na webu a v appce. U zrušené
+    nebo už zahájené akce se neposílá.
 - **Komu**: kdo **nemá „ne“**, tedy „ano“, „nevím“ i kdo se ještě nevyjádřil.
   U zrušení více zkoušek najednou (prázdniny) jde push **jednou na člena** a vynechá
   jen toho, kdo má „ne“ na všechny zrušené dny.
 - **Obsah**: „Zkouška odpadá“ / „Zkoušky odpadají“ + datum (rozsah) + důvod;
   „Akce odpadá“ + název a datum. Když místo zrušené akce vznikla zkouška, text
-  to řekne („Místo ní je zkouška 12. 6. v 19:00.“).
+  to řekne („Místo ní je zkouška 12. 6. v 19:00.“). „Změna akce“ + název, datum a sraz.
 - **Data**: `rehearsalDate` (první zrušený den), resp. `eventId`. Tap otevře detail,
   který zrušení ukáže.
-- **Záznam**: `RehearsalCancelled` (s `RehearsalDate`) / `EventCancelled` (s `EventId`)
+- **Záznam**: `RehearsalCancelled` (s `RehearsalDate`) / `EventCancelled`, `EventChanged` (s `EventId`)
   na každého adresáta. Jen pro dohledání, žádná deduplikace na tom nestojí.
 - Zrušení zároveň smaže členům „Zkoušku Demizon“ z Google Calendaru
   (`RehearsalWorkflow`). Obnovení ji vrátí těm, kdo mají „ano“.
@@ -177,6 +179,7 @@ SentNotification
 | `RehearsalReminder1Day` | Připomínka nevyplněné docházky 1 den předem |
 | `EventManualReminder` | Ruční připomínka admina (akce i zkouška) |
 | `EventCancelled` | Akce zrušena, push volitelný (sekce 6) |
+| `EventChanged` | Akce změněna, push volitelný (sekce 6) |
 | `RehearsalCancelled` | Zkouška/období zrušeno, push volitelný (sekce 6) |
 
 ---

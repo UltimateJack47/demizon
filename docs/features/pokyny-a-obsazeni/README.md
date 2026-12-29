@@ -1,6 +1,7 @@
 # Pokyny k akci a obsazení akce
 
-> Založeno 2026-12-29. Stav: 📝 **naplánováno**, kód zatím nevznikl. Rozhodnutí 1–10 schválil Jožka 2026-12-29.
+> Založeno a hotové v kódu 2026-12-29, testy zelené. Mobil zatím nikdo nezkoušel na telefonu.
+> Rozhodnutí 1–10 schválil Jožka 2026-12-29. Zadání kroků s akceptačními kritérii je v commitu `60bf301`.
 
 Člen u akce najde, kdy a kde je sraz a jaký kroj si vzít. Vedení vidí, kolik přijde žen, mužů a muziky,
 kdo neví a kdo ještě neodpověděl.
@@ -31,57 +32,50 @@ kdo neví a kdo ještě neodpověděl.
   `Section` = `women` / `men` / `music`, `Status` = `yes` / `maybe` / `no`, `null` = bez odpovědi.
   Řazeno podle příjmení. Počty si klient sečte ze seznamu.
 
-## Krok A: databáze, služby, API
+## Jak to funguje dnes
 
-Vlastní: `Event.cs`, `SentNotification.cs`, `DemizonContext.cs`, migraci, `Demizon.Contracts/Events/*`,
-`ContractMappingExtensions.cs`, `Demizon.Core/Services/Event/*`, `CoreServicesRegistrationExtension.cs`,
-`EventsController.cs`, `RoleNames.cs`, `RehearsalWorkflow.cs`, `EventViewModel.cs` a jejich testy.
+- **Pravidla jsou v Core.** `EventRules.ValidateMeeting` hlídá, že sraz není po začátku akce, `EventLineupService`
+  počítá obsazení. Web i API volají totéž. `EventService` sraz sám nekontroluje, volá ho formulář a controller.
+- **Formulář akce** (web i mobil): když se posune datum začátku, posune se o stejný počet dní i sraz, aby nezůstal
+  na starém datu. API nic neposouvá. Na webu sraz potřebuje datum i čas.
+- **Stará akce z webu** se začátkem i koncem v 0:00 ukazuje jen datum a při úpravě si čas vyžádá.
+- **Obsazení** dělí na ženy, muže a muziku jen ty, kdo přijdou. „Neví“, „Nepřijde“ a „Bez odpovědi“ jsou jednoduché
+  seznamy. Poznámka je text pod jménem.
+- **Vlastní odpověď v mobilu:** kdo na akci neodpověděl, nemá předvybrané nic a bez výběru nic neuloží. U zkoušek
+  zůstává výchozí „Nepřijdu“.
+- **Upozornění na změnu** popisuje [`notifications.md`](../../notifications.md), sekce 6. Neposílá se u zrušené ani
+  zahájené akce, tedy ani druhý den vícedenní akce.
+- **Docházka patří do měsíce podle začátku akce**, ne podle `Attendance.Date`. To se při přesunu akce nemění, takže
+  dřív odpovědi z tabulky zmizely a uložení založilo druhý řádek pro stejného člena.
 
-- **AC-A1** Tři pole se přes API založí, upraví, smažou a vrátí v detailu, v měsíci i v nadcházejících akcích.
-- **AC-A2** Prázdný text se uloží jako `null`. Sraz po začátku akce odmítne `POST` i `PUT` s 400 a českým textem;
-  pravidlo je v Core, aby ho použil i web.
-- **AC-A3** `EventLineupService` (Core) vrací obsazení podle rozhodnutí 3 a 4. Testy: tanečnice i tanečník bez role,
-  muzikant bez role, tančí i hraje s rolí i bez ní, externista s docházkou i bez ní, skrytý člen, smazaný člen,
-  člen bez odpovědi. `GET attendees` ho vrací v novém tvaru, neexistující akce dá 404.
-- **AC-A4** Vůdce smí `PUT`, `/cancel` a `/public`, na `DELETE` dostane 403. Běžný člen dostane 403 na všechny čtyři.
-- **AC-A5** `notify=true` pošle push „Změna akce“ s názvem, datem a srazem všem kromě „nepřijdu“ a zapíše
-  `SentNotification` s novým typem `EventChanged`. Zrušená nebo proběhlá akce nic neposílá. Selhání odeslání
-  neshodí uloženou úpravu.
-- **AC-A6** `EventViewModel` nese nová pole oběma směry, takže dnešní webový formulář je při uložení nesmaže.
+## Review (2026-12-29)
 
-## Krok B: web (po A)
+Jiný agent než autoři, rozsah `60bf301..03f74bb`, bez závažného nálezu. Opravené: přesunutá akce a docházka, posun
+srazu s akcí, chybějící test textu upozornění, zastaralý seznam akcí a zastaralý původní termín na webu.
 
-Vlastní: `Pages/Admin/Event/**` a nový soubor E2E testů.
+**Známá omezení**
 
-- **AC-B1** Formulář má čas od–do, datum a čas srazu, místo srazu a kroj. Konec musí být po začátku, sraz nejpozději
-  na začátku; jinak se dialog nezavře a řekne proč.
-- **AC-B2** Detail ukazuje čas akce (u staré akce 0:00–0:00 jen datum) a pokyny. Prázdné pole se nezobrazí.
-- **AC-B3** Detail ukazuje počty „přijde“ pro ženy, muže a muziku a jména po skupinách, dál „nevím“, „nepřijde“
-  a „bez odpovědi“, s poznámkami. Bere je z `EventLineupService`, sám nic nepočítá. Karta je vidět i bez jediné odpovědi.
-- **AC-B4** Vůdce na webu akci založí, upraví a zruší, tlačítko smazat nevidí. Běžný člen nevidí nic z toho.
-- **AC-B5** Úprava má zaškrtávátko „Upozornit členy“, předem vypnuté, a používá stejnou cestu jako API.
-- **AC-B6** Veřejná stránka `/Events` pokyny neukazuje.
+- `PUT ?notify=true` čeká na Google kalendář i na odeslání všem. Při pomalé síti by mobil po 30 s ohlásil chybu, i když
+  se akce uložila, a opakované uložení by upozornění poslalo znovu. Neměřeno.
+- Neplatný čas napsaný rukou na webu hlásí MudBlazor anglicky, aplikace nemá `MudLocalizer`.
 
-## Krok C: mobil (po A, souběžně s B)
-
-Vlastní: `lib/features/events/*`, `lib/models/event*.dart`, `lib/api/api_client.dart`, `lib/core/router.dart`,
-`lib/core/auth/auth_controller.dart` a testy akcí.
-
-- **AC-C1** Založení i úprava akce mají sraz, místo srazu a kroj. Vymazané pole se smaže i na serveru.
-- **AC-C2** Detail ukazuje pokyny a obsazení ve stejném členění jako web, čitelně i v tmavém režimu.
-- **AC-C3** Vůdce vidí „Upravit akci“, ale ne „Smazat“, ani na obrazovce úpravy.
-- **AC-C4** Úprava má přepínač „Upozornit členy“, předem vypnutý.
-- **AC-C5** Člen bez odpovědi nemá u **akce** předvybrané „Nepřijdu“ a bez výběru nejde uložit. Dnes ho mobil ukazuje
-  jako „nepřijdu“, což by odporovalo seznamu „bez odpovědi“. Zkoušky se nemění.
-
-## Krok D: review
-
-Jiný agent než autoři projde celý rozsah. Hlavní session potom opraví `AGENTS.md`, `notifications.md`,
-`role-clenu`, `STATUS.md` a tenhle soubor přepíše na popis dnešního chování.
-
-## Mimo rozsah
+## Odloženo do plánu
 
 - Obsazení zkoušek.
-- Propsání úprav a mazání z webu do Google kalendářů (samostatná položka ve `STATUS.md`, sekce H).
-- Ruční i automatická připomínka docházky počítá i externisty a skryté členy.
-- Admin v mobilu u cizího člena bez odpovědi vidí „ne“ (`GetMemberAttendance` vrací `no`).
+- Připomínky docházky (ruční i automatické) počítají i externisty a skryté členy.
+- Bez odpovědi jako „ne“: webový formulář docházky má předvybrané „Nezúčastním se“ a admin v mobilu vidí u cizího
+  člena „ne“ (`GetMemberAttendance`).
+- Měsíční tabulka na webu nepočítá roli „Muzikant“ u člena, který není označený jako muzikant. Obsazení ano, takže se
+  počty mohou lišit.
+- Zastaralá data v dlouho otevřené stránce: zrušení akce už zrušené a obnovené odjinud se neuloží, ale ohlásí úspěch
+  (`EventService.SetCancelledAsync`). Zrušení a smazání v seznamu bere termín z řádku tabulky a tabulka docházky drží
+  staré údaje členů.
+- Detail neexistující akce na webu ukazuje pořád načítání.
+- `GET /api/attendances/me` řadí přesunutou akci podle původního data. `MemberAttendance.GetThemeStyle` nikdo nevolá.
+
+## Testy
+
+Služby a pravidla: `EventLineupServiceTests`, `AttendanceAndEventServiceTests`, `AttendanceReportServiceTests`. API,
+práva a push: `EventsApiTests`. Web: `EventInstructionsTests` v prohlížeči, `EventPagesCalendarTests`,
+`MemberAttendanceCalendarTests`. Mobil: `event_detail_screen_test.dart`, `event_permissions_and_information_test.dart`.
+Skutečné doručení na zařízení nepokrývá nic.
