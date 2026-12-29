@@ -153,9 +153,12 @@ Kroky A až F jsou sloučené v `master`. Testy: 336 unit, 247 integračních, 7
   zmizí samy po 90 dnech. Text 400 při špatném aktuálním hesle je nově „Aktuální heslo je nesprávné.“
   Stránky členů vybírají nejnovější fotku, zatím se ale neukáže žádná: `MemberViewModel` fotky nemapuje
   a `File.Path` je u fotek z databáze jen `db-stored`, ne adresa. Na `/Members` i v detailu člena je vždy silueta.
-- **G** (zatím jen AC-G1) mobil zruší i token, který obnova nebo změna hesla vydala až po odhlášení. Na serveru
+- **G** mobil zruší i token, který obnova nebo změna hesla vydala až po odhlášení. Na serveru
   zůstane platný do vypršení, když odhlášení proběhne bez připojení nebo když se odpověď obnovy cestou ztratí.
   Pokus se neopakuje, na zařízení už token není. Verze appky před touto změnou odhlašují dál jen lokálně.
+  Pojistka proti opakovanému použití nerozezná krádež od ztracené odpovědi, na kterou mobil naváže až po víc než
+  minutě: dřív se odhlásil jen ten mobil, teď všechna mobilní zařízení člena. Webu se netýká a vydané JWT doběhnou
+  do hodiny. Tokeny vyměněné před nasazením mají `RotatedAt` prázdné a nic nespustí.
 
 **Poučení:** `TestServer` nekontroluje hlavičky, chyby na úrovni Kestrelu zachytí jen test přes
 `UseKestrel(0)` (`GoogleTokenRevokedKestrelTests`).
