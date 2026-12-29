@@ -14,7 +14,7 @@
 
 | | Stav |
 |---|---|
-| Testy | **662** — 336 unit + 247 integration + 79 E2E; Flutter 120 (2026-12-29 zelené) |
+| Testy | **708** — 350 unit + 273 integration + 85 E2E; Flutter 125 (2026-12-29 zelené) |
 | CI | [`test.yml`](../.github/workflows/test.yml) — tři úlohy: `Demizon.Backend.slnf`, `Demizon.E2E.slnf` a Flutter |
 | Docker image | 30 MB publish payload, 190 MB image (`aspnet:10.0-alpine` + ICU + tzdata, stejný base jako mru.sk) |
 
@@ -234,8 +234,8 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
 
 - [x] **Opravy z auditu** (2026-12-29): [`opravy-z-auditu`](features/opravy-z-auditu/README.md).
 - [x] Heslo aspoň 8 znaků, jeho změna odhlásí ostatní zařízení, víc mobilů najednou (2026-12-29, kroky E a F).
-- [ ] Odhlášení v mobilu i na serveru a odhlášení všech zařízení při podezření na krádež tokenu (schváleno, krok G).
-- [ ] Profilovky členů: interní a veřejná zvlášť (schváleno, `docs/features/profilovky/`).
+- [x] Odhlášení v mobilu i na serveru a odhlášení všech mobilů při podezření na krádež tokenu (2026-12-29, krok G).
+- [x] Profilovky členů: interní a veřejná zvlášť (2026-12-29, `docs/features/profilovky/`).
 - [ ] Akce smazaná nebo upravená **na webu** se nepromítne do Google kalendářů členů (API to umí).
       Další drobnosti jsou v záznamu auditu, *Odloženo do plánu*.
 - [ ] Pokyny k akci (čas a místo srazu, kroj) + obsazení akce (ženy, muži, muzika, „nevím“, bez odpovědi)

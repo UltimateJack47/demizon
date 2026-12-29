@@ -134,7 +134,7 @@ Rozhodnuto 2026-12-29 (Jožka). AC-G1 je bez migrace. AC-G2 a G3 přidávají ne
 
 ## Výsledek
 
-Kroky A až F jsou sloučené v `master`. Testy: 336 unit, 247 integračních, 79 E2E, 120 Flutter.
+Kroky A až G jsou sloučené v `master`. Testy: 350 unit, 273 integračních, 85 E2E, 125 Flutter.
 
 - **A** docházka na webu navíc dělala osiřelou událost při dvou úpravách za sebou. Mřížka se teď načítá
   až po synchronizaci a `AttendanceService` čte měsíční docházku bez trackeru, který vracel staré ID.
@@ -151,8 +151,6 @@ Kroky A až F jsou sloučené v `master`. Testy: 336 unit, 247 integračních, 7
   neodešle. Uložení člena navíc odpojovalo dříve nahranou fotku a ze starší otevřené stránky obnovilo smazaného
   člena. Audit vynechává i `CostumeQrToken` a u push odběrů `Endpoint` a `Auth`. Starší záznamy s tokenem
   zmizí samy po 90 dnech. Text 400 při špatném aktuálním hesle je nově „Aktuální heslo je nesprávné.“
-  Stránky členů vybírají nejnovější fotku, zatím se ale neukáže žádná: `MemberViewModel` fotky nemapuje
-  a `File.Path` je u fotek z databáze jen `db-stored`, ne adresa. Na `/Members` i v detailu člena je vždy silueta.
 - **G** mobil zruší i token, který obnova nebo změna hesla vydala až po odhlášení. Na serveru
   zůstane platný do vypršení, když odhlášení proběhne bez připojení nebo když se odpověď obnovy cestou ztratí.
   Pokus se neopakuje, na zařízení už token není. Verze appky před touto změnou odhlašují dál jen lokálně.
