@@ -1,7 +1,7 @@
 # Optimalizace backendu a nasazení na Scaleway Stardust
 
 > **Živý dokument.** Průběžně aktualizovat při každé dokončené položce.
-> Založeno: 2026-09-01. Poslední aktualizace: 2026-09-08.
+> Založeno: 2026-09-01. Poslední aktualizace: 2026-12-29.
 
 ## Kontext
 
@@ -99,17 +99,21 @@ Přímá reference nebyla potřeba. `dotnet list package --vulnerable` je nyní 
 | Google.Apis.Calendar.v3 | 1.73.0.4073 | 1.75.0.4206 | minor |
 | System.IdentityModel.Tokens.Jwt | 8.9.0 | 8.22.0 | minor |
 | FirebaseAdmin | 3.1.0 | 3.6.0 | minor |
-| MudBlazor | 9.3.0 | 9.9.0 | minor — **build projde, ale vizuální změny nejsou otestované** |
+| MudBlazor | 9.3.0 | 9.9.0 | minor — vizuálně ověřeno, viz [`kvalita-result-testy`](../kvalita-result-testy/README.md) |
 | WebPush | 1.0.12 | 1.0.13 | patch |
 | **CryptoHelper** | 4.0.0 | 5.1.0 | **major, viz níže** |
 
 **Záměrně neaktualizováno:**
 - `SixLabors.ImageSharp` zůstává na `[3.1.12]` — 4.x **i 3.2.0** ověřují licenční klíč
   už při buildu (`SixLabors_ValidateLicense` v targets balíčku, Release bez klíče selže).
-  Pět zranitelností opravených až ve 3.2.0 je potlačených v `Directory.Build.props`
+  Šest zranitelností opravených až ve 3.2.0 je potlačených v `Directory.Build.props`
   s odůvodněním, proč na ně naše cesta nedosáhne (ověřeno ve zdrojácích v3.1.12,
   2026-10-26). Upload proto dekóduje **jen JPEG, PNG, WebP a GIF**
-  (`FileUploadService.UploadConfiguration`), TIFF se odmítá jako neplatný obrázek.
+  (`ImageOptimizer.UploadConfiguration`), TIFF se odmítá jako neplatný obrázek.
+  Šestá přibyla 2026-12-29: GHSA-v76p-62qx-wwq2, zápis mimo buffer při dekódování
+  dlaždicového TIFFu s faxovou kompresí. Chyba ve v3.1.12 je, ale dekodér se vybírá
+  jen z registrovaných formátů a TIFF mezi nimi není. Hlídá to
+  `UploadImageToDbAsync_platny_tiff_odmitne`. **Kdo TIFF povolí, musí potlačení zrušit.**
 - `Append.Blazor.Notifications 1.1.0` — už je aktuální.
 
 **Kdyby 3.1.x přestala stačit** (nová zranitelnost na naší cestě, potřeba formátu,
@@ -415,6 +419,7 @@ odpojených okruhů (výše) to zmírňuje, neodstraňuje.
       `http://localhost/health` 200. Recept níž proto používá hostname z `-e`.
 - [x] **DataProtection klíče** — `PersistKeysToFileSystem` (`/data/keys` v produkci,
       `dp-keys/` lokálně, gitignore). Bez toho každý restart shodil auth cookies.
-- [ ] **Otestovat MudBlazor 9.9.0 vizuálně** — build projde, ale změny vzhledu build nezachytí.
+- [x] **Otestovat MudBlazor 9.9.0 vizuálně** — hotovo, automatizovaně (`MudBlazorLayoutTests`,
+      `AdminWalkthroughTests`) i ručně, viz [`kvalita-result-testy`](../kvalita-result-testy/README.md).
 
 ---

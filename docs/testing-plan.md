@@ -1,7 +1,7 @@
 # Testovací strategie
 
 > **Živý dokument.** Průběžně aktualizovat při každé dokončené položce.
-> Založeno: 2026-09-02. Poslední aktualizace: 2026-09-09 (Flutter testy 26).
+> Založeno: 2026-09-02. Poslední aktualizace: 2026-12-29.
 >
 > Rozcestník dokumentace: [`README.md`](README.md). Dopředný plán:
 > [`STATUS.md`](STATUS.md).
@@ -410,25 +410,11 @@ i všemi ostatními testy a rozbije se až při nasazení. Tenhle test ji zachyt
 
 ## TODO
 
-- [ ] **Projít zbylá zahazovaná `bool` z Core služeb.** Vzor má **12 metod**:
-      `CreateAsync` + `DeleteAsync` v `Dance`, `Event`, `File`, `Member`
-      a `VideoLink`, plus `CreateOrUpdateAsync` + `DeleteAsync` v `Attendance`.
-      (`UpdateAsync` a spol. do vzoru **zahazované návratové hodnoty** nepatří —
-      hlásí výjimkou; únik v trackeru ale měly a je opravený přes
-      `SaveChangesWithRecoveryAsync`.)
-      Samotné služby už po sobě uklidí change tracker, ale **volající návratovou
-      hodnotu většinou ignorují** a hlásí úspěch. Tento PR opravil jen místa, která
-      už mění; zbývají minimálně: `ListEvents.razor:122,145`,
-      `ListVideoLinks.razor:72,107`, `ListMembers.razor:192`, `ListDances.razor:108`,
-      `AttendancesController.cs` (6×),
-      `DancesController.cs:129,143`, `FilesController.cs:126`,
-      a v `MemberAttendance.razor.cs` ta dvě místa, která ukládají a mažou
-      `GoogleEventId` (opravená jsou jen ta dvě, která rozhodovala o vytvoření
-      události v kalendáři).
-      Lepší než doplňovat kontroly jednu po druhé je převést služby na
-      `Result`/`Result<T>` z `Demizon.Common` — ten typ v repu už je a přesně na tohle
-      se hodí, a compiler pak zahození výsledku umí nahlásit. Chce testy na oba směry.
-- [ ] **Osiřelé události v Google Calendaru u nově vytvořené docházky.**
+- [x] **Zahazovaná `bool` z Core služeb.** Služby vracejí `Result` / `Result<int>` a všichni
+      volající v `Demizon.Mvc` výsledek kontrolují (ověřeno v kódu 2026-12-29). Zdůvodnění je
+      v [`kvalita-result-testy`](features/kvalita-result-testy/README.md), dopad na testy níž
+      v sekci *Kontrakt `Result`*.
+- [x] **Osiřelé události v Google Calendaru u nově vytvořené docházky.**
       Nezávisí na tom, jestli uložení selže — děje se to i na **úspěšné** cestě.
       `MemberAttendance.razor.cs` má `model.Id = attendanceResult.Id;`, což je
       no-op: `AttendanceForm` binduje přímo na předaný objekt a vrací tutéž
@@ -457,8 +443,11 @@ i všemi ostatními testy a rozbije se až při nasazení. Tenhle test ji zachyt
       na rozhodnutí o registry (viz *nasazeni.md*).
 - [x] **Testy auth controllerů** přes `WebApplicationFactory` (`AuthApiTests`)
       a bootstrap endpointu (`SeedEndpointTests`).
-      Zbývá rate limiting na `/api/auth/token` (v test hostu je limit zvednutý,
-      aby se suite nevešla do 5 req/min) a zbylé admin endpointy mimo events.
+      Rate limiting na `/api/auth/token` hlídá `ApiLimitTests` vlastním hostem s nízkým
+      limitem (429, limit po IP, obnova tokenu mimo něj); ostatní hosty ho mají zvednutý.
+      Z admin endpointů zbývá docházka člena na akci (`/api/attendances/{eventId}/member/{memberId}`),
+      nahrání a smazání dokumentu tance (`/api/dances/{id}/documents`) a založení a úprava
+      videa (`/api/videos`).
       > `WebHostCollection` teď serializuje **všechny** třídy nad
       > `WebApplicationFactory` a obě fixture si staví host už v konstruktoru.
       > Hosty se konfigurují proměnnými prostředí **procesu** (`Program.cs` čte
