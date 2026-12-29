@@ -132,6 +132,10 @@ Kroky A až D jsou sloučené v `master`. Testy: 321 unit, 238 integračních, 7
   nevznikl. První admin má dál minimum 12 znaků. Formulář člena už nenese uložený hash: starší otevřená
   stránka by jím vrátila původní heslo. Otevřená stránka na jiném zařízení se odhlásí do minuty.
   Po nasazení se každý na webu jednou přihlásí znovu, mobil si token obnoví sám.
+- **F** (ve větvi, čeká na review) mobil u každého requestu drží login, pod kterým vznikl, a po odhlášení ho
+  neodešle. Uložení člena navíc odpojovalo dříve nahranou fotku a ze starší otevřené stránky obnovilo smazaného
+  člena. Audit vynechává i `CostumeQrToken` a u push odběrů `Endpoint` a `Auth`. Starší záznamy s tokenem
+  zmizí samy po 90 dnech. Text 400 při špatném aktuálním hesle je nově „Aktuální heslo je nesprávné.“
 
 **Poučení:** `TestServer` nekontroluje hlavičky, chyby na úrovni Kestrelu zachytí jen test přes
 `UseKestrel(0)` (`GoogleTokenRevokedKestrelTests`).
