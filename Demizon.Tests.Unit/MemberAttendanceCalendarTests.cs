@@ -15,7 +15,7 @@ using MudBlazor;
 namespace Demizon.Tests.Unit;
 
 /// <summary>
-/// Google část webové docházky. Komponenta se nevykresluje: dostane skutečné služby
+/// Webová docházka: Google část a akce změněná odjinud. Komponenta se nevykresluje: dostane skutečné služby
 /// z jednoho scope (jako okruh Blazoru) a dialog, který hned vrátí zadanou odpověď.
 /// Úpravy jdou stejnou cestou jako kliknutí na buňku, bez obnovení stránky mezi nimi.
 /// </summary>
@@ -66,12 +66,13 @@ public class MemberAttendanceCalendarTests : IAsyncLifetime
     private Task CallAsync(string method, params object[] args) =>
         (Task)typeof(MemberAttendance).GetMethod(method, Any)!.Invoke(_page, args)!;
 
+    private List<AttendanceViewModel> Columns() => (List<AttendanceViewModel>)Property("Attendances").GetValue(_page)!;
+
     private Task ClickOwnCellAsync()
     {
         var self = ((List<MemberViewModel>)Property("TableMembers").GetValue(_page)!)
             .Single(m => m.Id == _factory.MemberId);
-        var column = ((List<AttendanceViewModel>)Property("Attendances").GetValue(_page)!)
-            .Single(a => a.EventId == _factory.EventId);
+        var column = Columns().Single(a => a.EventId == _factory.EventId);
         return CallAsync("SetAttendanceMember", self, column);
     }
 
@@ -180,6 +181,35 @@ public class MemberAttendanceCalendarTests : IAsyncLifetime
         var stored = await StoredAsync();
         Assert.Equal(AttendanceStatus.Maybe, stored!.Status);
         Assert.Equal("gcal-event-1", stored.GoogleEventId);
+    }
+
+    // ------------------------------------------------ akce změněná odjinud
+
+    [Fact]
+    public async Task Presunuta_akce_ukaze_dochazku_v_novem_mesici_a_uprava_nezalozi_druhy_radek()
+    {
+        await SetStatusAsync(AttendanceStatus.Maybe);
+        await using (var db = _factory.NewContext())
+        {
+            var ev = await db.Events.SingleAsync(e => e.Id == _factory.EventId);
+            ev.Name = "Přesunutá akce";
+            ev.DateFrom = ev.DateFrom.AddMonths(1);
+            ev.DateTo = ev.DateTo.AddMonths(1);
+            await db.SaveChangesAsync();
+        }
+
+        await CallAsync("NextMonth");
+
+        var column = Columns().Single(a => a.EventId == _factory.EventId);
+        Assert.Equal("Přesunutá akce", column.Event!.Name);
+        Assert.Equal(AttendanceStatus.Maybe, column.Status);
+
+        await SetStatusAsync(AttendanceStatus.No);
+        // StoredAsync spadne, když jsou řádky dva.
+        Assert.Equal(AttendanceStatus.No, (await StoredAsync())!.Status);
+
+        await CallAsync("PreviousMonth");
+        Assert.DoesNotContain(Columns(), a => a.EventId == _factory.EventId);
     }
 
     // ------------------------------------------------ hlášení a log

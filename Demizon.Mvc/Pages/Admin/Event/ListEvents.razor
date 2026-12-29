@@ -96,12 +96,13 @@
     protected override async Task OnInitializedAsync()
     {
         PageService.SetTitle("Události");
-        Events = (await EventService.GetAll().ToListAsync()).Select(x => x.ToViewModel()).ToList();
+        // Bez trackingu: kontext žije celý okruh a změnu odjinud by neukázalo ani „Obnovit“.
+        Events = (await EventService.GetAll().AsNoTracking().ToListAsync()).Select(x => x.ToViewModel()).ToList();
     }
 
     private async Task RefreshTable()
     {
-        Events = (await EventService.GetAll().OrderByDescending(x => x.DateFrom).ToListAsync()).Select(x => x.ToViewModel()).ToList();
+        Events = (await EventService.GetAll().AsNoTracking().OrderByDescending(x => x.DateFrom).ToListAsync()).Select(x => x.ToViewModel()).ToList();
         StateHasChanged();
     }
 
@@ -139,9 +140,10 @@
                 var entity = form.Event.ToEntity();
                 if (isUpdate)
                 {
-                    var stored = await EventService.GetOneAsync(viewModel!.Id);
+                    // Bez trackingu: termín mohl mezitím změnit někdo jiný.
+                    var stored = await EventService.GetAll().AsNoTracking().SingleAsync(e => e.Id == viewModel!.Id);
                     var before = Span(stored.DateFrom, stored.DateTo, stored.IsCancelled);
-                    await EventService.UpdateAsync(viewModel.Id, entity);
+                    await EventService.UpdateAsync(viewModel!.Id, entity);
                     await RehearsalWorkflow.EventChangedAsync(before, Span(entity.DateFrom, entity.DateTo, entity.IsCancelled));
                     var notified = form.Notify ? await RehearsalWorkflow.NotifyEventChangedAsync(viewModel.Id) : 0;
                     Snackbar.Add(

@@ -13,6 +13,7 @@ using Demizon.Mvc.Services.Rehearsal;
 using Demizon.Mvc.ViewModels;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.EntityFrameworkCore;
 using MudBlazor;
 
 namespace Demizon.Mvc.Pages.Admin.Attendance;
@@ -89,7 +90,9 @@ public partial class MemberAttendance : ComponentBase
 
     private async Task LoadData()
     {
+        // Bez trackingu: kontext žije celý okruh a změnu akce odjinud by neukázal.
         var events = EventService.GetAll()
+            .AsNoTracking()
             .Where(x => x.DateFrom >= StartDate && x.DateFrom <= EndDate)
             .ToList()
             .Select(x => x.ToViewModel())

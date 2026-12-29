@@ -101,6 +101,10 @@ public class EventInstructionsTests(E2EFixture fixture) : E2ETestBase(fixture)
     // Okruh v téhle sadě běží v en-US (viz E2EFixture).
     private static string DateText(DateTime day) => day.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture);
 
+    // Napsané datum si pole nechá s nulami, dopočtené je vypíše bez nich.
+    private Task ExpectMeetingDayAsync(DateTime day) =>
+        Expect(Field("Datum srazu")).ToHaveValueAsync(new Regex($"^0?{day.Month}/0?{day.Day}/{day.Year}$"));
+
     private Task ClickAsync(string button) =>
         Dialog.GetByRole(AriaRole.Button, new() { Name = button, Exact = true }).ClickAsync();
 
@@ -206,6 +210,72 @@ public class EventInstructionsTests(E2EFixture fixture) : E2ETestBase(fixture)
         Assert.Null(stored.MeetingAt);
         Assert.Null(stored.MeetingPlace);
         Assert.Null(stored.CostumeNote);
+    }
+
+    [Fact]
+    public async Task Posun_zacatku_posune_datum_srazu_a_zmena_casu_ne()
+    {
+        var id = SeedEvent(e => e.MeetingAt = Day.AddDays(-1).AddHours(17));
+        await LoginAsAdminAsync();
+        await OpenEditFromDetailAsync(id);
+
+        await FillAsync("Čas od", "18:30");
+        await ExpectMeetingDayAsync(Day.AddDays(-1));
+
+        var range = Dialog.GetByLabel(new Regex("^(Start|End) date$"));
+        await range.Nth(1).FillAsync(DateText(Day.AddDays(7)));
+        await range.Nth(1).BlurAsync();
+        await ExpectMeetingDayAsync(Day.AddDays(-1));
+
+        await range.Nth(0).FillAsync(DateText(Day.AddDays(7)));
+        await range.Nth(0).BlurAsync();
+        await ExpectMeetingDayAsync(Day.AddDays(6));
+        await Expect(Field("Čas srazu")).ToHaveValueAsync("17:00");
+
+        await ClickAsync("Uložit");
+        await ExpectMessageAsync("Akce byla aktualizována.");
+        var stored = StoredEvent();
+        Assert.Equal(Day.AddDays(7).AddHours(18.5), stored.DateFrom);
+        Assert.Equal(Day.AddDays(6).AddHours(17), stored.MeetingAt);
+    }
+
+    [Fact]
+    public async Task Nova_akce_sraz_vyplneny_pred_zacatkem_necha_a_dalsi_posun_ho_posune()
+    {
+        await LoginAsAdminAsync();
+        await OpenListAsync();
+        await Page.Locator(".mud-table-toolbar").GetByRole(AriaRole.Button, new() { Name = "Vytvořit" }).ClickAsync();
+
+        await FillAsync("Datum srazu", DateText(Day.AddDays(-1)));
+        var range = Dialog.GetByLabel(new Regex("^(Start|End) date$"));
+        await range.Nth(0).FillAsync(DateText(Day));
+        await range.Nth(1).FillAsync(DateText(Day.AddDays(3)));
+        await range.Nth(1).BlurAsync();
+        await ExpectMeetingDayAsync(Day.AddDays(-1));
+
+        await range.Nth(0).FillAsync(DateText(Day.AddDays(2)));
+        await range.Nth(0).BlurAsync();
+        await ExpectMeetingDayAsync(Day.AddDays(1));
+    }
+
+    // ------------------------------------------------------------ změna odjinud
+
+    [Fact]
+    public async Task Obnovit_v_seznamu_ukaze_zmenu_odjinud()
+    {
+        SeedEvent();
+        await LoginAsMemberAsync();
+        await OpenListAsync();
+        await Expect(Row).ToContainTextAsync("Kulturní dům");
+
+        using (var db = Fixture.App.NewContext())
+        {
+            db.Events.Single(e => e.Name == _name).Place = "Místo z mobilu";
+            db.SaveChanges();
+        }
+
+        await Page.Locator("button[aria-label='refresh']").ClickAsync();
+        await Expect(Row).ToContainTextAsync("Místo z mobilu");
     }
 
     // ------------------------------------------------------------ AC-B1, AC-B2: akce bez času
