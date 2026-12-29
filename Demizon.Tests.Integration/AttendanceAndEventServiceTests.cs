@@ -341,6 +341,33 @@ public class AttendanceAndEventServiceTests : IAsyncDisposable
     }
 
     /// <summary>
+    /// Entita z formuláře čas založení nenese a má v něm „teď“. Přepsaný by přeskočil připomínku v den milníku.
+    /// </summary>
+    [Fact]
+    public async Task UpdateAsync_akce_neprepise_CreatedAt()
+    {
+        var createdAt = new DateTime(2026, 1, 5, 8, 0, 0, DateTimeKind.Utc);
+        await using var seed = _fixture.NewContext();
+        var ev = TestData.Event("Původní");
+        ev.CreatedAt = createdAt;
+        seed.Events.Add(ev);
+        await seed.SaveChangesAsync();
+
+        await using var db = _fixture.NewContext();
+        await Events(db).UpdateAsync(ev.Id, new Event
+        {
+            Id = ev.Id, Name = "Nový název", DateFrom = ev.DateFrom, DateTo = ev.DateTo,
+        });
+        // Stejný kontext žije v Blazoru celý okruh, další uložení nesmí změnu dodatečně zapsat.
+        await Events(db).SetCancelledAsync(ev.Id, true);
+
+        await using var verify = _fixture.NewContext();
+        var stored = await verify.Events.SingleAsync(e => e.Id == ev.Id);
+        Assert.Equal("Nový název", stored.Name);
+        Assert.Equal(createdAt, stored.CreatedAt);
+    }
+
+    /// <summary>
     /// Ostrá hrana v API: <c>UpdateAsync</c> bere <c>id</c> i celou entitu a mlčky
     /// předpokládá, že <c>entity.Id == id</c>. Kopíruje totiž <em>všechny</em> hodnoty
     /// včetně klíče, takže entita s <c>Id == 0</c> (typický výstup mapování z DTO)
