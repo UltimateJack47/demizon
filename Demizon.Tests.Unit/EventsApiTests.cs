@@ -272,6 +272,51 @@ public class EventsApiTests : IAsyncLifetime
         Assert.False(await db.Attendances.AnyAsync(a => a.EventId == _baseFactory.EventId));
     }
 
+    /// <summary>Akce na pátek ruší zkoušku, takže se při založení mažou její události členům.</summary>
+    [Fact]
+    public async Task Selhane_odpojeni_kalendare_neshodi_zalozeni_akce_ani_ostatni()
+    {
+        var friday = new DateTime(2026, 6, 12);
+        var failing = SeedAttendee("prvni", RevokedToken);
+        SeedAttendee("druhy", "ok");
+        await using (var db = _baseFactory.NewContext())
+        {
+            await db.Attendances.ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.EventId, (int?)null)
+                .SetProperty(a => a.Date, friday));
+            await db.Database.ExecuteSqlRawAsync(
+                "CREATE TRIGGER fail_disconnect BEFORE UPDATE ON Members BEGIN SELECT RAISE(ABORT, 'test'); END;");
+        }
+
+        var response = await _admin.PostAsJsonAsync("/api/events",
+            Create() with { DateFrom = friday.AddHours(18), DateTo = friday.AddHours(21) });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(["gcal-druhy"], _calendar.Deleted);
+        Assert.Contains(_log.Messages, m => m.Contains($"Odpojení Google Calendar člena {failing} selhalo"));
+    }
+
+    // --------------------------------------------------- ruční připomínka
+
+    /// <summary>Začátek akce je místní čas, v UTC by akce vypadala jako budoucí ještě hodinu nebo dvě.</summary>
+    [Theory]
+    [InlineData(-30, HttpStatusCode.BadRequest)]
+    [InlineData(30, HttpStatusCode.OK)]
+    public async Task Rucni_pripominka_akce_jde_poslat_jen_do_zacatku(int minutesToStart, HttpStatusCode expected)
+    {
+        var start = PragueClock.Now.AddMinutes(minutesToStart);
+        await using (var db = _baseFactory.NewContext())
+        {
+            await db.Events.ExecuteUpdateAsync(s => s
+                .SetProperty(e => e.DateFrom, start)
+                .SetProperty(e => e.DateTo, start.AddHours(3)));
+        }
+
+        var response = await _admin.PostAsync($"/api/events/{_baseFactory.EventId}/notify-missing-attendance", null);
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
     private bool IsDisconnected(int memberId)
     {
         using var db = _baseFactory.NewContext();

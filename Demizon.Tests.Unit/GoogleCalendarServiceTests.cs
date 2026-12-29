@@ -116,6 +116,13 @@ public class GoogleTokenRevokedApiTests : IDisposable
         await db.SaveChangesAsync();
     }
 
+    private async Task FailDisconnectAsync()
+    {
+        await using var db = _factory.NewContext();
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER fail_disconnect BEFORE UPDATE ON Members BEGIN SELECT RAISE(ABORT, 'test'); END;");
+    }
+
     private async Task<Attendance?> StoredAsync()
     {
         await using var db = _factory.NewContext();
@@ -143,6 +150,55 @@ public class GoogleTokenRevokedApiTests : IDisposable
         Assert.Null((await db.Members.SingleAsync(m => m.Id == _factory.MemberId)).GoogleRefreshToken);
     }
 
+    /// <summary>
+    /// Neúspěšné odpojení zahodí rozpracované změny v kontextu, takže se docházka nesmí ukládat až po něm.
+    /// </summary>
+    [Theory]
+    [InlineData("/api/attendances/{0}")]
+    [InlineData("/api/attendances/{0}/member/{1}")]
+    [InlineData("/api/attendances/rehearsal?date=2026-06-12")]
+    public async Task Selhane_odpojeni_ulozeni_dochazky_neshodi_a_zaloguje_se(string url)
+    {
+        await SeedAttendanceWithEventAsync();
+        if (url.Contains("rehearsal"))
+        {
+            await using var db = _factory.NewContext();
+            await db.Attendances.ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.EventId, (int?)null)
+                .SetProperty(a => a.Date, new DateTime(2026, 6, 12)));
+        }
+
+        await FailDisconnectAsync();
+
+        var response = await _client.PutAsJsonAsync(string.Format(url, _factory.EventId, _factory.MemberId),
+            new { status = "no", comment = "Nemůžu", activityRole = (string?)null });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(response.Headers.Contains("X-GCal-Warning"));
+        await using var verify = _factory.NewContext();
+        var stored = await verify.Attendances.SingleAsync();
+        Assert.Equal(AttendanceStatus.No, stored.Status);
+        Assert.Equal("Nemůžu", stored.Comment);
+        Assert.Contains(_log.Messages, m => m.Level == LogLevel.Error && m.Text.Contains("Odpojení Google Calendar"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Smazani_dochazky_zaloguje_osirelou_udalost_kdyz_ji_Google_nesmazal(bool deleteFails)
+    {
+        await SeedAttendanceWithEventAsync();
+        _http.TokenRevoked = false;
+        _http.DeleteStatus = deleteFails ? HttpStatusCode.InternalServerError : null;
+
+        var response = await _client.DeleteAsync($"/api/attendances/{_factory.EventId}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Null(await StoredAsync());
+        Assert.Equal(deleteFails, _log.Messages.Any(m =>
+            m.Level == LogLevel.Error && m.Text.Contains("google-id-1") && m.Text.Contains("osiřelá")));
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -160,12 +216,10 @@ public class GoogleTokenRevokedApiTests : IDisposable
                     .SetProperty(a => a.Date, new DateTime(2026, 6, 12)));
             }
 
-            if (disconnectFails)
-            {
-                await db.Database.ExecuteSqlRawAsync(
-                    "CREATE TRIGGER fail_disconnect BEFORE UPDATE ON Members BEGIN SELECT RAISE(ABORT, 'test'); END;");
-            }
         }
+
+        if (disconnectFails)
+            await FailDisconnectAsync();
 
         var response = await _client.DeleteAsync(rehearsal
             ? "/api/attendances/rehearsal?date=2026-06-12"

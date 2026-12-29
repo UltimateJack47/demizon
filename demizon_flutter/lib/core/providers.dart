@@ -21,7 +21,7 @@ import 'formatting.dart';
 /// zbytečně refreshuje.
 final tokenStorageProvider = Provider<TokenStorage>((ref) => TokenStorage());
 
-/// Signál „session skončila“. Interceptor ho vystřelí, když refresh selže;
+/// Signál „session skončila“. Interceptor ho vystřelí, když server refresh token odmítne;
 /// `authControllerProvider` na něj reaguje odhlášením a router přesměrováním
 /// na přihlášení. V MAUI to řešil `AuthHandler.NavigateToLogin()` přímo uvnitř
 /// HTTP vrstvy.

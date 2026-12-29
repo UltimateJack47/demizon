@@ -144,6 +144,7 @@ public class DanceVisibilityApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl!.Private);
         Assert.False(response.Headers.CacheControl.Public);
+        Assert.Equal(TimeSpan.FromDays(1), response.Headers.CacheControl.MaxAge);
     }
 
     [Fact]
@@ -167,7 +168,13 @@ public class DanceVisibilityApiTests : IAsyncLifetime
         using var client = _factory.CreateClient();
 
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/files/{_publicPhotoId}/image")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/files/{_privatePhotoId}/image")).StatusCode);
+        // Bez no-store by prohlížeč fotku tajil i po přihlášení.
+        foreach (var id in new[] { _privatePhotoId, 4242 })
+        {
+            var hidden = await client.GetAsync($"/api/files/{id}/image");
+            Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+            Assert.Equal("no-store", hidden.Headers.CacheControl!.ToString());
+        }
     }
 
     /// <summary>
@@ -186,5 +193,6 @@ public class DanceVisibilityApiTests : IAsyncLifetime
         var response = await client.GetAsync($"/api/files/{_privatePhotoId}/image");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl!.ToString());
     }
 }

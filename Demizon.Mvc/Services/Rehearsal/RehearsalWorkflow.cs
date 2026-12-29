@@ -187,12 +187,24 @@ public sealed class RehearsalWorkflow(
             {
                 logger.LogWarning("Google token pro člena {MemberId} byl odvolán — mažu uložené credentials.", att.MemberId);
                 revoked.Add(att.MemberId);
-                await members.DisconnectGoogleCalendarAsync(att.MemberId);
+                await DisconnectAsync(att.MemberId);
             }
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "Srovnání Google Calendar selhalo pro docházku {AttendanceId}.", att.Id);
             }
+        }
+    }
+
+    private async Task DisconnectAsync(int memberId)
+    {
+        try
+        {
+            await members.DisconnectGoogleCalendarAsync(memberId);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Odpojení Google Calendar člena {MemberId} selhalo.", memberId);
         }
     }
 

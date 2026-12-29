@@ -11,6 +11,7 @@
 @inject RehearsalWorkflow RehearsalWorkflow
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject ILogger<Detail> Logger
 @layout AdminMainLayout
 @attribute [Authorize]
 
@@ -272,8 +273,9 @@ else
                 Snackbar.Add("Akce byla aktualizována.", Severity.Success);
                 await LoadEvent();
             }
-            catch
+            catch (Exception ex)
             {
+                Logger.LogError(ex, "Uložení akce {EventId} selhalo.", Id);
                 Snackbar.Add("Chyba při ukládání.", Severity.Error);
             }
         }

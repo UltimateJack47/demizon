@@ -105,19 +105,16 @@ class EventDetailState {
   /// uložení odmítl s 400.
   bool get isLocked => isRehearsal && (event?.isCancelled ?? false);
 
-  /// `EventDetailViewModel.CanSendReminder` — admin, akce není zrušená
-  /// a začíná až po dnešku.
   bool get canCancelRehearsal =>
       isRehearsal && canManageRehearsals && event != null && !event!.isCancelled;
 
   bool get canRestoreRehearsal => isRehearsal && canManageRehearsals && cancellation != null;
 
+  /// Admin, akce ani zkouška není zrušená a ještě nezačala. Stejně to hlídá server.
   bool get canSendReminder {
     final ev = event;
     if (!isAdmin || ev == null || ev.isCancelled) return false;
-    final today = DateTime.now();
-    final from = DateTime(ev.dateFrom.year, ev.dateFrom.month, ev.dateFrom.day);
-    return from.isAfter(DateTime(today.year, today.month, today.day));
+    return ev.dateFrom.isAfter(DateTime.now());
   }
 
   EventDetailState copyWith({

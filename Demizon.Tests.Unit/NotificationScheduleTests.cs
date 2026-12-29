@@ -191,6 +191,20 @@ public class NotificationScheduleTests : IDisposable
         Assert.Equal(eventId, sent.EventId);
     }
 
+    /// <summary>Akce začíná v 18:00 pražského času, tedy v 16:00 UTC.</summary>
+    [Theory]
+    [InlineData(15, 59, true)]
+    [InlineData(16, 0, false)]
+    public async Task Nova_akce_po_zacatku_akce_uz_neodejde(int utcHour, int utcMinute, bool sent)
+    {
+        var eventId = await AddEventAsync(new DateTime(2026, 6, 10, 18, 0, 0), Utc(6, 10, 14, 30));
+
+        await RunAsync(Utc(6, 10, utcHour, utcMinute));
+
+        Assert.Equal(sent, (await SentAsync()).Any(n =>
+            n.EventId == eventId && n.NotificationType == NotificationType.NewEvent));
+    }
+
     [Fact]
     public async Task Nova_akce_se_po_uklidu_starych_zaznamu_neposle_znovu()
     {

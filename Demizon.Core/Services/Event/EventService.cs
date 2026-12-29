@@ -29,6 +29,10 @@ public class EventService(DemizonContext demizonContext, ILogger<EventService> l
         }
         DemizonContext.Entry(entity).CurrentValues.SetValues(updatedEvent);
         DemizonContext.Entry(entity).State = EntityState.Modified;
+
+        // Formulář čas založení nenese, přišel by jako „teď“ a připomínka v den milníku by se přeskočila.
+        DemizonContext.Entry(entity).Property(e => e.CreatedAt).IsModified = false;
+
         await DemizonContext.SaveChangesWithRecoveryAsync();
     }
 

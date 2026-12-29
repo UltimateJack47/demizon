@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Demizon.Common.Configuration;
 using Demizon.Contracts.Attendances;
 using Demizon.Contracts.Events;
 using Demizon.Contracts.Rehearsals;
@@ -8,6 +9,7 @@ using Demizon.Core.Services.Rehearsal;
 using Demizon.Dal.Entities;
 using Demizon.Mvc.Services.Notification;
 using Demizon.Tests.Unit.Infrastructure;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -149,6 +151,29 @@ public class RehearsalApiTests : IAsyncLifetime
             $"/api/events/rehearsals/notify-missing-attendance?date={thursday:yyyy-MM-dd}", null);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    /// <summary>Zkouška začíná za chvíli, nebo před chvílí začala. Rozhoduje její začátek, ne datum.</summary>
+    [Theory]
+    [InlineData(-30, HttpStatusCode.BadRequest)]
+    [InlineData(30, HttpStatusCode.OK)]
+    public async Task Rucni_pripominka_v_den_zkousky_jde_poslat_do_jejiho_zacatku(
+        int minutesToStart, HttpStatusCode expected)
+    {
+        var start = PragueClock.Now.AddMinutes(minutesToStart);
+        await using var factory = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+            services.PostConfigure<RehearsalSettings>(s =>
+            {
+                s.DayOfWeek = start.DayOfWeek;
+                s.StartTime = start.TimeOfDay;
+            })));
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = _client.DefaultRequestHeaders.Authorization;
+
+        var response = await client.PostAsync(
+            $"/api/events/rehearsals/notify-missing-attendance?date={start:yyyy-MM-dd}", null);
+
+        Assert.Equal(expected, response.StatusCode);
     }
 
     // ------------------------------------------------ uložení docházky

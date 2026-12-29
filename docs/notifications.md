@@ -25,7 +25,8 @@ Každý kanál je nezávislý. Povolení notifikací v prohlížeči nespojuje a
 - Dny do akce nebo zkoušky se počítají z pražského data (`GoogleCalendar:TimeZone`).
 - Když v 17:00 aplikace neběží, připomínku pošle první další kontrola: týž večer, jinak
   následující den od 17:00. Každý milník má proto okno aspoň dva dny.
-- Připomínka zkoušky už neodejde, jakmile zkouška začala.
+- „Nová akce“ ani žádná připomínka (automatická i ruční) neodejde, jakmile akce nebo zkouška
+  začala. Začátek se porovnává v pražském čase, stejně jako ho drží `Event.DateFrom`.
 
 ---
 
@@ -61,7 +62,7 @@ a 14d. Akce zadaná 20 dní před konáním → přeskočí se 60d i 30d, odejde
 ### 3. Manuální připomínka docházky (admin, akce)
 - **Kdo spouští**: admin ručně přes tlačítko „🔔 Upozornit na docházku" v detailu akce v mobilní aplikaci
 - **Endpoint**: `POST /api/events/{id}/notify-missing-attendance` (`Demizon.Mvc/Controllers/Api/EventsController.cs`), `[Authorize(Roles = "Admin")]`
-- **Kdy**: jen pro budoucí, nezrušené akce
+- **Kdy**: jen pro nezrušené akce, které ještě nezačaly
 - **Komu**: členům, kteří **nemají vyplněnou docházku** na danou akci (stejný filtr jako automatické milníky)
 - **Kanály**: FCM + Web Push paralelně
 - **Deduplikace**: žádná – je to explicitní akce admina. Zapisuje ale `EventManualReminder`
@@ -83,7 +84,7 @@ a 14d. Akce zadaná 20 dní před konáním → přeskočí se 60d i 30d, odejde
 - **Endpoint**: `POST /api/events/rehearsals/notify-missing-attendance?date=yyyy-MM-dd`
 - **404**, když v ten den zkouška není, a to i na pátek s akcí (dřív se kontroloval jen
   den v týdnu, takže šlo poslat „zkouška“ na den vystoupení). **400**, když je zrušená
-  nebo už proběhla.
+  nebo už začala. V den zkoušky jde připomínku poslat až do jejího začátku.
 - Zapisuje `EventManualReminder` s `RehearsalDate`, aby automatické milníky stejného
   člena přeskočily.
 
