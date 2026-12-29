@@ -206,7 +206,8 @@
         if (!_form.IsValid)
             return;
 
-        if (!string.IsNullOrEmpty(Model.Password) && Model.Password != _passwordConfirm)
+        // The password of an external member is generated, the form has no field to repeat it in.
+        if (!Model.IsExternal && !string.IsNullOrEmpty(Model.Password) && Model.Password != _passwordConfirm)
         {
             Snackbar.Add("Hesla se neshodují.", Severity.Error);
             return;
