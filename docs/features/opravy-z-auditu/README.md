@@ -103,9 +103,8 @@ smí být v mobilu přihlášený na víc zařízeních. Bez migrace: cookie i J
 
 ## Krok G: pojistky přihlášení
 
-Rozhodnuto 2026-12-29 (Jožka). AC-G1 je bez migrace a dělá se samostatně. AC-G2 a G3 čekají na schválení nového
-sloupce `RefreshToken.RotatedAt`: dnes se neukládá, kdy byl token vyměněný, ani jestli skončil výměnou, odhlášením,
-nebo změnou hesla.
+Rozhodnuto 2026-12-29 (Jožka). AC-G1 je bez migrace. AC-G2 a G3 přidávají nepovinný sloupec
+`RefreshToken.RotatedAt` (schváleno), kdy byl token vyměněný. Prázdný znamená, že skončil jinak.
 
 - **AC-G1** Odhlášení v mobilu zruší refresh token tohoto zařízení i na serveru (nový `POST /api/auth/logout`).
   Ostatní zařízení zůstanou přihlášená. Bez připojení se mobil odhlásí i tak.
@@ -116,9 +115,7 @@ nebo změnou hesla.
 
 ## Odloženo do plánu
 
-- **Profilovky členů se na webu nezobrazují nikde** (od `21ac430`, 2026-04-11). `ToViewModel()` nemapuje `Photos`,
-  stránky berou `File.Path` místo `/api/files/{id}/image` a fotka se ukládá jako neveřejná. Mapovat jen ID, ne
-  celá data fotek. Rozhodnout, zda mají být na veřejné stránce členů.
+- Profilovky členů: samostatná feature, viz `docs/features/profilovky/`.
 - Dvě změny hesla současně se stejným starým heslem projdou obě, platí poslední.
 - Limit 10 přihlášení za minutu platí i pro nové přihlášení po změně hesla na webu. Při překročení je heslo
   změněné, ale člen vidí chybu bez vysvětlení.

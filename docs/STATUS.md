@@ -234,8 +234,8 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
 
 - [x] **Opravy z auditu** (2026-12-29): [`opravy-z-auditu`](features/opravy-z-auditu/README.md).
 - [x] Heslo aspoň 8 znaků, jeho změna odhlásí ostatní zařízení, víc mobilů najednou (2026-12-29, kroky E a F).
-- [ ] Rozhodnout: odhlášení v mobilu i na serveru a odhlášení všech zařízení při podezření na krádež tokenu.
-- [ ] Profilovky členů se na webu nezobrazují. Rozhodnout, zda mají být veřejné, a opravit.
+- [ ] Odhlášení v mobilu i na serveru a odhlášení všech zařízení při podezření na krádež tokenu (schváleno, krok G).
+- [ ] Profilovky členů: interní a veřejná zvlášť (schváleno, `docs/features/profilovky/`).
 - [ ] Akce smazaná nebo upravená **na webu** se nepromítne do Google kalendářů členů (API to umí).
       Další drobnosti jsou v záznamu auditu, *Odloženo do plánu*.
 - [ ] Pokyny k akci (čas a místo srazu, kroj) + obsazení akce (ženy, muži, muzika, „nevím“, bez odpovědi)
