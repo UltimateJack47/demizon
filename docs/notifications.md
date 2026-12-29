@@ -50,7 +50,8 @@ Odesílají se pro každou **budoucí, nezrušenou** akci:
 | 30 dní před akcí | „Připomínka akce za měsíc" |
 | 14 dní před akcí | „Připomínka akce za 2 týdny" |
 
-- **Komu**: pouze členům, kteří **nemají vyplněnou docházku** na danou akci (Attendance s `EventId = ev.Id`). Pokud se člen v 60d neozval, dostane notifikaci znovu v 30d i 14d. Jakmile si docházku vyplní, na další milník už ji nedostane.
+- **Komu**: pouze členům, od kterých se odpověď čeká a kteří **nemají vyplněnou docházku** na danou akci. Externistům a členům
+  skrytým v docházce žádná připomínka (sekce 2 až 5) nechodí, pravidlo je `WhereAttendanceExpected()` (2026-12-29). Pokud se člen v 60d neozval, dostane notifikaci znovu v 30d i 14d. Jakmile si docházku vyplní, na další milník už ji nedostane.
 - **Deduplikace**: jeden záznam na akci + milník + člen (`SentNotification` s konkrétním `MemberId`).
 - **Legacy kompatibilita**: pokud pro daný milník existuje starý broadcast záznam (`MemberId = null`) z doby před per-member režimem, milník se přeskočí jako již doručený (nezasílá se znovu každému).
 
