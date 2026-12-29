@@ -57,11 +57,6 @@ class AuthInterceptor extends Interceptor {
   /// Změna hesla zneplatní všechny vydané tokeny a nové přinese až její odpověď. Než je [change]
   /// uloží, ostatní requesty čekají: obnova starým refresh tokenem by skončila 401 a odhlášením.
   Future<void> holdRequestsDuring(Future<void> Function() change) async {
-    // Odpověď rozběhlé obnovy by jinak nové tokeny přepsala starými.
-    while (_refreshInFlight != null) {
-      await _refreshInFlight;
-    }
-
     final finished = Completer<void>();
     _passwordChange = finished.future;
     try {
