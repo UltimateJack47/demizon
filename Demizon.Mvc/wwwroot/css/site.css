@@ -570,3 +570,96 @@ a, .btn-link {
         display: none;
     }
 }
+
+/* ─── Noty u tanců (karta v detailu tance, stránka not i tisk) ─── */
+.sheet-music {
+    max-width: 800px;
+    color: black;
+    background: white;
+}
+
+/* !important: abcjs nastavuje rozměry a zobrazení přímo na prvcích. Melodie nesmí zůstat inline-block,
+   prohlížeč by ji při tisku nerozdělil na stránky ani mezi řádky. */
+.sheet-music > div {
+    display: block !important;
+    overflow: visible !important;
+    overflow-wrap: anywhere;
+}
+
+.sheet-music > div + div {
+    margin-top: 24px;
+}
+
+.sheet-music svg {
+    display: block !important;
+    width: 100%;
+}
+
+.sheet-music > div > div {
+    break-inside: avoid;
+}
+
+/* Název melodie patří k prvnímu řádku not. Bez názvu je první rovnou řádek not, ten se nelepí k dalšímu. */
+.sheet-music > div > div:first-child:not(:has(path)) {
+    break-after: avoid;
+}
+
+.notation-transpose {
+    min-width: 8em;
+    text-align: center;
+}
+
+.notation-editor {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    gap: 16px;
+}
+
+.notation-source,
+.notation-preview {
+    min-width: 0;
+}
+
+.notation-source textarea {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 8px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 16px; /* menší písmo by iPhone při psaní přiblížil */
+    resize: vertical;
+}
+
+.notation-messages {
+    margin-top: 4px;
+    max-height: 9em;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    font-size: 0.85em;
+    color: var(--mud-palette-error);
+}
+
+.notation-help {
+    margin-top: 8px;
+    font-size: 0.9em;
+    overflow-wrap: anywhere;
+}
+
+.notation-help pre {
+    white-space: pre-wrap;
+}
+
+.notation-help ul {
+    padding-left: 20px;
+}
+
+/* Přilepené dole: pole s náhledem bývá delší než obrazovka telefonu. */
+.notation-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: 8px 0;
+    background: var(--mud-palette-background);
+}
