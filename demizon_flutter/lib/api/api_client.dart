@@ -230,6 +230,37 @@ abstract class ApiClient {
     @Query('date') DateTime date,
   );
 
+  // ------------------------------------------------------------ Oznámení
+
+  @GET('/api/announcements')
+  Future<List<AnnouncementListItem>> getAnnouncements();
+
+  @GET('/api/announcements/unread-count')
+  Future<UnreadAnnouncements> getUnreadAnnouncements();
+
+  /// Přečtení neoznačuje, to dělá až [markAnnouncementRead].
+  @GET('/api/announcements/{id}')
+  Future<Announcement> getAnnouncement(@Path('id') int id);
+
+  @POST('/api/announcements/{id}/read')
+  Future<void> markAnnouncementRead(@Path('id') int id);
+
+  @POST('/api/announcements/read-all')
+  Future<void> markAllAnnouncementsRead();
+
+  /// Zápis a `readers` jen admin a vůdce.
+  @POST('/api/announcements')
+  Future<void> createAnnouncement(@Body() CreateAnnouncementRequest request);
+
+  @PUT('/api/announcements/{id}')
+  Future<void> updateAnnouncement(@Path('id') int id, @Body() UpdateAnnouncementRequest request);
+
+  @DELETE('/api/announcements/{id}')
+  Future<void> deleteAnnouncement(@Path('id') int id);
+
+  @GET('/api/announcements/{id}/readers')
+  Future<AnnouncementReaders> getAnnouncementReaders(@Path('id') int id);
+
   // ------------------------------------------------------------ Krojárka
 
   @GET('/api/costumes/me')
