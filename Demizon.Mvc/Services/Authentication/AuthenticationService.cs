@@ -1,20 +1,13 @@
 using System.Security.Claims;
 using CryptoHelper;
-using Demizon.Common.Configuration;
 using Demizon.Core.Services.Authentication;
 using Demizon.Core.Services.Member;
-using Demizon.Mvc.Mapping;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.Extensions.Options;
 
 namespace Demizon.Mvc.Services.Authentication;
 
-public sealed class AuthenticationService(
-    IMemberService memberService,
-    TokenService tokenService,
-    RefreshTokenService refreshTokenService,
-    IOptions<JwtSettings> jwtOptions) : IAuthenticationService
+public sealed class AuthenticationService(IMemberService memberService) : IAuthenticationService
 {
     private IMemberService MemberService { get; set; } = memberService;
 
@@ -67,51 +60,4 @@ public sealed class AuthenticationService(
         await context.SignOutAsync();
         context.Response.Redirect("/");
     }
-
-    public async Task IssueToken(HttpContext context)
-    {
-        string? login = null;
-        string? password = null;
-
-        if (context.Request.HasJsonContentType())
-        {
-            var body = await context.Request.ReadFromJsonAsync<TokenRequest>();
-            login = body?.Login;
-            password = body?.Password;
-        }
-        else
-        {
-            login = context.Request.Form["Login"].ToString();
-            password = context.Request.Form["Password"].ToString();
-        }
-
-        var userAccount = MemberService.GetOneByLogin(login ?? string.Empty);
-        var isPasswordCorrect = PasswordHasher.VerifyHashedPassword(userAccount?.PasswordHash ?? DummyHash, password ?? string.Empty);
-
-        if (userAccount is null || !isPasswordCorrect)
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            await context.Response.WriteAsJsonAsync(new { error = "Invalid credentials." });
-            return;
-        }
-
-        if (userAccount.IsExternal)
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            await context.Response.WriteAsJsonAsync(new { error = "Invalid credentials." });
-            return;
-        }
-
-        var token = tokenService.GenerateToken(userAccount);
-        var refreshToken = await refreshTokenService.CreateAsync(userAccount.Id, jwtOptions.Value.RefreshTokenExpirationDays);
-        await context.Response.WriteAsJsonAsync(new
-        {
-            token,
-            refreshToken,
-            expiresIn = tokenService.ExpirationMinutes * 60,
-            roles = userAccount.ToRoleNames(),
-        });
-    }
-
-    private sealed record TokenRequest(string Login, string Password);
 }

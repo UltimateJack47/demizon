@@ -117,8 +117,6 @@ jednu roli, takže se zachová jen `Admin`.
 
 - Otevřená stránka se odhlásí až při další kontrole (do minuty). Automaticky
   to testované není, E2E pokrývá jen cestu přes cookie (nový požadavek).
-- `AuthenticationService.IssueToken` nemá v kódu volajícího (endpoint není
-  namapovaný). Upravený je jen kvůli kompilaci, mrtvý kód zůstává.
 
 ## Testy
 
