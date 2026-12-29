@@ -500,3 +500,73 @@ a, .btn-link {
        Zadrátovaná hodnota by dense tabulky zvedla o 16 px. */
     min-height: var(--mud-internal-toolbar-height);
 }
+
+/* ─── Program vystoupení (stránka, karta v detailu akce i tisk) ─── */
+.event-program-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.event-program-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+    break-inside: avoid;
+}
+
+.event-program-list li.event-program-heading {
+    padding-top: 16px;
+    font-weight: bold;
+    break-after: avoid;
+}
+
+.event-program-number {
+    min-width: 2em;
+    text-align: right;
+}
+
+.event-program-text {
+    flex: 1 1 160px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.event-program-note {
+    font-size: 0.85em;
+    font-weight: normal;
+    white-space: pre-wrap;
+}
+
+.event-program-minutes {
+    white-space: nowrap;
+}
+
+.event-program-actions {
+    display: flex;
+    margin-left: auto;
+}
+
+/* Přilepené dole: program bývá delší než obrazovka telefonu. */
+.event-program-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: 8px 0;
+    background: var(--mud-palette-background);
+}
+
+@media print {
+    .event-program-list {
+        font-size: 20pt;
+        color: black;
+    }
+
+    .event-program-minutes,
+    .event-program-actions {
+        display: none;
+    }
+}

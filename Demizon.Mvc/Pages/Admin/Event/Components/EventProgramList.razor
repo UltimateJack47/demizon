@@ -1,0 +1,67 @@
+@using Demizon.Core.Services.Event
+@using Demizon.Dal.Entities
+
+@* Jediné místo, kde se program vykresluje a čísluje: stránka, editor, tisk i karta v detailu akce. *@
+<ul class="event-program-list">
+    @for (var i = 0; i < Items.Count; i++)
+    {
+        var index = i;
+        var item = Items[i];
+        <li class="@(item.Kind == EventProgramItemKind.Heading ? "event-program-heading" : null)">
+            @if (_numbers[i] is { } number)
+            {
+                <span class="event-program-number">@number.</span>
+            }
+            <div class="event-program-text">
+                <div>@item.Title</div>
+                @if (!Compact && item.Note is not null)
+                {
+                    <div class="event-program-note">@item.Note</div>
+                }
+            </div>
+            @if (!Compact && item.Minutes is not null)
+            {
+                <span class="event-program-minutes">@item.Minutes min</span>
+            }
+            @if (Actions is not null)
+            {
+                <div class="event-program-actions">@Actions(index)</div>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<EventProgramEntry> Items { get; set; } = [];
+
+    /// <summary>Jen pořadí, bez poznámek a minut.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>Tlačítka položky v editoru, dostane její index.</summary>
+    [Parameter] public RenderFragment<int>? Actions { get; set; }
+
+    private List<int?> _numbers = [];
+
+    protected override void OnParametersSet() => _numbers = Number(Items);
+
+    /// <summary>Nadpis číslo nemá a pod každým se začíná znovu od 1.</summary>
+    internal static List<int?> Number(IReadOnlyList<EventProgramEntry> items)
+    {
+        var numbers = new List<int?>(items.Count);
+        var next = 1;
+        foreach (var item in items)
+        {
+            if (item.Kind == EventProgramItemKind.Heading)
+            {
+                numbers.Add(null);
+                next = 1;
+            }
+            else
+            {
+                numbers.Add(next++);
+            }
+        }
+
+        return numbers;
+    }
+}

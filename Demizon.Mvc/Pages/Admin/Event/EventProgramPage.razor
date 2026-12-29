@@ -1,0 +1,414 @@
+@page "/Events/Detail/{Id:int}/Program"
+@using Demizon.Common
+@using Demizon.Core.Services.Dance
+@using Demizon.Core.Services.Event
+@using Demizon.Dal.Entities
+@using Demizon.Mvc.Pages.Admin.Event.Components
+@using Demizon.Mvc.Services.Rehearsal
+@using Demizon.Mvc.ViewModels
+@using Microsoft.EntityFrameworkCore
+
+@inject IEventService EventService
+@inject IDanceService DanceService
+@inject EventProgramService Programs
+@inject RehearsalWorkflow RehearsalWorkflow
+@inject MemberSessionValidator SessionValidator
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@inject ILogger<EventProgramPage> Logger
+@layout AdminMainLayout
+@attribute [Authorize]
+
+<PageTitle>@PageService.GetTitle()</PageTitle>
+
+@* Tady a ne v site.css: skrytí rozvržení a formát papíru by platily pro tisk všech stránek. *@
+<style>
+    @@page { size: A4 portrait; margin: 15mm; }
+    @@media print {
+        .mud-appbar, .mud-drawer, .mud-snackbar, .event-program-toolbar, .event-program-bar { display: none !important; }
+        .mud-main-content { padding: 0 !important; margin: 0 !important; }
+        .event-program-title > * { color: black; font-size: 16pt; }
+        .event-program-title > h5 { font-size: 26pt; }
+    }
+</style>
+
+<NavigationLock ConfirmExternalNavigation="@HasUnsavedChanges" OnBeforeInternalNavigation="ConfirmLeaveAsync"/>
+
+@if (!_loaded)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary"/>
+}
+else if (_event is null || _program is null)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-4">Akce neexistuje.</MudAlert>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack" Href="Admin/Events">Zpět na seznam akcí</MudButton>
+}
+else
+{
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2 event-program-toolbar" Wrap="Wrap.Wrap">
+        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="@($"Events/Detail/{Id}")" title="Zpět na akci"/>
+        <MudText Typo="Typo.h6">Program</MudText>
+        <MudSpacer/>
+        @if (_draft is null)
+        {
+            @if (_program.Items.Count > 0)
+            {
+                <MudButton StartIcon="@Icons.Material.Filled.Print" Disabled="_busy"
+                           OnClick="@(() => JS.InvokeVoidAsync("print"))">Tisknout</MudButton>
+            }
+            <AuthorizeView Roles="@RoleNames.EventManagers">
+                @if (_program.Items.Count > 0)
+                {
+                    <MudButton StartIcon="@Icons.Material.Filled.NotificationsActive" Disabled="_busy"
+                               OnClick="NotifyAsync">Upozornit členy</MudButton>
+                }
+                <MudButton StartIcon="@Icons.Material.Filled.ContentCopy" Disabled="_busy"
+                           OnClick="CopyAsync">Zkopírovat z akce</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit"
+                           Disabled="_busy" OnClick="StartEditingAsync">Upravit</MudButton>
+            </AuthorizeView>
+        }
+        else
+        {
+            <MudButton StartIcon="@Icons.Material.Filled.ContentCopy" Disabled="_busy"
+                       OnClick="CopyAsync">Zkopírovat z akce</MudButton>
+        }
+    </MudStack>
+
+    <div class="mb-3 event-program-title">
+        <MudText Typo="Typo.h5">@_event.Name</MudText>
+        <MudText Typo="Typo.body1">@When(_event)@(string.IsNullOrWhiteSpace(_event.Place) ? "" : $", {_event.Place}")</MudText>
+        @if (_event.IsCancelled)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Error"
+                     Icon="@Icons.Material.Filled.Cancel">Zrušena</MudChip>
+        }
+    </div>
+
+    @if (_draft is null)
+    {
+        @if (_program.Items.Count == 0)
+        {
+            <MudText>Program zatím není.</MudText>
+        }
+        else
+        {
+            <EventProgramList Items="_program.Items"/>
+        }
+    }
+    else
+    {
+        <EventProgramList Items="_draft">
+            <Actions Context="index">
+                <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" title="Posunout nahoru"
+                               Disabled="@(_busy || index == 0)" OnClick="() => Move(index, index - 1)"/>
+                <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" title="Posunout dolů"
+                               Disabled="@(_busy || index == _draft.Count - 1)" OnClick="() => Move(index, index + 1)"/>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" title="Upravit položku"
+                               Disabled="_busy" OnClick="() => EditItemAsync(index)"/>
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" title="Smazat položku"
+                               Disabled="_busy" OnClick="() => _draft.RemoveAt(index)"/>
+            </Actions>
+        </EventProgramList>
+        <MudStack Row="true" Spacing="1" Class="mt-2 event-program-toolbar" Wrap="Wrap.Wrap">
+            <MudButton StartIcon="@Icons.Material.Filled.Add" Disabled="_busy"
+                       OnClick="() => AddItemAsync(EventProgramItemKind.Dance)">Tanec</MudButton>
+            <MudButton StartIcon="@Icons.Material.Filled.Add" Disabled="_busy"
+                       OnClick="() => AddItemAsync(EventProgramItemKind.Text)">Text</MudButton>
+            <MudButton StartIcon="@Icons.Material.Filled.Add" Disabled="_busy"
+                       OnClick="() => AddItemAsync(EventProgramItemKind.Heading)">Nadpis</MudButton>
+        </MudStack>
+    }
+
+    <MudText Typo="Typo.body2" Class="mt-2 event-program-toolbar">
+        @if (HasUnsavedChanges)
+        {
+            @:Součet minut se spočítá po uložení.
+        }
+        else if (_program.Items.Count > 0)
+        {
+            @($"Celkem {_program.TotalMinutes} min")
+            @if (_program.ItemsWithoutMinutes > 0)
+            {
+                @($", bez minut: {_program.ItemsWithoutMinutes}")
+            }
+        }
+    </MudText>
+
+    @if (_draft is not null || _error is not null)
+    {
+        <div class="event-program-bar">
+            @if (_conflict)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mb-2">
+                    Program mezitím změnil někdo jiný. Tvoje změny tu zůstávají, ale uložit nejdou.
+                    Načtením nového programu o ně přijdeš.
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Class="ml-2" Disabled="_busy"
+                               OnClick="StartEditingAsync">Načíst nový program</MudButton>
+                </MudAlert>
+            }
+            else if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-2">@_error</MudAlert>
+            }
+            @if (_draft is not null)
+            {
+                <MudStack Row="true" Spacing="2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                               Disabled="_busy" OnClick="SaveAsync">Uložit program</MudButton>
+                    <MudButton Disabled="_busy" OnClick="StopEditingAsync">Zrušit úpravy</MudButton>
+                </MudStack>
+            }
+        </div>
+    }
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [Parameter] public int Id { get; set; }
+
+    private EventViewModel? _event;
+    private EventProgram? _program;
+
+    /// <summary>Rozepsaný program, <c>null</c> = jen se čte.</summary>
+    private List<EventProgramEntry>? _draft;
+
+    private int? _loadedId;
+    private bool _loaded;
+    private bool _busy;
+    private bool _itemDialogOpen;
+    private bool _conflict;
+    private string? _error;
+    private TaskCompletionSource? _rendered;
+
+    private bool HasUnsavedChanges =>
+        _draft is not null && _program is not null && (_itemDialogOpen || !_draft.SequenceEqual(_program.Items));
+
+    // Ne OnInitialized: při přechodu na jinou akci zůstává stejná instance stránky.
+    protected override async Task OnParametersSetAsync()
+    {
+        // Volá se i při změně přihlášení, ta rozepsaný program zahodit nesmí.
+        if (_loadedId == Id)
+            return;
+
+        _loadedId = Id;
+        _loaded = false;
+        _draft = null;
+        _conflict = false;
+        _error = null;
+        await LoadAsync();
+        _loaded = true;
+    }
+
+    /// <returns><c>false</c>, když akce neexistuje.</returns>
+    private async Task<bool> LoadAsync()
+    {
+        // Bez trackingu: kontext žije celý okruh a vracel by akci tak, jak ji načetl poprvé.
+        var ev = (await EventService.GetAll().AsNoTracking().FirstOrDefaultAsync(e => e.Id == Id))?.ToViewModel();
+        var program = await Programs.GetAsync(Id);
+        (_event, _program) = (ev, program);
+        PageService.SetTitle(ev is null ? "Akce neexistuje" : $"Program – {ev.Name}");
+        return ev is not null && program is not null;
+    }
+
+    /// <summary>
+    /// Skrytá tlačítka nestačí: okruh drží role z otevření stránky, proto se ověřují proti databázi.
+    /// </summary>
+    private async Task RunAsManagerAsync(Func<Task> action)
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var user = (await AuthenticationState!).User;
+            if (!RoleNames.EventManagers.Split(',').Any(user.IsInRole) || !await SessionValidator.IsCurrentAsync(user))
+                _error = "Na úpravu programu nemáš oprávnění.";
+            else
+                await action();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Program of event {EventId}: the operation failed.", Id);
+            _error = "Něco se pokazilo, zkus to znovu.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Načte aktuální program a otevře ho k úpravám. Po konfliktu tím nahradí rozepsaný.</summary>
+    private Task StartEditingAsync() => RunAsManagerAsync(async () =>
+    {
+        if (!await LoadAsync())
+            return;
+
+        _draft = [.. _program!.Items];
+        _conflict = false;
+    });
+
+    private async Task StopEditingAsync()
+    {
+        if (HasUnsavedChanges && !await ConfirmDiscardAsync())
+            return;
+
+        _draft = null;
+        _conflict = false;
+        _error = null;
+    }
+
+    private Task SaveAsync() => RunAsManagerAsync(async () =>
+    {
+        var saved = await Programs.SaveAsync(Id, _program!.Version, _draft!);
+        if (!saved.IsSuccess)
+        {
+            _conflict = saved.ErrorKind == ResultErrorKind.Conflict;
+            _error = saved.Error ?? "Program se nepodařilo uložit.";
+            return;
+        }
+
+        _program = saved.Value;
+        _draft = null;
+        _conflict = false;
+        Snackbar.Add("Program byl uložen.", Severity.Success);
+    });
+
+    private Task CopyAsync() => RunAsManagerAsync(async () =>
+    {
+        var parameters = new DialogParameters
+        {
+            { nameof(CopyEventProgramDialog.Events), await Programs.GetOtherEventsWithProgramAsync(Id) },
+        };
+        var dialog = await DialogService.ShowAsync<CopyEventProgramDialog>("Zkopírovat z akce", parameters);
+        if (await dialog.Result is not { Canceled: false, Data: int sourceId })
+            return;
+
+        if (await Programs.GetAsync(sourceId) is not { Items.Count: > 0 } source)
+        {
+            _error = "Vybraná akce už program nemá.";
+            return;
+        }
+
+        if (_draft is null && !await LoadAsync())
+            return;
+
+        if ((_draft ?? _program!.Items).Count > 0
+            && await DialogService.ShowMessageBoxAsync("Nahradit program?",
+                "Dosavadní položky se nahradí zkopírovanými. Uloží se až tlačítkem.", "Nahradit", cancelText: "Zpět") != true)
+            return;
+
+        _draft = [.. source.Items];
+    });
+
+    private async Task NotifyAsync()
+    {
+        if (await DialogService.ShowMessageBoxAsync("Upozornit členy?",
+                "Upozornění s odkazem na program dostanou všichni kromě těch, kdo mají „nepřijdu“.",
+                "Upozornit", cancelText: "Zpět") != true)
+            return;
+
+        await RunAsManagerAsync(async () =>
+        {
+            var notified = await RehearsalWorkflow.NotifyEventProgramAsync(Id);
+            if (notified.IsSuccess)
+                Snackbar.Add($"Upozornění dostalo {notified.Value} členů.", Severity.Success);
+            else
+                _error = notified.Error ?? "Upozornění se nepodařilo poslat.";
+        });
+    }
+
+    private void Move(int from, int to) => (_draft![from], _draft[to]) = (_draft[to], _draft[from]);
+
+    private Task AddItemAsync(EventProgramItemKind kind) => RunAsManagerAsync(async () =>
+    {
+        if (await ShowItemDialogAsync("Přidat do programu", kind, null) is { } item)
+            _draft!.Add(item);
+    });
+
+    private Task EditItemAsync(int index) => RunAsManagerAsync(async () =>
+    {
+        if (await ShowItemDialogAsync("Upravit položku", _draft![index].Kind, _draft[index]) is { } item)
+            _draft[index] = item;
+    });
+
+    private async Task<EventProgramEntry?> ShowItemDialogAsync(
+        string title, EventProgramItemKind kind, EventProgramEntry? item)
+    {
+        var parameters = new DialogParameters
+        {
+            { nameof(EventProgramItemDialog.Kind), kind },
+            { nameof(EventProgramItemDialog.Item), item },
+            {
+                nameof(EventProgramItemDialog.Dances),
+                kind == EventProgramItemKind.Dance ? await GetDancesAsync() : []
+            },
+        };
+
+        _itemDialogOpen = true;
+        try
+        {
+            var dialog = await DialogService.ShowAsync<EventProgramItemDialog>(title, parameters);
+            // Dialog čeká uvnitř obsluhy tlačítka, stránka by o otevřené položce nevěděla.
+            StateHasChanged();
+            return await dialog.Result is { Canceled: false, Data: EventProgramEntry edited } ? edited : null;
+        }
+        finally
+        {
+            _itemDialogOpen = false;
+        }
+    }
+
+    /// <summary>Celý katalog i se skrytými tanci. SQLite českou abecedu neumí, řadí se až tady.</summary>
+    private async Task<List<EventProgramItemDialog.DanceOption>> GetDancesAsync()
+    {
+        var dances = await DanceService.GetAll()
+            .Select(d => new EventProgramItemDialog.DanceOption(d.Id, d.Name))
+            .ToListAsync();
+        return dances.OrderBy(d => d.Name, StringComparer.Create(new("cs-CZ"), ignoreCase: true)).ToList();
+    }
+
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (!HasUnsavedChanges)
+            return;
+
+        if (!await ConfirmDiscardAsync())
+        {
+            context.PreventNavigation();
+            return;
+        }
+
+        if (context.CancellationToken.IsCancellationRequested)
+            return;
+
+        // Odhlášení stránku načítá znovu. Než prohlížeč zruší svůj dotaz, musí se vykreslit stránka
+        // bez neuložených změn, jinak by se zeptal podruhé.
+        _rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _draft = null;
+        StateHasChanged();
+        await _rendered.Task;
+    }
+
+    protected override void OnAfterRender(bool firstRender) => _rendered?.TrySetResult();
+
+    private async Task<bool> ConfirmDiscardAsync() =>
+        await DialogService.ShowMessageBoxAsync("Zahodit neuložené změny?",
+            "Změny programu ještě nejsou uložené.", "Zahodit", cancelText: "Zpět k úpravám") == true;
+
+    private static string When(EventViewModel ev)
+    {
+        if (!ev.HasTime)
+            return ev.DateFrom.Date == ev.DateTo.Date
+                ? $"{ev.DateFrom:d. M. yyyy}"
+                : $"{ev.DateFrom:d. M. yyyy} – {ev.DateTo:d. M. yyyy}";
+
+        return ev.DateFrom.Date == ev.DateTo.Date
+            ? $"{ev.DateFrom:d. M. yyyy, H:mm}–{ev.DateTo:H:mm}"
+            : $"{ev.DateFrom:d. M. yyyy, H:mm} – {ev.DateTo:d. M. yyyy, H:mm}";
+    }
+}

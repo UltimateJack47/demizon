@@ -1,0 +1,93 @@
+@using System.Globalization
+@using Demizon.Core.Services.Event
+@using Demizon.Dal
+@using Demizon.Dal.Entities
+
+<MudDialog Style="min-width: min(480px, calc(100vw - 32px))">
+    <DialogContent>
+        <MudForm @ref="_form">
+            @if (Kind == EventProgramItemKind.Dance)
+            {
+                <MudAutocomplete T="DanceOption" @bind-Value="_dance" Label="Tanec" SearchFunc="SearchAsync"
+                                 ToStringFunc="@(d => d?.Name)" MaxItems="null" Clearable="true"
+                                 Variant="Variant.Outlined" Margin="Margin.Dense"
+                                 Required="true" RequiredError="Vyber tanec z katalogu.">
+                    <NoItemsTemplate>
+                        <MudText Typo="Typo.body2" Class="px-4 py-1">Takový tanec v katalogu není.</MudText>
+                    </NoItemsTemplate>
+                </MudAutocomplete>
+            }
+            else
+            {
+                <MudTextField @bind-Value="_title" Label="@(Kind == EventProgramItemKind.Heading ? "Nadpis" : "Text")"
+                              MaxLength="DemizonContext.EventProgramTitleMaxLength" AutoFocus="true"
+                              Variant="Variant.Outlined" Margin="Margin.Dense"
+                              Required="true" RequiredError="Vyplň název."/>
+            }
+            <MudTextField @bind-Value="_note" Label="Poznámka" Lines="2" Class="mt-2"
+                          MaxLength="DemizonContext.EventProgramNoteMaxLength"
+                          Variant="Variant.Outlined" Margin="Margin.Dense"/>
+            @if (Kind != EventProgramItemKind.Heading)
+            {
+                <MudNumericField T="int?" @bind-Value="_minutes" Label="Minuty" Class="mt-2"
+                                 Min="1" Max="EventProgramService.MaxMinutes"
+                                 Variant="Variant.Outlined" Margin="Margin.Dense"/>
+            }
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Cancel()">Zpět</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ConfirmAsync">Použít</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter] public EventProgramItemKind Kind { get; set; }
+
+    /// <summary>Upravovaná položka, <c>null</c> = nová.</summary>
+    [Parameter] public EventProgramEntry? Item { get; set; }
+
+    [Parameter] public IReadOnlyList<DanceOption> Dances { get; set; } = [];
+
+    private MudForm _form = null!;
+    private DanceOption? _dance;
+    private string? _title;
+    private string? _note;
+    private int? _minutes;
+
+    protected override void OnInitialized()
+    {
+        if (Item is null)
+            return;
+
+        _dance = Item.DanceId is { } danceId ? new DanceOption(danceId, Item.Title) : null;
+        _title = Item.Title;
+        _note = Item.Note;
+        _minutes = Item.Minutes;
+    }
+
+    private Task<IEnumerable<DanceOption>> SearchAsync(string? text, CancellationToken ct)
+    {
+        // Ne cs-CZ: pro ni je „č“ jiné písmeno než „c“ a „cardas“ by čardáš nenašel.
+        var compare = CultureInfo.InvariantCulture.CompareInfo;
+        return Task.FromResult(string.IsNullOrWhiteSpace(text)
+            ? Dances
+            : Dances.Where(d =>
+                compare.IndexOf(d.Name, text.Trim(), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0));
+    }
+
+    private async Task ConfirmAsync()
+    {
+        await _form.ValidateAsync();
+        if (!_form.IsValid)
+            return;
+
+        var title = Kind == EventProgramItemKind.Dance ? _dance!.Name : _title!.Trim();
+        var note = string.IsNullOrWhiteSpace(_note) ? null : _note.Trim();
+        MudDialog.Close(DialogResult.Ok(new EventProgramEntry(Kind, _dance?.Id, title, note, _minutes)));
+    }
+
+    public sealed record DanceOption(int Id, string Name);
+}
