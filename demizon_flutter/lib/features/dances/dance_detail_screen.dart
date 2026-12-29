@@ -1,4 +1,5 @@
-import 'package:demizon/core/formatting.dart';
+import 'package:demizon/core/api_image.dart';
+import 'package:demizon/core/providers.dart';
 import 'package:demizon/core/theme.dart';
 import 'package:demizon/features/gallery/photo_viewer_screen.dart';
 import 'package:demizon/models/models.dart';
@@ -233,8 +234,12 @@ class _DanceDetailBody extends ConsumerWidget {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(4),
-                    child: Image.network(
-                      thumbnailUrl(photo.id),
+                    child: Image(
+                      image: ApiImage(
+                        ref.read(apiClientProvider),
+                        photo.id,
+                        thumbnail: true,
+                      ),
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => ColoredBox(
                         color: context.palette.warmBeige,

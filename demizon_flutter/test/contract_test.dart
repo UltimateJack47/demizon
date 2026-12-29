@@ -201,7 +201,6 @@ void main() {
 
   group('URL souborů', () {
     test('odpovídají FilesController.cs:16', () {
-      expect(imageUrl(42), endsWith('/api/files/42/image?size=full'));
       expect(thumbnailUrl(42), endsWith('/api/files/42/image?size=thumb'));
       expect(documentUrl(42), endsWith('/api/files/42/document'));
     });

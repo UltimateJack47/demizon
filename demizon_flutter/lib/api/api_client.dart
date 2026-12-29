@@ -16,8 +16,8 @@ part 'api_client.g.dart';
 /// `CreateVideoAsync`, `UpdateVideoAsync`, `DeleteVideoAsync`,
 /// `ToggleEventCancelledAsync`, `ToggleEventPublicAsync`.
 ///
-/// Obrázky se přes tento klient nestahují — jde o přímé URL, viz
-/// `core/formatting.dart` (`imageUrl` / `thumbnailUrl`).
+/// Fotky, které mohou být neveřejné, se stahují přes `getFileImage` a kreslí je `ApiImage`.
+/// Jen náhledy veřejné galerie jdou přímou URL (`thumbnailUrl` v `core/formatting.dart`).
 ///
 /// Pozor na `DateTime` v query parametrech: Dio by na hodnotu zavolal
 /// `toString()` (formát `2026-08-31 00:00:00.000`). Interceptor v
@@ -141,6 +141,14 @@ abstract class ApiClient {
   @GET('/api/files/{id}/document')
   @DioResponseType(ResponseType.bytes)
   Future<HttpResponse<List<int>>> downloadDocument(@Path('id') int id);
+
+  /// `size` je `full` nebo `thumb`. Neveřejná fotka chce token, proto jde přes Dio (viz `ApiImage`).
+  @GET('/api/files/{id}/image')
+  @DioResponseType(ResponseType.bytes)
+  Future<HttpResponse<List<int>>> getFileImage(
+    @Path('id') int id,
+    @Query('size') String size,
+  );
 
   @GET('/api/files/gallery')
   Future<List<GalleryPhoto>> getGalleryPhotos();
