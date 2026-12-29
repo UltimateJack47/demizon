@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../api/api_client.dart';
 import '../../models/models.dart';
@@ -68,6 +69,29 @@ class AuthInterceptor extends Interceptor {
     } finally {
       _passwordChange = null;
       finished.complete();
+    }
+  }
+
+  Future<void> _tokenAccess = Future.value();
+
+  /// Pustí [action] nad uloženými tokeny, až doběhne předchozí. Uložení je několik zápisů za sebou:
+  /// odhlášení uprostřed by po sobě nechalo zbytek tokenů. [action] nesmí čekat na síť.
+  Future<T> withStoredTokens<T>(Future<T> Function() action) {
+    final result = _tokenAccess.then((_) => action());
+    _tokenAccess = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  /// Zruší refresh token na serveru. Selhání se jen zaloguje: zařízení už token nemá a na serveru
+  /// časem vyprší.
+  Future<void> revokeRefreshToken(String refreshToken) async {
+    try {
+      await _refreshDio.post<void>(
+        '/api/auth/logout',
+        data: RefreshRequest(refreshToken: refreshToken).toJson(),
+      );
+    } on DioException catch (e) {
+      debugPrint('Refresh token se na serveru nepodařilo zrušit: $e');
     }
   }
 
@@ -201,17 +225,25 @@ class AuthInterceptor extends Interceptor {
 
       final data = response.data;
       if (data == null) return null;
-      if (await replaced()) return await _tokenStorage.readAccessToken();
 
       final tokens = TokenResponse.fromJson(data);
-      await _tokenStorage.saveTokens(tokens, login ?? '');
-      return tokens.token;
+      final saved = await withStoredTokens(() async {
+        if (await replaced()) return false;
+        await _tokenStorage.saveTokens(tokens, login ?? '');
+        return true;
+      });
+      if (saved) return tokens.token;
+
+      unawaited(revokeRefreshToken(tokens.refreshToken));
+      return await _tokenStorage.readAccessToken();
     } on DioException catch (e) {
       if (!isRefreshRejected(e)) return null;
-      if (await replaced()) return await _tokenStorage.readAccessToken();
+      return await withStoredTokens(() async {
+        if (await replaced()) return await _tokenStorage.readAccessToken();
 
-      await _endSession();
-      return null;
+        await _endSession();
+        return null;
+      });
     } on FormatException {
       return null;
     }
