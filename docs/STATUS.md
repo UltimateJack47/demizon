@@ -14,7 +14,7 @@
 
 | | Stav |
 |---|---|
-| Testy | **630** — 321 unit + 238 integration + 71 E2E; Flutter 102 (2026-12-29 zelené) |
+| Testy | **662** — 336 unit + 247 integration + 79 E2E; Flutter 120 (2026-12-29 zelené) |
 | CI | [`test.yml`](../.github/workflows/test.yml) — tři úlohy: `Demizon.Backend.slnf`, `Demizon.E2E.slnf` a Flutter |
 | Docker image | 30 MB publish payload, 190 MB image (`aspnet:10.0-alpine` + ICU + tzdata, stejný base jako mru.sk) |
 
@@ -233,8 +233,9 @@ a potvrzením příjemce, předávky člen → člen, údržba, inventura.
 Práci dělají subagenti podle [`agenti.md`](agenti.md).
 
 - [x] **Opravy z auditu** (2026-12-29): [`opravy-z-auditu`](features/opravy-z-auditu/README.md).
-- [ ] Rozhodnout: změna hesla neodhlásí ostatní zařízení, API bere heslo od 4 znaků, refresh token platí
-      jen pro jedno zařízení.
+- [x] Heslo aspoň 8 znaků, jeho změna odhlásí ostatní zařízení, víc mobilů najednou (2026-12-29, kroky E a F).
+- [ ] Rozhodnout: odhlášení v mobilu i na serveru a odhlášení všech zařízení při podezření na krádež tokenu.
+- [ ] Profilovky členů se na webu nezobrazují. Rozhodnout, zda mají být veřejné, a opravit.
 - [ ] Akce smazaná nebo upravená **na webu** se nepromítne do Google kalendářů členů (API to umí).
       Další drobnosti jsou v záznamu auditu, *Odloženo do plánu*.
 - [ ] Pokyny k akci (čas a místo srazu, kroj) + obsazení akce (ženy, muži, muzika, „nevím“, bez odpovědi)

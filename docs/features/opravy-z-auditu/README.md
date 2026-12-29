@@ -103,6 +103,10 @@ smí být v mobilu přihlášený na víc zařízeních. Bez migrace: cookie i J
 
 ## Odloženo do plánu
 
+- **Profilovky členů se na webu nezobrazují nikde** (od `21ac430`, 2026-04-11). `ToViewModel()` nemapuje `Photos`,
+  stránky berou `File.Path` místo `/api/files/{id}/image` a fotka se ukládá jako neveřejná. Mapovat jen ID, ne
+  celá data fotek. Rozhodnout, zda mají být na veřejné stránce členů.
+- Odhlášení v mobilu neruší refresh token na serveru a opakované použití už použitého tokenu nic nespustí.
 - Dvě změny hesla současně se stejným starým heslem projdou obě, platí poslední.
 - Limit 10 přihlášení za minutu platí i pro nové přihlášení po změně hesla na webu. Při překročení je heslo
   změněné, ale člen vidí chybu bez vysvětlení.
@@ -119,7 +123,7 @@ smí být v mobilu přihlášený na víc zařízeních. Bez migrace: cookie i J
 
 ## Výsledek
 
-Kroky A až D jsou sloučené v `master`. Testy: 321 unit, 238 integračních, 71 E2E, 102 Flutter.
+Kroky A až F jsou sloučené v `master`. Testy: 336 unit, 247 integračních, 79 E2E, 120 Flutter.
 
 - **A** docházka na webu navíc dělala osiřelou událost při dvou úpravách za sebou. Mřížka se teď načítá
   až po synchronizaci a `AttendanceService` čte měsíční docházku bez trackeru, který vracel staré ID.
@@ -132,7 +136,7 @@ Kroky A až D jsou sloučené v `master`. Testy: 321 unit, 238 integračních, 7
   nevznikl. První admin má dál minimum 12 znaků. Formulář člena už nenese uložený hash: starší otevřená
   stránka by jím vrátila původní heslo. Otevřená stránka na jiném zařízení se odhlásí do minuty.
   Po nasazení se každý na webu jednou přihlásí znovu, mobil si token obnoví sám.
-- **F** (ve větvi, čeká na review) mobil u každého requestu drží login, pod kterým vznikl, a po odhlášení ho
+- **F** mobil u každého requestu drží login, pod kterým vznikl, a po odhlášení ho
   neodešle. Uložení člena navíc odpojovalo dříve nahranou fotku a ze starší otevřené stránky obnovilo smazaného
   člena. Audit vynechává i `CostumeQrToken` a u push odběrů `Endpoint` a `Auth`. Starší záznamy s tokenem
   zmizí samy po 90 dnech. Text 400 při špatném aktuálním hesle je nově „Aktuální heslo je nesprávné.“
