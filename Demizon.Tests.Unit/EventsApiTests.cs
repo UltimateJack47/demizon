@@ -14,6 +14,8 @@ using Demizon.Dal.Entities;
 using Demizon.Mvc.Services.Rehearsal;
 using Demizon.Mvc.ViewModels;
 using Demizon.Tests.Unit.Infrastructure;
+using FirebaseAdmin;
+using Google.Apis.Auth.OAuth2;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -452,6 +454,51 @@ public class EventsApiTests : IAsyncLifetime
         Assert.Empty(await SentAsync());
     }
 
+    /// <summary>Jde až na HTTP vrstvu Firebase, takže hlídá i titulek a to, že se text opravdu odešle.</summary>
+    [Fact]
+    public async Task Uprava_s_notify_odesle_push_s_nazvem_datem_a_srazem()
+    {
+        var yes = SeedAnswer("jde", AttendanceStatus.Yes);
+        var no = SeedAnswer("nejde", AttendanceStatus.No);
+        await using (var db = _baseFactory.NewContext())
+        {
+            db.DeviceTokens.AddRange(
+                new DeviceToken { MemberId = yes, Token = "mobil-jde" },
+                new DeviceToken { MemberId = no, Token = "mobil-nejde" });
+            await db.SaveChangesAsync();
+        }
+
+        var start = PragueClock.Now.Date.AddDays(10).AddHours(18);
+        var meetingAt = start.AddHours(-2);
+        var http = new RecordingFirebaseHttp();
+        // Výchozí aplikace je jedna na proces, host si ji při startu mohl založit podle konfigurace.
+        FirebaseApp.DefaultInstance?.Delete();
+        var firebase = FirebaseApp.Create(new AppOptions
+        {
+            Credential = GoogleCredential.FromAccessToken("test"),
+            ProjectId = "test",
+            HttpClientFactory = http,
+        });
+        try
+        {
+            var response = await UpdateAndNotifyAsync(_admin, _baseFactory.EventId,
+                UpdateStartingAt(start) with { MeetingAt = meetingAt, MeetingPlace = "Nádraží" });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+        finally
+        {
+            firebase.Delete();
+        }
+
+        var message = JsonDocument.Parse(Assert.Single(http.Bodies)).RootElement.GetProperty("message");
+        Assert.Equal("mobil-jde", message.GetProperty("token").GetString());
+        var notification = message.GetProperty("notification");
+        Assert.Equal("Změna akce", notification.GetProperty("title").GetString());
+        Assert.Equal(
+            $"Přejmenovaná akce – {start:d. M. yyyy}. Sraz {meetingAt:d. M.} v 16:00, Nádraží",
+            notification.GetProperty("body").GetString());
+    }
+
     [Theory]
     [InlineData(true, "Nádraží", "Hody – 1. 6. 2026. Sraz 31. 5. v 8:05, Nádraží")]
     [InlineData(true, null, "Hody – 1. 6. 2026. Sraz 31. 5. v 8:05")]
@@ -704,6 +751,28 @@ public class EventsApiTests : IAsyncLifetime
 
             log.Add(googleEventId);
             return Task.FromResult(true);
+        }
+    }
+
+    /// <summary>Podvržená HTTP vrstva pod skutečným Firebase klientem.</summary>
+    private sealed class RecordingFirebaseHttp : Google.Apis.Http.HttpClientFactory
+    {
+        public List<string> Bodies { get; } = [];
+
+        protected override HttpMessageHandler CreateHandler(Google.Apis.Http.CreateHttpClientArgs args) => new Handler(Bodies);
+
+        private sealed class Handler(List<string> bodies) : HttpMessageHandler
+        {
+            protected override async Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                bodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = request,
+                    Content = JsonContent.Create(new { name = "projects/test/messages/1" }),
+                };
+            }
         }
     }
 
