@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:demizon/api/api_client.dart';
 import 'package:demizon/core/auth/auth_controller.dart';
