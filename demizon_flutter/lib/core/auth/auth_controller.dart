@@ -173,25 +173,43 @@ class AuthController extends AsyncNotifier<AuthState> {
   }
 
   /// Změní heslo a uloží nové tokeny. Server tím odhlásí ostatní zařízení, tohle zůstane přihlášené.
-  /// Když se člen mezitím odhlásil, tokeny se zahodí. Porovnává se login, ne refresh token: ten se
-  /// mohl před odesláním změny obnovit.
-  Future<void> changePassword(ChangePasswordRequest request) =>
-      ref.read(authInterceptorProvider).holdRequestsDuring(() async {
-        final login = await _tokens.login;
-        final response =
-            await ref.read(apiClientProvider).changePassword(request);
-        if (await _tokens.login != login) return;
+  /// Když se člen mezitím odhlásil, tokeny se zahodí i na serveru. Porovnává se login, ne refresh
+  /// token: ten se mohl před odesláním změny obnovit.
+  Future<void> changePassword(ChangePasswordRequest request) {
+    final interceptor = ref.read(authInterceptorProvider);
+    return interceptor.holdRequestsDuring(() async {
+      final login = await _tokens.login;
+      final response =
+          await ref.read(apiClientProvider).changePassword(request);
+      final saved = await interceptor.withStoredTokens(() async {
+        if (await _tokens.login != login) return false;
         await _tokens.saveTokens(response, login ?? '');
+        return true;
       });
+      if (!saved) {
+        unawaited(interceptor.revokeRefreshToken(response.refreshToken));
+      }
+    });
+  }
 
   /// Odhlášení — protějšek `ProfileViewModel.LogoutAsync()`.
   /// Navigaci na přihlášení řeší router podle stavu, ne tato metoda.
+  ///
+  /// Zařízení se odhlásí hned, token na serveru se ruší až potom. Člen tak nečeká na síť
+  /// a odhlásí se i bez ní.
   Future<void> logout() async {
     // MAUI volalo `NotificationNavigationService.Reset()` tady, ať se po
     // dalším přihlášení neotevře deep-link z předchozí session.
     ref.read(notificationNavigationProvider).reset();
-    await _tokens.clear();
+    final interceptor = ref.read(authInterceptorProvider);
+    final refreshToken = await interceptor.withStoredTokens(() async {
+      final stored = await _tokens.readRefreshToken();
+      await _tokens.clear();
+      return stored;
+    });
     state = const AsyncData(Unauthenticated());
+
+    if (refreshToken != null) await interceptor.revokeRefreshToken(refreshToken);
   }
 
   Future<Authenticated> _authenticatedFromStorage() async {

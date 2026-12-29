@@ -182,6 +182,7 @@ if (app.Environment.IsDevelopment())
     {
         new { method = "POST", path = "/api/auth/token",           description = "Vydá JWT token (login/heslo)" },
         new { method = "POST", path = "/api/auth/refresh",         description = "Vydá nový JWT token z refresh tokenu" },
+        new { method = "POST", path = "/api/auth/logout",          description = "Zruší refresh token zařízení, které se odhlašuje" },
         new { method = "GET",  path = "/api/events/upcoming",      description = "Seznam nadcházejících akcí s docházkou přihlášeného člena" },
         new { method = "GET",  path = "/api/events/{id}",          description = "Detail akce" },
         new { method = "GET",  path = "/api/attendances/me",       description = "Docházka přihlášeného člena" },

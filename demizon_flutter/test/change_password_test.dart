@@ -68,6 +68,9 @@ class _Server implements HttpClientAdapter {
   int _issued = 1;
   final log = <String>[];
 
+  /// Refresh tokeny zrušené přes `/api/auth/logout`.
+  final revoked = <String>[];
+
   /// Když je nastavené, změna hesla se na serveru provede hned, ale odpověď dorazí až po dokončení.
   Completer<void>? holdPasswordResponse;
   Completer<void>? holdRefreshResponse;
@@ -100,6 +103,12 @@ class _Server implements HttpClientAdapter {
     }
 
     if (options.path == '/api/auth/token') return _issue();
+
+    if (options.path == '/api/auth/logout') {
+      final body = options.data as Map<String, dynamic>;
+      revoked.add(body['refreshToken'] as String);
+      return ResponseBody.fromString('', 204);
+    }
 
     if (options.path != changePasswordPath) await holdData?.future;
 
@@ -299,6 +308,9 @@ void main() {
 
         expectSessionOf(3);
         expect(server.log, isNot(contains(events)));
+        // Token ze změny hesla vznikl až po odhlášení, nikdo jiný by ho nezrušil.
+        await pumpEventQueue();
+        expect(server.revoked, ['refresh-1', 'refresh-2']);
       });
 
       test('$when: obnova tokeny nepřepíše a její request neodejde', () async {
@@ -317,6 +329,8 @@ void main() {
 
         expectSessionOf(3);
         expect(server.log, isNot(contains(events)));
+        await pumpEventQueue();
+        expect(server.revoked, ['refresh-1', 'refresh-2']);
       });
     }
 

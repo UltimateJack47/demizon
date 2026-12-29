@@ -1,4 +1,5 @@
 ﻿using Demizon.Common.Exceptions;
+using Demizon.Core.Services.Authentication;
 using Demizon.Dal;
 using Demizon.Dal.Entities;
 using Demizon.Dal.Extensions;
@@ -49,9 +50,7 @@ public class MemberService(DemizonContext demizonContext, ILogger<MemberService>
             : null;
         if (passwordChanged)
         {
-            await DemizonContext.RefreshTokens
-                .Where(t => t.MemberId == id && !t.IsRevoked)
-                .ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true));
+            await RefreshTokenService.RevokeAllAsync(DemizonContext, id);
         }
 
         entry.CurrentValues.SetValues(updatedMember);

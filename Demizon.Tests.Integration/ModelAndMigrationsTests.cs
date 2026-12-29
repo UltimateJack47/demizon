@@ -99,6 +99,34 @@ public class ModelAndMigrationsTests : IAsyncDisposable
         Assert.Equal(UserRole.Admin, only.Role);
     }
 
+    /// <summary>Tokeny z doby před sloupcem zůstanou, jak byly, a čas výměny mají prázdný.</summary>
+    [Fact]
+    public async Task Migrace_RotatedAt_necha_stavajici_refresh_tokeny()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<DemizonContext>().UseSqlite(connection).Options;
+        await using var db = new DemizonContext(options);
+        var migrator = db.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("20261026145605_AddCostumeStore");
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO Members (Id, Name, Surname, Login, PasswordHash, Gender, IsVisible,
+                                 IsAttendanceVisible, IsDancer, IsMusician, IsExternal)
+            VALUES (1, 'A', 'Clen', 'clen', 'x', 'Male', 0, 1, 0, 0, 0);
+            INSERT INTO RefreshTokens (TokenHash, TokenPrefix, ExpiresAt, IsRevoked, CreatedAt, MemberId)
+            VALUES ('valid', 'valid', '2027-01-01 00:00:00', 0, '2026-12-01 00:00:00', 1),
+                   ('used', 'used', '2027-01-01 00:00:00', 1, '2026-12-01 00:00:00', 1);
+            """);
+
+        await migrator.MigrateAsync();
+
+        var tokens = await db.RefreshTokens.OrderBy(t => t.Id).ToListAsync();
+        Assert.Equal(["valid", "used"], tokens.Select(t => t.TokenHash));
+        Assert.Equal([false, true], tokens.Select(t => t.IsRevoked));
+        Assert.All(tokens, t => Assert.Null(t.RotatedAt));
+    }
+
     // ---------------------------------------------------------------- chování schématu
 
     [Fact]
