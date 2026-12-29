@@ -7,9 +7,10 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Runner je připnutý: Playwright 1.56 nezná Ubuntu 26.04, na které přešlo ubuntu-latest.
   # Rychlá brána: unit + integrační testy, žádná externí závislost.
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -22,7 +23,7 @@ jobs:
   # aplikaci jako proces. Kdyby jelo ve stejné úloze, prodloužilo by i běh,
   # ve kterém stačí vědět, že logika drží.
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
