@@ -9,6 +9,7 @@ using Demizon.Dal;
 using Demizon.Dal.Entities;
 using Demizon.Mvc.Extensions;
 using Demizon.Mvc.Mapping;
+using Demizon.Mvc.Services.Authentication;
 using Demizon.Mvc.Services.Notification;
 using Demizon.Mvc.Services.Rehearsal;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -29,7 +30,8 @@ public class EventsController(
     DemizonContext dbContext,
     IRehearsalService rehearsalService,
     RehearsalWorkflow rehearsalWorkflow,
-    AttendanceReminderService attendanceReminder) : ControllerBase
+    AttendanceReminderService attendanceReminder,
+    ILogger<EventsController> logger) : ControllerBase
 {
     [HttpGet("upcoming")]
     public async Task<ActionResult<List<EventDto>>> GetUpcoming()
@@ -55,6 +57,10 @@ public class EventsController(
     [HttpGet("month")]
     public async Task<ActionResult<List<EventDto>>> GetByMonth([FromQuery] int year, [FromQuery] int month)
     {
+        // 9998, not 9999: the range ends on the first day of the following month.
+        if (year is < 1 or > 9998 || month is < 1 or > 12)
+            return BadRequest(new { error = "Neplatný rok nebo měsíc." });
+
         var memberId = User.GetMemberId();
         var from = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
         var to = from.AddMonths(1);
@@ -114,6 +120,7 @@ public class EventsController(
     }
 
     [HttpPost]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = RoleNames.EventCreators)]
     public async Task<ActionResult<EventDto>> Create([FromBody] CreateEventRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
@@ -136,6 +143,7 @@ public class EventsController(
             DateTo = request.DateTo,
             Place = request.Place,
             Recurrence = recurrence,
+            Information = string.IsNullOrWhiteSpace(request.Information) ? null : request.Information,
         };
 
         var created = await eventService.CreateAsync(ev);
@@ -198,6 +206,8 @@ public class EventsController(
             ev.Recurrence = recurrence;
             ev.IsPublic = request.IsPublic;
             ev.IsCancelled = request.IsCancelled;
+            if (request.Information is not null)
+                ev.Information = string.IsNullOrWhiteSpace(request.Information) ? null : request.Information;
 
             await eventService.UpdateAsync(id, ev);
 
@@ -222,13 +232,21 @@ public class EventsController(
             // Verify event exists
             var before = Span(await eventService.GetOneAsync(id));
 
-            // Clean up Google Calendar events and delete attendances before the event
-            await CleanupGoogleCalendarForEventAsync(id);
-            await DeleteAttendancesForEventAsync(id);
+            var calendarAttendances = await GetCalendarAttendancesAsync(id);
 
-            var deleted = await eventService.DeleteAsync(id);
-            if (!deleted.IsSuccess)
-                return deleted.ToErrorResponse();
+            // One transaction: a failed event delete must not leave the event without its attendance.
+            await using (var transaction = await dbContext.Database.BeginTransactionAsync())
+            {
+                await DeleteAttendancesForEventAsync(id);
+
+                var deleted = await eventService.DeleteAsync(id);
+                if (!deleted.IsSuccess)
+                    return deleted.ToErrorResponse();
+
+                await transaction.CommitAsync();
+            }
+
+            await CleanupGoogleCalendarAsync(calendarAttendances);
 
             // Pátek po smazané akci je zase zkouška.
             await rehearsalWorkflow.EventChangedAsync(before, null);
@@ -316,69 +334,80 @@ public class EventsController(
 
     private static EventSpan Span(Dal.Entities.Event ev) => new(ev.DateFrom, ev.DateTo, ev.IsCancelled);
 
+    /// <summary>Docházka na akci, která má událost v Google Calendar propojeného člena.</summary>
+    private Task<List<Dal.Entities.Attendance>> GetCalendarAttendancesAsync(int eventId) =>
+        attendanceService.GetAll()
+            .AsNoTracking()
+            .Include(a => a.Member)
+            .Where(a => a.EventId == eventId && a.GoogleEventId != null && a.GoogleEventId != "")
+            .Where(a => a.Member.GoogleRefreshToken != null && a.Member.GoogleRefreshToken != ""
+                        && a.Member.GoogleCalendarId != null && a.Member.GoogleCalendarId != "")
+            .ToListAsync();
+
     /// <summary>
     /// Aktualizuje Google Calendar události pro všechny členy, kteří mají attendance s GoogleEventId pro danou akci.
     /// </summary>
     private async Task SyncGoogleCalendarForEventAsync(Dal.Entities.Event ev)
     {
-        var attendances = await attendanceService.GetAll()
-            .Where(a => a.EventId == ev.Id && a.GoogleEventId != null)
-            .Include(a => a.Member)
-            .ToListAsync();
-
-        foreach (var att in attendances)
+        foreach (var att in await GetCalendarAttendancesAsync(ev.Id))
         {
-            if (string.IsNullOrEmpty(att.GoogleEventId) ||
-                string.IsNullOrEmpty(att.Member.GoogleRefreshToken) ||
-                string.IsNullOrEmpty(att.Member.GoogleCalendarId))
-                continue;
-
             try
             {
                 await googleCalendarService.UpdateEventAsync(
-                    att.Member.GoogleRefreshToken,
-                    att.Member.GoogleCalendarId,
-                    att.GoogleEventId,
+                    att.Member.GoogleRefreshToken!,
+                    att.Member.GoogleCalendarId!,
+                    att.GoogleEventId!,
                     ev.DateFrom,
                     ev.DateTo,
                     ev.Name);
             }
-            catch
+            catch (Exception ex)
             {
-                // Google Calendar sync failure must not block event update
+                await HandleCalendarErrorAsync(ex, att);
             }
         }
     }
 
     /// <summary>
-    /// Smaže Google Calendar události pro všechny členy, kteří mají attendance s GoogleEventId pro danou akci.
-    /// Volá se před cascade-smazáním eventu z DB.
+    /// Smaže Google Calendar události smazané akce. Volá se až po smazání z DB, jinak by neúspěšné smazání
+    /// nechalo docházku s ID událostí, které už neexistují.
     /// </summary>
-    private async Task CleanupGoogleCalendarForEventAsync(int eventId)
+    private async Task CleanupGoogleCalendarAsync(List<Dal.Entities.Attendance> attendances)
     {
-        var attendances = await attendanceService.GetAll()
-            .Where(a => a.EventId == eventId && a.GoogleEventId != null)
-            .Include(a => a.Member)
-            .ToListAsync();
-
         foreach (var att in attendances)
         {
-            if (string.IsNullOrEmpty(att.GoogleEventId) ||
-                string.IsNullOrEmpty(att.Member.GoogleRefreshToken) ||
-                string.IsNullOrEmpty(att.Member.GoogleCalendarId))
-                continue;
-
             try
             {
                 await googleCalendarService.DeleteEventAsync(
-                    att.Member.GoogleRefreshToken,
-                    att.Member.GoogleCalendarId,
-                    att.GoogleEventId);
+                    att.Member.GoogleRefreshToken!,
+                    att.Member.GoogleCalendarId!,
+                    att.GoogleEventId!);
             }
-            catch
+            catch (Exception ex)
             {
-                // Google Calendar cleanup failure must not block event deletion
+                await HandleCalendarErrorAsync(ex, att);
             }
+        }
+    }
+
+    /// <summary>
+    /// Chyba kalendáře u jednoho člena nesmí shodit změnu akce ani zastavit ostatní členy.
+    /// </summary>
+    private async Task HandleCalendarErrorAsync(Exception error, Dal.Entities.Attendance att)
+    {
+        logger.LogWarning(error, "Google Calendar sync selhal pro člena {MemberId}, akce {EventId}.",
+            att.MemberId, att.EventId);
+
+        if (error is not Common.Exceptions.GoogleTokenRevokedException)
+            return;
+
+        try
+        {
+            await memberService.DisconnectGoogleCalendarAsync(att.MemberId);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Odpojení Google Calendar člena {MemberId} selhalo.", att.MemberId);
         }
     }
 

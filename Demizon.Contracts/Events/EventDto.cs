@@ -8,4 +8,5 @@ public sealed record EventDto(
     bool IsRehearsal = false,
     bool IsPublic = false,
     int? NotifyBeforeDays = null,
-    string? CancellationReason = null);
+    string? CancellationReason = null,
+    string? Information = null);
