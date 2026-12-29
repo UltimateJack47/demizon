@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Úložiště v paměti: `flutter_secure_storage` potřebuje platformu.
 class _Tokens implements TokenStorage {
@@ -129,6 +130,7 @@ void main() {
   late ProviderContainer container;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     tokens = _Tokens();
     server = _Server();
     container = ProviderContainer(

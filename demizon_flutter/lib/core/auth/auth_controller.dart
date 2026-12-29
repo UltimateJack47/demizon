@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../features/events/saved_programs.dart';
 import '../../models/models.dart';
 import '../formatting.dart';
 import '../invalidation.dart';
@@ -110,11 +111,15 @@ class AuthController extends AsyncNotifier<AuthState> {
     // Server refresh token odmítl → session končí i tady.
     final subscription = ref.watch(sessionExpiredProvider).stream.listen((_) {
       ref.read(notificationNavigationProvider).reset();
+      unawaited(ref.read(savedProgramsProvider).clear());
       state = const AsyncData(Unauthenticated());
     });
     ref.onDispose(subscription.cancel);
 
-    return _restoreSession();
+    final restored = await _restoreSession();
+    // I zbytek po odhlášení, které systém ukončil v půlce.
+    if (restored is Unauthenticated) await ref.read(savedProgramsProvider).clear();
+    return restored;
   }
 
   /// Auto-login při startu — protějšek `App.TryAutoLoginAsync()`.
@@ -211,6 +216,7 @@ class AuthController extends AsyncNotifier<AuthState> {
       await _tokens.clear();
       return stored;
     });
+    await ref.read(savedProgramsProvider).clear();
     state = const AsyncData(Unauthenticated());
 
     if (refreshToken != null) await interceptor.revokeRefreshToken(refreshToken);

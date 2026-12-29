@@ -9,6 +9,7 @@ import 'package:demizon/core/theme.dart';
 import 'package:demizon/models/models.dart';
 
 import 'event_detail_controller.dart';
+import 'event_program_screen.dart' show SavedProgramLinks;
 
 /// Přepis `Demizon.Maui/Pages/EventDetailPage.xaml`.
 ///
@@ -72,10 +73,16 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
       appBar: AppBar(),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, __) => const Center(
+        error: (_, __) => Center(
           child: Padding(
-            padding: EdgeInsets.all(20),
-            child: Text('Nepodařilo se načíst akci.'),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Nepodařilo se načíst akci.'),
+                if (_args.eventId != null) SavedProgramLinks(eventId: _args.eventId),
+              ],
+            ),
           ),
         ),
         data: _buildContent,
@@ -92,6 +99,20 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (event != null) _heroCard(event),
+          if (!s.isRehearsal) ...[
+            const SizedBox(height: 16),
+            Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                title: Text(
+                  'Program vystoupení',
+                  style: TextStyle(color: context.palette.textPrimary),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(AppRoutes.eventProgramFor(s.args.eventId!)),
+              ),
+            ),
+          ],
           if (s.showAttendees) ...[
             const SizedBox(height: 16),
             _attendeesCard(s.attendees!),
