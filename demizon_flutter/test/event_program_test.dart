@@ -507,6 +507,212 @@ void main() {
     });
   });
 
+  group('rozepsaná položka v dialogu', () {
+    Finder field(String label) => find.widgetWithText(TextFormField, label);
+
+    Future<void> back(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> push(WidgetTester tester, ProviderContainer container, Map<String, String> data) async {
+      container.read(notificationNavigationProvider).handle(data);
+      await tester.pumpAndSettle();
+    }
+
+    Future<ProviderContainer> openItem(WidgetTester tester, {bool change = true}) async {
+      final container = await openProgram(tester);
+      await edit(tester);
+      await tap(tester, find.text('Příchod'));
+      if (change) {
+        await tester.enterText(field('Název'), 'Rozepsáno');
+        await tester.pumpAndSettle();
+      }
+      return container;
+    }
+
+    testWidgets('systémové zpět se u změněného textu zeptá', (tester) async {
+      await openItem(tester);
+
+      await back(tester);
+      expect(find.text('Zahodit rozepsanou položku?'), findsOneWidget);
+      await tap(tester, find.text('Pokračovat v úpravách'));
+      expect(find.text('Rozepsáno'), findsOneWidget);
+
+      await back(tester);
+      await tap(tester, find.text('Zahodit'));
+      expect(field('Název'), findsNothing);
+      expect(find.text('Uložit program'), findsOneWidget);
+      expect(find.text('Příchod'), findsOneWidget);
+
+      // Zahozená položka už se za změnu nepočítá.
+      await back(tester);
+      expect(find.text('Neuložené změny'), findsNothing);
+      expect(find.byType(EventDetailScreen), findsOneWidget);
+    });
+
+    testWidgets('nezměněný dialog se zavře bez ptaní', (tester) async {
+      await openItem(tester);
+      await tester.enterText(field('Název'), 'Příchod');
+      await tester.pumpAndSettle();
+
+      await back(tester);
+
+      expect(find.text('Neuložené změny'), findsNothing);
+      expect(field('Název'), findsNothing);
+      expect(find.text('Uložit program'), findsOneWidget);
+    });
+
+    for (final (name, data) in [
+      ('jiného programu', {'eventId': '2', 'program': 'true'}),
+      ('detailu akce', {'eventId': '1'}),
+    ]) {
+      testWidgets('push do $name se zeptá a dialog po odchodu zmizí', (tester) async {
+        final container = await openItem(tester);
+
+        await push(tester, container, data);
+        expect(find.text('Neuložené změny'), findsOneWidget);
+        await tap(tester, find.text('Pokračovat v úpravách'));
+        expect(find.text('Rozepsáno'), findsOneWidget);
+
+        await push(tester, container, data);
+        await tap(tester, find.text('Zahodit'));
+        expect(field('Název'), findsNothing);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.text('Uložit program'), findsNothing);
+        expect(find.text('Hody ${data['eventId']}'), findsWidgets);
+      });
+
+      testWidgets('push do $name se u nezměněného dialogu neptá a zavře ho', (tester) async {
+        final container = await openItem(tester, change: false);
+
+        await push(tester, container, data);
+
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.text('Hody ${data['eventId']}'), findsWidgets);
+      });
+    }
+
+    testWidgets('push při otevřeném dotazu ze systémového zpět nenechá nic viset', (tester) async {
+      final container = await openItem(tester);
+      await back(tester);
+
+      await push(tester, container, {'eventId': '2', 'program': 'true'});
+      await tap(tester, find.text('Zahodit').last);
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Hody 2'), findsOneWidget);
+    });
+
+    testWidgets('odhlášení se neptá a dialog zavře', (tester) async {
+      final container = await openItem(tester);
+
+      unawaited(container.read(authControllerProvider.notifier).logout());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+  });
+
+  group('stáří programu', () {
+    void background(WidgetTester tester) {
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+    }
+
+    Future<void> foreground(WidgetTester tester) async {
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      // Načítání na pozadí nic neanimuje, `pumpAndSettle` na odpověď nečeká.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
+
+    int loads() => server.requests.where((r) => r == 'GET $_programPath').length;
+
+    testWidgets('čas načtení je vidět i s připojením', (tester) async {
+      await openProgram(tester);
+      expect(find.textContaining('Načteno '), findsOneWidget);
+      expect(find.textContaining('Bez připojení'), findsNothing);
+    });
+
+    testWidgets('po návratu z pozadí se program načte znovu', (tester) async {
+      await openProgram(tester);
+      background(tester);
+      server.items = [
+        {'kind': 'text', 'danceId': null, 'title': 'Nové pořadí', 'note': null, 'minutes': null},
+      ];
+      await foreground(tester);
+      expect(find.text('Nové pořadí'), findsOneWidget);
+
+      background(tester);
+      server.offline = true;
+      await foreground(tester);
+      expect(find.textContaining('Bez připojení. Uložený program, načtený'), findsOneWidget);
+      expect(find.text('Nové pořadí'), findsOneWidget);
+    });
+
+    testWidgets('při úpravách se po návratu nenačítá', (tester) async {
+      await openProgram(tester);
+      await editAndDeleteFirst(tester);
+      final before = loads();
+
+      background(tester);
+      await foreground(tester);
+
+      expect(loads(), before);
+      expect(find.text('Sobota'), findsNothing);
+      expect(find.text('Uložit program'), findsOneWidget);
+    });
+
+    testWidgets('načítání zahájené před uložením uložený program nepřepíše', (tester) async {
+      final container = await openProgram(tester);
+      final old = container.read(eventProgramProvider(1)).requireValue.program;
+      final hold = server.holds['GET /api/events/1'] = Completer<void>();
+      final stale = Completer<void>();
+      server.holds['GET $_programPath'] = stale;
+      background(tester);
+      await foreground(tester);
+      await editAndDeleteFirst(tester);
+      await tap(tester, find.text('Uložit program'));
+
+      // Odpověď vznikla před uložením.
+      server.items = [for (final i in old.items) i.toJson()];
+      hold.complete();
+      stale.complete();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sobota'), findsNothing);
+      final saved = await container.read(savedProgramsProvider).find(1);
+      expect(saved!.program.items, hasLength(4));
+    });
+
+    testWidgets('odchod během načítání ničemu nevadí', (tester) async {
+      await openProgram(tester);
+      final hold = server.holds['GET $_programPath'] = Completer<void>();
+      background(tester);
+      await foreground(tester);
+      await tap(tester, find.byType(BackButton));
+
+      hold.complete();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byType(EventDetailScreen), findsOneWidget);
+    });
+  });
+
   group('C3 konflikt', () {
     /// Program mezitím uloží někdo jiný.
     void saveElsewhere() {
@@ -540,6 +746,60 @@ void main() {
       await tap(tester, find.text('Uložit program'));
       expect(server.savedVersion, 'v5');
       expect(server.savedItems, isEmpty);
+    });
+
+    /// Úpravy, které server odmítl a člen si je zatím nechal.
+    Future<void> refuseSave(WidgetTester tester) async {
+      await openProgram(tester);
+      await editAndDeleteFirst(tester);
+      saveElsewhere();
+      await tap(tester, find.text('Uložit program'));
+      await tap(tester, find.text('Nechat moje úpravy'));
+    }
+
+    testWidgets('zrušení úprav načte aktuální program', (tester) async {
+      await refuseSave(tester);
+
+      await tap(tester, find.text('Zrušit'));
+      await tap(tester, find.text('Zahodit'));
+
+      expect(find.text('Cizí číslo'), findsOneWidget);
+      expect(find.text('Příchod'), findsNothing);
+    });
+
+    testWidgets('zahození úprav přepnutím tabu ho načte taky', (tester) async {
+      await refuseSave(tester);
+
+      await tap(tester, tab('Tance'));
+      await tap(tester, find.text('Zahodit'));
+      await tap(tester, tab('Akce'));
+
+      expect(find.text('Cizí číslo'), findsOneWidget);
+      expect(find.text('Příchod'), findsNothing);
+    });
+
+    testWidgets('když se po zrušení úprav nenačte, starý program není vidět', (tester) async {
+      await refuseSave(tester);
+      server.failures['GET $_programPath'] = (500, null);
+
+      await tap(tester, find.text('Zrušit'));
+      await tap(tester, find.text('Zahodit'));
+
+      expect(find.text('Nepodařilo se načíst program.'), findsOneWidget);
+      expect(find.text('Příchod'), findsNothing);
+      expect(find.byTooltip('Upravit program'), findsNothing);
+    });
+
+    testWidgets('bez signálu po zrušení úprav zbude jen označená kopie', (tester) async {
+      await refuseSave(tester);
+      server.offline = true;
+
+      await tap(tester, find.text('Zrušit'));
+      await tap(tester, find.text('Zahodit'));
+
+      expect(find.textContaining('Bez připojení. Uložený program, načtený'), findsOneWidget);
+      expect(find.byTooltip('Upravit program'), findsNothing);
+      expect(find.byTooltip('Upozornit členy'), findsNothing);
     });
 
     testWidgets('když se nový program nenačte, úpravy zůstanou', (tester) async {

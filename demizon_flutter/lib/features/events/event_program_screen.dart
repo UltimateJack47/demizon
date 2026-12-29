@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +31,24 @@ class EventProgramScreen extends ConsumerStatefulWidget {
 
 class _EventProgramScreenState extends ConsumerState<EventProgramScreen> {
   bool _isBusy = false;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onShow: _reloadAfterReturn);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Appka se vrátila z pozadí, program mezitím mohl někdo změnit.
+  void _reloadAfterReturn() {
+    if (ref.read(_draft) == null) unawaited(_controller.refresh());
+  }
 
   AutoDisposeStateProvider<ProgramDraft?> get _draft => programDraftProvider(widget.eventId);
 
@@ -41,6 +61,9 @@ class _EventProgramScreenState extends ConsumerState<EventProgramScreen> {
   Widget build(BuildContext context) {
     final async = ref.watch(eventProgramProvider(widget.eventId));
     final draft = ref.watch(_draft);
+    ref.listen(_draft, (_, draft) {
+      if (draft == null) unawaited(_controller.refreshOutdated());
+    });
     if (draft != null) return _editor(draft);
 
     final state = async.hasError ? null : async.valueOrNull;
@@ -129,6 +152,10 @@ class _EventProgramScreenState extends ConsumerState<EventProgramScreen> {
                   ].join(', '),
                   style: secondary,
                 ),
+              ],
+              if (!state.isOffline) ...[
+                const SizedBox(height: 4),
+                Text('Načteno ${formatDateTimeLong(state.saved.loadedAt)}', style: secondary),
               ],
             ],
           ),
@@ -324,12 +351,18 @@ class _EventProgramScreenState extends ConsumerState<EventProgramScreen> {
     ]));
   }
 
-  Future<EventProgramItem?> _showItemDialog(EventProgramItem item) => showDialog<EventProgramItem>(
-        context: context,
-        // Klepnutí vedle by zahodilo rozepsaný text.
-        barrierDismissible: false,
-        builder: (context) => _ItemDialog(item: item),
-      );
+  Future<EventProgramItem?> _showItemDialog(EventProgramItem item) async {
+    final eventId = widget.eventId;
+    final result = await showDialog<EventProgramItem>(
+      context: context,
+      // Klepnutí vedle by zahodilo rozepsaný text.
+      barrierDismissible: false,
+      builder: (context) => _ItemDialog(eventId: eventId, item: item),
+    );
+    final draft = mounted ? ref.read(_draft) : null;
+    if (draft != null && draft.isItemChanged) _setDraft(draft.withItemChanged(false));
+    return result;
+  }
 
   Future<void> _cancelEditing() async {
     if (ref.read(_draft)?.isChanged ?? false) {
@@ -507,20 +540,33 @@ class _ProgramTile extends StatelessWidget {
 }
 
 /// Název (kromě tance), poznámka a minuty (kromě nadpisu). Vrací `null` při zrušení i beze změny.
-class _ItemDialog extends StatefulWidget {
-  const _ItemDialog({required this.item});
+///
+/// Rozepsanou změnu hlásí do [ProgramDraft], aby se na ni zeptal i odchod z obrazovky. Když úpravy
+/// skončí, zavře se: leží nad celou appkou a zůstal by viset nad jinou obrazovkou.
+class _ItemDialog extends ConsumerStatefulWidget {
+  const _ItemDialog({required this.eventId, required this.item});
 
+  final int eventId;
   final EventProgramItem item;
 
   @override
-  State<_ItemDialog> createState() => _ItemDialogState();
+  ConsumerState<_ItemDialog> createState() => _ItemDialogState();
 }
 
-class _ItemDialogState extends State<_ItemDialog> {
+class _ItemDialogState extends ConsumerState<_ItemDialog> {
   final _form = GlobalKey<FormState>();
   late final _title = TextEditingController(text: widget.item.title);
   late final _note = TextEditingController(text: widget.item.note);
   late final _minutes = TextEditingController(text: widget.item.minutes?.toString());
+  bool _isChanged = false;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final field in [_title, _note, _minutes]) {
+      field.addListener(_onTextChanged);
+    }
+  }
 
   @override
   void dispose() {
@@ -528,6 +574,38 @@ class _ItemDialogState extends State<_ItemDialog> {
     _note.dispose();
     _minutes.dispose();
     super.dispose();
+  }
+
+  void _onTextChanged() {
+    final item = widget.item;
+    final isChanged = _title.text != item.title ||
+        _note.text != (item.note ?? '') ||
+        _minutes.text != (item.minutes?.toString() ?? '');
+    if (isChanged == _isChanged) return;
+
+    setState(() => _isChanged = isChanged);
+    final draft = ref.read(programDraftProvider(widget.eventId).notifier);
+    draft.state = draft.state?.withItemChanged(isChanged);
+  }
+
+  Future<void> _confirmClose() async {
+    final discard = await _confirm(
+      context,
+      title: 'Neuložené změny',
+      message: 'Zahodit rozepsanou položku?',
+      confirmText: 'Zahodit',
+      cancelText: 'Pokračovat v úpravách',
+    );
+    if (discard && mounted) Navigator.pop(context);
+  }
+
+  /// Nad dialogem může být ještě dotaz na zahození.
+  void _closeWithEditor() {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    Navigator.of(context)
+      ..popUntil((r) => r == route)
+      ..pop();
   }
 
   void _submit() {
@@ -549,7 +627,10 @@ class _ItemDialogState extends State<_ItemDialog> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    return AlertDialog(
+    ref.listen(programDraftProvider(widget.eventId), (_, draft) {
+      if (draft == null) _closeWithEditor();
+    });
+    final dialog = AlertDialog(
       title: Text(item.isDance ? item.title : (item.isHeading ? 'Nadpis' : 'Text')),
       content: Form(
         key: _form,
@@ -596,6 +677,13 @@ class _ItemDialogState extends State<_ItemDialog> {
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Zrušit')),
         TextButton(onPressed: _submit, child: const Text('Použít')),
       ],
+    );
+    return PopScope(
+      canPop: !_isChanged,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_confirmClose());
+      },
+      child: dialog,
     );
   }
 }

@@ -183,8 +183,13 @@ final routerProvider = Provider<GoRouter>((ref) {
                         onExit: (context, state) {
                           final draft = programDraftProvider(int.parse(state.pathParameters['id']!));
                           // Odhlášení se ptát nesmí, úpravy už stejně nejde uložit.
-                          if (!ref.read(authControllerProvider).isAuthenticated ||
-                              !(ref.read(draft)?.isChanged ?? false)) {
+                          if (!ref.read(authControllerProvider).isAuthenticated) return true;
+
+                          final current = ref.read(draft);
+                          if (current == null) return true;
+                          if (!current.isChanged) {
+                            // Zavře i otevřený dialog položky.
+                            ref.read(draft.notifier).state = null;
                             return true;
                           }
                           return confirmDiscardProgram(context).then((discard) {

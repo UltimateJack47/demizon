@@ -24,7 +24,12 @@ class EventProgramState {
 /// verzi, ze které vyšly: program pod nimi se může načíst znovu.
 @immutable
 class ProgramDraft {
-  const ProgramDraft({required this.version, required this.original, required this.items});
+  const ProgramDraft({
+    required this.version,
+    required this.original,
+    required this.items,
+    this.isItemChanged = false,
+  });
 
   ProgramDraft.of(EventProgram program)
       : this(version: program.version, original: program.items, items: program.items);
@@ -33,10 +38,20 @@ class ProgramDraft {
   final List<EventProgramItem> original;
   final List<EventProgramItem> items;
 
-  bool get isChanged => !listEquals(original, items);
+  /// V otevřeném dialogu položky je rozepsaná změna.
+  final bool isItemChanged;
+
+  bool get isChanged => isItemChanged || !listEquals(original, items);
 
   ProgramDraft withItems(List<EventProgramItem> items) =>
       ProgramDraft(version: version, original: original, items: items);
+
+  ProgramDraft withItemChanged(bool isItemChanged) => ProgramDraft(
+        version: version,
+        original: original,
+        items: items,
+        isItemChanged: isItemChanged,
+      );
 }
 
 /// `null` = program se právě neupravuje.
@@ -59,11 +74,31 @@ final eventProgramProvider = AsyncNotifierProvider.autoDispose
     .family<EventProgramController, EventProgramState, int>(EventProgramController.new);
 
 class EventProgramController extends AutoDisposeFamilyAsyncNotifier<EventProgramState, int> {
+  /// Server uložení odmítl, protože má novější program než [state].
+  bool _isOutdated = false;
+
+  /// Počet uložení. Načítání zahájené před uložením by přineslo starý program.
+  int _saves = 0;
+
   @override
   Future<EventProgramState> build(int arg) => _load();
 
   Future<void> refresh() async {
-    state = await AsyncValue.guard(_load);
+    final link = ref.keepAlive();
+    try {
+      final saves = _saves;
+      final loaded = await AsyncValue.guard(_load);
+      if (saves == _saves) state = loaded;
+    } finally {
+      link.close();
+    }
+  }
+
+  /// Po konfliktu načte aktuální program. Starý se mezitím neukazuje, ani když se načtení nepodaří.
+  Future<void> refreshOutdated() async {
+    if (!_isOutdated) return;
+    state = const AsyncLoading();
+    await refresh();
   }
 
   /// Načte program ze serveru, bez náhrady z telefonu. Při chybě zůstane dosavadní stav.
@@ -86,8 +121,11 @@ class EventProgramController extends AutoDisposeFamilyAsyncNotifier<EventProgram
             );
       } on DioException catch (e) {
         if (e.response?.statusCode == 404) await saved.remove(arg, login: login);
+        if (e.response?.statusCode == 409) _isOutdated = true;
         rethrow;
       }
+      _saves++;
+      _isOutdated = false;
       final copy = SavedProgram(
         eventId: arg,
         eventName: event.eventName,
@@ -120,6 +158,7 @@ class EventProgramController extends AutoDisposeFamilyAsyncNotifier<EventProgram
   Future<EventProgramState> _fetch() async {
     final api = ref.read(apiClientProvider);
     final saved = ref.read(savedProgramsProvider);
+    final saves = _saves;
     final login = await ref.read(tokenStorageProvider).login;
     try {
       final event = await api.getEvent(arg);
@@ -130,7 +169,8 @@ class EventProgramController extends AutoDisposeFamilyAsyncNotifier<EventProgram
         program: await api.getEventProgram(arg),
         loadedAt: DateTime.now(),
       );
-      await saved.put(copy, login: login);
+      if (saves == _saves) await saved.put(copy, login: login);
+      _isOutdated = false;
       return EventProgramState(saved: copy);
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) await saved.remove(arg, login: login);
