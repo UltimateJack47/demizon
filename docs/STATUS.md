@@ -240,7 +240,8 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
       Další drobnosti jsou v záznamu auditu, *Odloženo do plánu*.
 - [ ] Pokyny k akci (čas a místo srazu, kroj) + obsazení akce (ženy, muži, muzika, „nevím“, bez odpovědi).
       Naplánováno 2026-12-29: [`pokyny-a-obsazeni`](features/pokyny-a-obsazeni/README.md).
-- [ ] Program vystoupení: pořadí tanců u akce, v mobilu i k tisku
+- [ ] Program vystoupení: pořadí tanců u akce, v mobilu i k tisku.
+      Naplánováno 2026-12-29: [`program-vystoupeni`](features/program-vystoupeni/README.md).
 - [ ] Oznámení souboru: zpráva všem, notifikace a seznam
 
 Další nápady bez termínu: odběr kalendáře (.ics), prezenčka, poptávka vystoupení a nábor, kdo co tančí.
