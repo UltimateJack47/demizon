@@ -800,14 +800,18 @@ public class EventsApiTests : IAsyncLifetime
     {
         public List<string> Bodies { get; } = [];
 
-        protected override HttpMessageHandler CreateHandler(Google.Apis.Http.CreateHttpClientArgs args) => new Handler(Bodies);
+        /// <summary>Zavolá se před odpovědí na každou zprávu.</summary>
+        public Func<Task> OnSend { get; init; } = () => Task.CompletedTask;
 
-        private sealed class Handler(List<string> bodies) : HttpMessageHandler
+        protected override HttpMessageHandler CreateHandler(Google.Apis.Http.CreateHttpClientArgs args) => new Handler(Bodies, OnSend);
+
+        private sealed class Handler(List<string> bodies, Func<Task> onSend) : HttpMessageHandler
         {
             protected override async Task<HttpResponseMessage> SendAsync(
                 HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 bodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+                await onSend();
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     RequestMessage = request,

@@ -46,9 +46,10 @@ public class EventProgramController(
     /// <summary>Push s odkazem na program všem, kdo na akci nemají „nepřijdu“.</summary>
     [HttpPost("notify")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = RoleNames.EventManagers)]
-    public async Task<IActionResult> Notify(int id, CancellationToken ct)
+    public async Task<IActionResult> Notify(int id)
     {
-        var notified = await workflow.NotifyEventProgramAsync(id, ct);
+        // Bez tokenu requestu: odpojený klient by rozesílání přerušil a opakování by části členů poslalo push znovu.
+        var notified = await workflow.NotifyEventProgramAsync(id);
         return notified.IsSuccess ? NoContent() : notified.ToErrorResponse();
     }
 

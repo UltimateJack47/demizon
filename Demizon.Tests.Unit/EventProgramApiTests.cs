@@ -264,9 +264,10 @@ public class EventProgramApiTests : IAsyncLifetime
     }
 
     /// <summary>Zprávy, které by odešly do Firebase, podle zařízení.</summary>
-    private static async Task<Dictionary<string, JsonElement>> CaptureFirebaseAsync(Func<Task> send)
+    private static async Task<Dictionary<string, JsonElement>> CaptureFirebaseAsync(
+        Func<Task> send, Func<Task>? onSend = null)
     {
-        var http = new EventsApiTests.RecordingFirebaseHttp();
+        var http = new EventsApiTests.RecordingFirebaseHttp { OnSend = onSend ?? (() => Task.CompletedTask) };
         // Výchozí aplikace je jedna na proces, host si ji při startu mohl založit podle konfigurace.
         FirebaseApp.DefaultInstance?.Delete();
         var firebase = FirebaseApp.Create(new AppOptions
@@ -325,6 +326,37 @@ public class EventProgramApiTests : IAsyncLifetime
         Assert.Equal(recipients.Count, recipients.Distinct().Count());
         Assert.Superset(new HashSet<int> { yes, maybe, silent, _factory.MemberId }, recipients.ToHashSet());
         Assert.DoesNotContain(no, recipients);
+    }
+
+    /// <summary>Mobil request po 30 s ukončí, ale upozornění musí dostat i zbytek členů.</summary>
+    [Fact]
+    public async Task Zruseny_request_rozesilani_neprerusi()
+    {
+        await MoveEventToFutureAsync();
+        await SaveAsync(Text("Příchod"));
+        foreach (var login in new[] { "prvni", "druhy", "treti" })
+            await SeedMemberAsync(login, AttendanceStatus.Yes);
+
+        var firstSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var clientGone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var messages = await CaptureFirebaseAsync(async () =>
+        {
+            using var cancellation = new CancellationTokenSource();
+            var request = _leader.PostAsync($"{Url}/notify", null, cancellation.Token);
+            await firstSent.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            await cancellation.CancelAsync();
+            clientGone.SetResult();
+            // Testovací server drží zrušený request do konce zpracování, výsledek už nikoho nezajímá.
+            await Task.WhenAny(request).WaitAsync(TimeSpan.FromSeconds(30));
+        }, onSend: () =>
+        {
+            firstSent.TrySetResult();
+            return clientGone.Task;
+        });
+
+        Assert.Equal(["mobil-druhy", "mobil-prvni", "mobil-treti"], messages.Keys.Order(StringComparer.Ordinal));
+        await using var db = _factory.NewContext();
+        Assert.Equal(await db.Members.CountAsync(), (await SentAsync()).Count);
     }
 
     /// <summary>Změna akce jde stejnou cestou, její cíl a data se kvůli programu nesmí změnit.</summary>
