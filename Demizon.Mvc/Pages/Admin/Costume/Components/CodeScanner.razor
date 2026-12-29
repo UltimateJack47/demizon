@@ -1,5 +1,7 @@
+@using Microsoft.AspNetCore.Mvc.ViewFeatures
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject IFileVersionProvider FileVersions
 
 @* Ruční pole je rovnocenná cesta: ošoupaný štítek, zařízení bez kamery, nebo USB/bluetooth
    čtečka, která kód „napíše“ i s Enterem. *@
@@ -50,7 +52,9 @@
 
     private async Task ToggleCameraAsync()
     {
-        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/costume-scanner.js");
+        // Verze podle obsahu, jinak by prohlížeč po nasazení držel starý skener.
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import",
+            "./" + FileVersions.AddFileVersionToPath("", "js/costume-scanner.js"));
         if (_cameraOn)
         {
             await _module.InvokeVoidAsync("stop");

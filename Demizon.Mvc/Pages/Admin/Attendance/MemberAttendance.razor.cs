@@ -188,21 +188,19 @@ public partial class MemberAttendance : ComponentBase
         members.SelectMany(x => x.Attendances)
             .Count(y => AttendsAs(y, col));
 
-    // Počítá ženy označené jako tanečnice, které jsou přítomné.
+    // Počítá přítomné ženy, které nehrají, i když nejsou označené jako tanečnice.
     // Kdo hraje, rozhoduje EventLineupService.Plays, aby součty seděly s obsazením akce.
     private int CountAttendingFemaleDancers(AttendanceViewModel col) =>
         FilteredFemales
             .Concat(FilteredExternals.Where(x => x.Gender == Gender.Female))
-            .Where(m => m.IsDancer)
             .Count(m => m.Attendances.Any(a =>
                 AttendsAs(a, col) &&
                 !EventLineupService.Plays(a.ActivityRole, m.IsMusician)));
 
-    // Totéž pro muže tanečníky.
+    // Totéž pro muže.
     private int CountAttendingMaleDancers(AttendanceViewModel col) =>
         FilteredMales
             .Concat(FilteredExternals.Where(x => x.Gender == Gender.Male))
-            .Where(m => m.IsDancer)
             .Count(m => m.Attendances.Any(a =>
                 AttendsAs(a, col) &&
                 !EventLineupService.Plays(a.ActivityRole, m.IsMusician)));
@@ -318,8 +316,8 @@ public partial class MemberAttendance : ComponentBase
         bool isSelf = model.MemberId == LoggedUser.Id;
         AttendanceStatus statusAfterSave = AttendanceStatus.No;
 
-        // AttendanceForm binduje přímo na předaný objekt (@bind-Value="Model.Status")
-        // a vrací tutéž instanci, takže model je po zavření dialogu už přepsaný —
+        // AttendanceForm při potvrzení zapíše do předaného objektu a vrací tutéž
+        // instanci, takže model je po zavření dialogu už přepsaný —
         // a u existující docházky je to zároveň řádek v mřížce. Když se uložení
         // nepovede, musí se zobrazení přebudovat z databáze, jinak by buňka ukazovala
         // hodnotu, která nikde není uložená.

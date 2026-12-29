@@ -217,8 +217,8 @@ public class AdminWalkthroughTests(E2EFixture fixture) : E2ETestBase(fixture)
     /// <c>Date.Start!.Value</c>) a uživatel viděl obecné „Něco se pokazilo.“;
     /// u ostatních by se uložily prázdné hodnoty.
     /// <para>
-    /// <c>AttendanceForm</c> tu chybí záměrně — nemá povinné pole. Radio má vždy
-    /// hodnotu, role i poznámka jsou nepovinné, takže validovat není co.
+    /// <c>AttendanceForm</c> tu chybí záměrně — bez odpovědi nejde potvrdit vůbec,
+    /// to hlídá <see cref="AttendancePermissionTests"/>.
     /// </para>
     /// </remarks>
     [Theory]

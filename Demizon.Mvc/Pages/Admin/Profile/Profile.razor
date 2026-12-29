@@ -1,13 +1,13 @@
 @page "/Admin/Profile"
 @using System.Security.Claims
-@using System.Text.Json
-@using System.Text.Json.Serialization
+@using Demizon.Core.Services.Authentication
 @using Demizon.Core.Services.Member
 @using Demizon.Core.Services.Notification
 @using Demizon.Dal.Entities
 @using Demizon.Mvc.Helpers
 @using Demizon.Mvc.Pages.Admin.Member.Components
 @using Demizon.Mvc.Services.Authentication
+@using Demizon.Mvc.Services.Notification
 @using Demizon.Mvc.ViewModels
 
 @attribute [Authorize]
@@ -202,11 +202,14 @@
 @code {
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
+    [CascadingParameter(Name = PushSubscriptionRestore.FinishedName)] private Task? PushRestored { get; set; }
+
     [Inject] private IMemberService MemberService { get; set; } = null!;
     [Inject] private IPushSubscriptionService PushSubscriptionService { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
     [Inject] private ISnackbar Snackbar { get; set; } = null!;
     [Inject] private IConfiguration Configuration { get; set; } = null!;
+    [Inject] private ILogger<Profile> Logger { get; set; } = null!;
 
     [SupplyParameterFromQuery] public string? Gcal { get; set; }
 
@@ -255,11 +258,17 @@
         {
             _pushPermission = await JS.InvokeAsync<string>("demizonPush.getNotificationPermission");
             _pushSupported = _pushPermission != "unsupported";
+
+            // The restore may have just added this browser. Without a row on the server nothing is delivered here.
+            await PushRestored!;
+            _subscriptions = await PushSubscriptionService.GetByMemberAsync(_member.Id);
             var currentSub = await JS.InvokeAsync<string?>("demizonPush.getSubscription");
-            _notificationsEnabled = currentSub is not null;
+            var endpoint = currentSub is null ? null : BrowserPushSubscription.Parse(currentSub).Endpoint;
+            _notificationsEnabled = _subscriptions.Any(s => s.Endpoint == endpoint);
         }
-        catch
+        catch (Exception ex)
         {
+            Logger.LogWarning(ex, "Failed to read the state of push notifications.");
             _pushSupported = false;
         }
 
@@ -340,14 +349,9 @@
                     return;
                 }
 
-                var sub = JsonSerializer.Deserialize<PushSubscriptionJson>(subJson)!;
-                await PushSubscriptionService.AddAsync(new PushSubscription
-                {
-                    MemberId = _member.Id,
-                    Endpoint = sub.Endpoint,
-                    P256dh = sub.Keys.P256dh,
-                    Auth = sub.Keys.Auth,
-                });
+                await PushSubscriptionService.AddAsync(BrowserPushSubscription.Parse(subJson).ToEntity(_member.Id));
+                var fingerprint = (await AuthenticationState!).User.FindFirstValue(PasswordFingerprint.ClaimType);
+                await JS.InvokeVoidAsync("demizonPush.setOwner", _member.Id, fingerprint);
                 _subscriptions = await PushSubscriptionService.GetByMemberAsync(_member.Id);
                 Snackbar.Add("Notifikace zapnuty.", Severity.Success);
             }
@@ -356,7 +360,7 @@
                 var currentSub = await JS.InvokeAsync<string?>("demizonPush.getSubscription");
                 if (currentSub is not null)
                 {
-                    var sub = JsonSerializer.Deserialize<PushSubscriptionJson>(currentSub)!;
+                    var sub = BrowserPushSubscription.Parse(currentSub);
                     await JS.InvokeAsync<bool>("demizonPush.unsubscribe");
                     await PushSubscriptionService.RemoveAsync(_member.Id, sub.Endpoint);
                 }
@@ -364,6 +368,7 @@
                 Snackbar.Add("Notifikace vypnuty.", Severity.Info);
             }
 
+            _notificationsEnabled = enabled;
             _pushPermission = await JS.InvokeAsync<string>("demizonPush.getNotificationPermission");
         }
         catch (Exception ex)
@@ -409,13 +414,4 @@
         _notificationsEnabled = false;
         Snackbar.Add("Všechna zařízení odregistrována.", Severity.Info);
     }
-
-    // Pomocné záznamy pro deserializaci JSON z prohlížeče
-    private sealed record PushSubscriptionJson(
-        [property: JsonPropertyName("endpoint")] string Endpoint,
-        [property: JsonPropertyName("keys")] PushSubscriptionKeysJson Keys);
-
-    private sealed record PushSubscriptionKeysJson(
-        [property: JsonPropertyName("p256dh")] string P256dh,
-        [property: JsonPropertyName("auth")] string Auth);
 }

@@ -3,6 +3,7 @@ using Demizon.Common.Exceptions;
 using Demizon.Core.Services.Authentication;
 using Demizon.Core.Services.Costume;
 using Demizon.Core.Services.Member;
+using Demizon.Core.Services.Notification;
 using Demizon.Dal;
 using Demizon.Dal.Entities;
 using Demizon.Tests.Integration.Infrastructure;
@@ -180,10 +181,29 @@ public class MemberServiceTests : IAsyncDisposable
         return member;
     }
 
+    private async Task<(int Devices, int Browsers)> PushRegistrationsAsync(int memberId)
+    {
+        await using var db = _fixture.NewContext();
+        return (await db.DeviceTokens.CountAsync(t => t.MemberId == memberId),
+            await db.PushSubscriptions.CountAsync(s => s.MemberId == memberId));
+    }
+
+    private static PushSubscription Browser(int memberId, string endpoint) => new()
+    {
+        MemberId = memberId, Endpoint = endpoint, P256dh = "p256dh", Auth = "auth",
+    };
+
+    /// <summary>A member signed in on two devices, both with notifications in the app and in the browser.</summary>
     private async Task<Member> SeedWithTokensAsync(string login)
     {
         await using var db = _fixture.NewContext();
         var member = await TestData.SeedMemberAsync(db, login);
+        foreach (var device in new[] { "1", "2" })
+        {
+            db.DeviceTokens.Add(new DeviceToken { MemberId = member.Id, Token = $"{login}-{device}" });
+            db.PushSubscriptions.Add(Browser(member.Id, $"https://push.test/{login}-{device}"));
+        }
+        await db.SaveChangesAsync();
         var tokens = new RefreshTokenService(db, NullLogger<RefreshTokenService>.Instance);
         await tokens.CreateAsync(member.Id, 30);
         await tokens.CreateAsync(member.Id, 30);
@@ -191,7 +211,7 @@ public class MemberServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task UpdateAsync_se_zmenou_hesla_zrusi_vsechny_refresh_tokeny_jen_tomu_clenovi()
+    public async Task UpdateAsync_se_zmenou_hesla_zrusi_refresh_tokeny_a_upozorneni_jen_tomu_clenovi()
     {
         var member = await SeedWithTokensAsync("meni-heslo");
         var other = await SeedWithTokensAsync("jiny");
@@ -201,11 +221,36 @@ public class MemberServiceTests : IAsyncDisposable
 
         Assert.Equal("new-hash", await StoredHashAsync(member.Id));
         Assert.Equal(0, await ValidTokensAsync(member.Id));
+        Assert.Equal((0, 0), await PushRegistrationsAsync(member.Id));
         Assert.Equal(2, await ValidTokensAsync(other.Id));
+        Assert.Equal((2, 2), await PushRegistrationsAsync(other.Id));
+    }
+
+    /// <summary>
+    /// The profile page loads the subscriptions into the context of its circuit. One of them may have been removed
+    /// from another device since, and the page goes on using the context after the change.
+    /// </summary>
+    [Fact]
+    public async Task UpdateAsync_se_zmenou_hesla_zvladne_odbery_nactene_v_okruhu()
+    {
+        var member = await SeedWithTokensAsync("okruh");
+        await using var circuit = _fixture.NewContext();
+        var subscriptions = new PushSubscriptionService(circuit);
+        var loaded = await subscriptions.GetByMemberAsync(member.Id);
+        await circuit.DeviceTokens.Where(t => t.MemberId == member.Id).ToListAsync();
+        await using (var elsewhere = _fixture.NewContext())
+            await new PushSubscriptionService(elsewhere).RemoveAsync(member.Id, loaded[0].Endpoint);
+
+        await CreateService(circuit).UpdateAsync(member.Id, FromForm(member.Id, "okruh", "new-hash"));
+
+        Assert.Equal((0, 0), await PushRegistrationsAsync(member.Id));
+        await subscriptions.RemoveAsync(member.Id, loaded[1].Endpoint);
+        await subscriptions.AddAsync(Browser(member.Id, loaded[1].Endpoint));
+        Assert.Equal((0, 1), await PushRegistrationsAsync(member.Id));
     }
 
     [Fact]
-    public async Task UpdateAsync_bez_noveho_hesla_necha_heslo_i_refresh_tokeny()
+    public async Task UpdateAsync_bez_noveho_hesla_necha_heslo_refresh_tokeny_i_upozorneni()
     {
         var member = await SeedWithTokensAsync("bez-zmeny");
         var hash = await StoredHashAsync(member.Id);
@@ -215,6 +260,7 @@ public class MemberServiceTests : IAsyncDisposable
 
         Assert.Equal(hash, await StoredHashAsync(member.Id));
         Assert.Equal(2, await ValidTokensAsync(member.Id));
+        Assert.Equal((2, 2), await PushRegistrationsAsync(member.Id));
     }
 
     /// <summary>A Blazor circuit keeps one context, so it may still track the hash from before the change.</summary>
@@ -235,7 +281,7 @@ public class MemberServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task UpdateAsync_ktery_se_neulozi_necha_refresh_tokeny_platne()
+    public async Task UpdateAsync_ktery_se_neulozi_necha_refresh_tokeny_i_upozorneni()
     {
         var member = await SeedWithTokensAsync("neulozeno");
 
@@ -245,6 +291,7 @@ public class MemberServiceTests : IAsyncDisposable
 
         Assert.NotEqual("new-hash", await StoredHashAsync(member.Id));
         Assert.Equal(2, await ValidTokensAsync(member.Id));
+        Assert.Equal((2, 2), await PushRegistrationsAsync(member.Id));
     }
 
     // ---------------------------------------------------------------- what a form does not carry

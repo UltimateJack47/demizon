@@ -123,6 +123,13 @@ class _MemberAttendanceDetailScreenState
                         ),
                       ],
                     ),
+                    if (!state.hasStatus) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Bez odpovědi. Vyberte, jestli člen přijde.',
+                        style: TextStyle(color: context.palette.textSecondary),
+                      ),
+                    ],
                     // MAUI: ShowRolePicker => IsAttending && !IsRehearsal
                     if (state.isAttending && !widget.target.isRehearsal) ...[
                       const SizedBox(height: 16),
@@ -171,7 +178,8 @@ class _MemberAttendanceDetailScreenState
                     ),
                     const SizedBox(height: 24),
                     FilledButton(
-                      onPressed: state.isSaving ? null : _save,
+                      onPressed:
+                          state.isSaving || !state.hasStatus ? null : _save,
                       child: const Text('Uložit docházku'),
                     ),
                     const SizedBox(height: 20),

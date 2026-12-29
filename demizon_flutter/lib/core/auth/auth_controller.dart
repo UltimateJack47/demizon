@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/models.dart';
 import '../formatting.dart';
 import '../invalidation.dart';
+import '../notifications/device_registration.dart';
 import '../notifications/notification_navigation.dart';
 import '../providers.dart';
 import 'auth_interceptor.dart';
@@ -175,13 +176,14 @@ class AuthController extends AsyncNotifier<AuthState> {
   /// Změní heslo a uloží nové tokeny. Server tím odhlásí ostatní zařízení, tohle zůstane přihlášené.
   /// Když se člen mezitím odhlásil, tokeny se zahodí i na serveru. Porovnává se login, ne refresh
   /// token: ten se mohl před odesláním změny obnovit.
-  Future<void> changePassword(ChangePasswordRequest request) {
+  Future<void> changePassword(ChangePasswordRequest request) async {
     final interceptor = ref.read(authInterceptorProvider);
-    return interceptor.holdRequestsDuring(() async {
+    var saved = false;
+    await interceptor.holdRequestsDuring(() async {
       final login = await _tokens.login;
       final response =
           await ref.read(apiClientProvider).changePassword(request);
-      final saved = await interceptor.withStoredTokens(() async {
+      saved = await interceptor.withStoredTokens(() async {
         if (await _tokens.login != login) return false;
         await _tokens.saveTokens(response, login ?? '');
         return true;
@@ -190,6 +192,8 @@ class AuthController extends AsyncNotifier<AuthState> {
         unawaited(interceptor.revokeRefreshToken(response.refreshToken));
       }
     });
+    // Server se změnou hesla smazal registrace všech zařízení člena, i téhle.
+    if (saved) unawaited(syncDeviceRegistration(ref.read(apiClientProvider)));
   }
 
   /// Odhlášení — protějšek `ProfileViewModel.LogoutAsync()`.
