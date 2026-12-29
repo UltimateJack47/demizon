@@ -146,7 +146,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'create',
                     // Server by založení stejně odmítl (403).
                     redirect: (context, state) =>
-                        ref.read(authControllerProvider).session?.canCreateEvents ?? false
+                        ref.read(authControllerProvider).session?.canManageEvents ?? false
                             ? null
                             : AppRoutes.events,
                     builder: (context, state) => const CreateEventScreen(),
@@ -167,6 +167,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                     routes: [
                       GoRoute(
                         path: 'edit',
+                        redirect: (context, state) =>
+                            ref.read(authControllerProvider).session?.canManageEvents ?? false
+                                ? null
+                                : AppRoutes.events,
                         builder: (context, state) => EditEventScreen(
                           eventId: int.parse(state.pathParameters['id']!),
                         ),

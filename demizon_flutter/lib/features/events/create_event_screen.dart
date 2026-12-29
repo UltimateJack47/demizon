@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:demizon/core/api_errors.dart';
 import 'package:demizon/core/formatting.dart';
 import 'package:demizon/core/invalidation.dart';
 import 'package:demizon/core/providers.dart';
@@ -24,11 +25,14 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   final _nameController = TextEditingController();
   final _placeController = TextEditingController();
   final _informationController = TextEditingController();
+  final _meetingPlaceController = TextEditingController();
+  final _costumeNoteController = TextEditingController();
 
   late DateTime _dateFromDate = _today;
   TimeOfDay _dateFromTime = const TimeOfDay(hour: 18, minute: 0);
   late DateTime _dateToDate = _today;
   TimeOfDay _dateToTime = const TimeOfDay(hour: 20, minute: 0);
+  DateTime? _meetingAt;
 
   bool _isBusy = false;
   String? _errorMessage;
@@ -49,6 +53,8 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     _nameController.dispose();
     _placeController.dispose();
     _informationController.dispose();
+    _meetingPlaceController.dispose();
+    _costumeNoteController.dispose();
     super.dispose();
   }
 
@@ -68,9 +74,16 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       return;
     }
 
+    if (_meetingAt?.isAfter(_dateFrom) ?? false) {
+      setState(() => _errorMessage = 'Sraz nemůže být po začátku akce.');
+      return;
+    }
+
     setState(() => _isBusy = true);
     try {
       final place = _placeController.text.trim();
+      final meetingPlace = _meetingPlaceController.text.trim();
+      final costumeNote = _costumeNoteController.text.trim();
       final information = _informationController.text.trim();
       await ref.read(apiClientProvider).createEvent(
             CreateEventRequest(
@@ -80,6 +93,9 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
               place: place.isEmpty ? null : place,
               recurrence: 'None',
               information: information.isEmpty ? null : information,
+              meetingAt: _meetingAt,
+              meetingPlace: meetingPlace.isEmpty ? null : meetingPlace,
+              costumeNote: costumeNote.isEmpty ? null : costumeNote,
             ),
           );
 
@@ -87,8 +103,10 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       invalidateAttendanceViews(ref.invalidate);
       if (!mounted) return;
       context.pop();
-    } catch (_) {
-      setState(() => _errorMessage = 'Nepodařilo se vytvořit akci.');
+    } catch (e) {
+      setState(
+        () => _errorMessage = apiErrorText(e, 'Nepodařilo se vytvořit akci.'),
+      );
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -124,6 +142,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                 // MinimumDate="{x:Static sys:DateTime.Today}"
                 firstDate: _today,
                 onDateChanged: (value) => setState(() {
+                  _meetingAt = moveMeeting(_meetingAt, _dateFromDate, value);
                   _dateFromDate = value;
                   // CreateEventViewModel.OnDateFromDateChanged
                   if (_dateToDate.isBefore(value)) _dateToDate = value;
@@ -157,6 +176,15 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            EventInstructionFields(
+              meetingAt: _meetingAt,
+              dateFrom: _dateFrom,
+              onMeetingChanged: (value) => setState(() => _meetingAt = value),
+              meetingPlaceController: _meetingPlaceController,
+              costumeNoteController: _costumeNoteController,
+              enabled: !_isBusy,
+            ),
+            const SizedBox(height: 16),
             EventFormField(
               label: 'Informace (volitelné)',
               child: TextField(
@@ -166,7 +194,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                 maxLines: null,
                 keyboardType: TextInputType.multiline,
                 decoration: const InputDecoration(
-                  hintText: 'Např. sraz, kroje, doprava...',
+                  hintText: 'Např. doprava, program...',
                   border: InputBorder.none,
                   filled: false,
                 ),
@@ -233,6 +261,116 @@ class EventFormField extends StatelessWidget {
   }
 }
 
+/// Sraz posunutý o stejný počet dní jako začátek akce, čas zůstává.
+/// Sdílí ji i `EditEventScreen`.
+DateTime? moveMeeting(DateTime? meetingAt, DateTime oldStart, DateTime newStart) {
+  if (meetingAt == null) return null;
+  // V UTC: místní den při změně času nemá 24 hodin a rozdíl by o den ujel.
+  final days = DateTime.utc(newStart.year, newStart.month, newStart.day)
+      .difference(DateTime.utc(oldStart.year, oldStart.month, oldStart.day))
+      .inDays;
+  return DateTime(
+    meetingAt.year,
+    meetingAt.month,
+    meetingAt.day + days,
+    meetingAt.hour,
+    meetingAt.minute,
+  );
+}
+
+/// Sraz, místo srazu a kroj. Sdílí je i `EditEventScreen`.
+class EventInstructionFields extends StatelessWidget {
+  const EventInstructionFields({
+    super.key,
+    required this.meetingAt,
+    required this.dateFrom,
+    required this.onMeetingChanged,
+    required this.meetingPlaceController,
+    required this.costumeNoteController,
+    required this.enabled,
+  });
+
+  final DateTime? meetingAt;
+
+  /// Začátek akce, ze kterého se sraz předvyplní.
+  final DateTime dateFrom;
+  final ValueChanged<DateTime?> onMeetingChanged;
+  final TextEditingController meetingPlaceController;
+  final TextEditingController costumeNoteController;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EventFormField(label: 'Sraz (volitelné)', child: _meetingRow()),
+        const SizedBox(height: 16),
+        EventFormField(
+          label: 'Místo srazu (volitelné)',
+          child: _textField(meetingPlaceController, 'Např. u kulturáku...'),
+        ),
+        const SizedBox(height: 16),
+        EventFormField(
+          label: 'Kroj (volitelné)',
+          child: _textField(
+            costumeNoteController,
+            'Např. ženy kopanický, muži bez vesty...',
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _meetingRow() {
+    final value = meetingAt;
+    if (value == null) {
+      return SizedBox(
+        width: double.infinity,
+        child: TextButton(
+          onPressed: enabled ? () => onMeetingChanged(dateFrom) : null,
+          child: const Text('Nastavit sraz'),
+        ),
+      );
+    }
+    return Row(
+      children: [
+        Expanded(
+          child: EventDateTimeRow(
+            date: value,
+            time: TimeOfDay.fromDateTime(value),
+            onDateChanged: (d) => onMeetingChanged(
+              DateTime(d.year, d.month, d.day, value.hour, value.minute),
+            ),
+            onTimeChanged: (t) => onMeetingChanged(
+              DateTime(value.year, value.month, value.day, t.hour, t.minute),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Smazat sraz',
+          icon: const Icon(Icons.close),
+          onPressed: enabled ? () => onMeetingChanged(null) : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _textField(TextEditingController controller, String hint) {
+    return TextField(
+      controller: controller,
+      enabled: enabled,
+      minLines: 1,
+      maxLines: null,
+      decoration: InputDecoration(
+        hintText: hint,
+        border: InputBorder.none,
+        filled: false,
+      ),
+    );
+  }
+}
+
 /// Dvojice `DatePicker` + `TimePicker` vedle sebe.
 class EventDateTimeRow extends StatelessWidget {
   const EventDateTimeRow({
@@ -262,7 +400,10 @@ class EventDateTimeRow extends StatelessWidget {
                 context: context,
                 initialDate: date.isBefore(first) ? first : date,
                 firstDate: first,
-                lastDate: DateTime(first.year + 5),
+                // Bez `firstDate` sahá výběr od roku 2000, konec proto počítáme i od data.
+                lastDate: DateTime(
+                  (date.isBefore(first) ? first : date).year + 5,
+                ),
               );
               if (picked != null) onDateChanged(picked);
             },

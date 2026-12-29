@@ -56,7 +56,7 @@ soubor vypadá jako chybějící práce — což je horší než žádný.
 | [`features/zkousky-kalendar/`](features/zkousky-kalendar/README.md) | ✅ v kódu — páteční pravidlo na jednom místě, rušení zkoušek, vícedenní akce. Flutter čeká na telefon. |
 | [`features/krojarka/`](features/krojarka/README.md) | ✅ v kódu — inventář krojů, QR štítky, předávky s fotkou a potvrzením příjemce, údržba, inventura. Flutter čeká na telefon. |
 | [`features/profilovky/`](features/profilovky/README.md) | ✅ v kódu — interní a veřejná fotka člena, správa v profilu a ve formuláři člena. Jen web. |
-| [`features/pokyny-a-obsazeni/`](features/pokyny-a-obsazeni/README.md) | 📝 naplánováno — sraz a kroj u akce, obsazení po skupinách. |
+| [`features/pokyny-a-obsazeni/`](features/pokyny-a-obsazeni/README.md) | ✅ v kódu — sraz a kroj u akce, obsazení po skupinách, vůdce spravuje akce. Flutter čeká na telefon. |
 | [`features/program-vystoupeni/`](features/program-vystoupeni/README.md) | 📝 naplánováno — pořadí tanců u akce, web s tiskem a mobil i bez signálu. |
 
 ## Uzavřené featury

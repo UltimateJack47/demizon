@@ -1,15 +1,21 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Demizon.Common;
 using Demizon.Common.Exceptions;
 using Demizon.Contracts.Events;
 using Demizon.Core.Services.Authentication;
 using Demizon.Core.Services.Event;
 using Demizon.Core.Services.GoogleCalendar;
+using Demizon.Core.Services.Notification;
 using Demizon.Dal;
 using Demizon.Dal.Entities;
+using Demizon.Mvc.Services.Rehearsal;
+using Demizon.Mvc.ViewModels;
 using Demizon.Tests.Unit.Infrastructure;
+using FirebaseAdmin;
+using Google.Apis.Auth.OAuth2;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -20,8 +26,8 @@ using Microsoft.Extensions.Logging;
 namespace Demizon.Tests.Unit;
 
 /// <summary>
-/// <c>EventsController</c>: kdo smí akci založit, co se stane s pokyny k akci a co když
-/// při změně akce selže kalendář nebo databáze.
+/// <c>EventsController</c>: kdo smí akci založit a měnit, co se stane s pokyny k akci, obsazení,
+/// upozornění na změnu a co když při změně akce selže kalendář nebo databáze.
 /// </summary>
 [Collection("WebHost")]
 public class EventsApiTests : IAsyncLifetime
@@ -146,6 +152,369 @@ public class EventsApiTests : IAsyncLifetime
         var response = await client.PostAsJsonAsync("/api/events", Create());
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    // --------------------------------------------------------- kdo mění
+
+    private async Task<HttpStatusCode[]> UpdateCancelPublishDeleteAsync(HttpClient client)
+    {
+        var url = $"/api/events/{_baseFactory.EventId}";
+        return
+        [
+            (await client.PutAsJsonAsync(url, Update())).StatusCode,
+            (await client.PatchAsync($"{url}/cancel", null)).StatusCode,
+            (await client.PatchAsync($"{url}/public", null)).StatusCode,
+            (await client.DeleteAsync(url)).StatusCode,
+        ];
+    }
+
+    [Fact]
+    public async Task Vudce_akci_upravi_zrusi_i_zverejni_ale_nesmaze()
+    {
+        using var client = ClientFor(_factory, "vudce", UserRole.Leader);
+
+        var statuses = await UpdateCancelPublishDeleteAsync(client);
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.Forbidden], statuses);
+        var stored = StoredEvent();
+        Assert.Equal("Přejmenovaná akce", stored.Name);
+        Assert.True(stored.IsCancelled);
+        Assert.True(stored.IsPublic);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(UserRole.ContentManager)]
+    [InlineData(UserRole.CostumeKeeper)]
+    public async Task Ostatni_akci_nezmeni_ani_nesmazou(UserRole? role)
+    {
+        using var client = ClientFor(_factory, "clen", role is { } r ? [r] : []);
+
+        var statuses = await UpdateCancelPublishDeleteAsync(client);
+
+        Assert.All(statuses, s => Assert.Equal(HttpStatusCode.Forbidden, s));
+        Assert.Equal("Testovací vystoupení", StoredEvent().Name);
+    }
+
+    // ------------------------------------------------------ sraz a kroj
+
+    private static CreateEventRequest CreateWithMeeting(DateTime start) => Create() with
+    {
+        DateFrom = start, DateTo = start.AddHours(3),
+        MeetingAt = start.AddHours(-1.5), MeetingPlace = "U sokolovny", CostumeNote = "Ženy kopanický",
+    };
+
+    private static void AssertMeeting(DateTime start, EventDto? dto)
+    {
+        Assert.NotNull(dto);
+        Assert.Equal(start.AddHours(-1.5), dto.MeetingAt);
+        Assert.Equal("U sokolovny", dto.MeetingPlace);
+        Assert.Equal("Ženy kopanický", dto.CostumeNote);
+    }
+
+    [Fact]
+    public async Task Sraz_a_kroj_se_zalozi_a_vrati_v_detailu_mesici_i_nadchazejicich()
+    {
+        var start = PragueClock.Now.Date.AddDays(10).AddHours(18);
+
+        var created = await _admin.PostAsJsonAsync("/api/events", CreateWithMeeting(start));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.ReadFromJsonAsync<EventDto>())!.Id;
+
+        var detail = await _admin.GetStringAsync($"/api/events/{id}");
+        var month = await _admin.GetFromJsonAsync<List<EventDto>>(
+            $"/api/events/month?year={start.Year}&month={start.Month}");
+        var upcoming = await _admin.GetFromJsonAsync<List<EventDto>>("/api/events/upcoming");
+
+        // Místní čas bez posunu, klient ho nesmí přepočítávat.
+        Assert.Contains($"\"meetingAt\":\"{start.AddHours(-1.5):yyyy-MM-ddTHH:mm:ss}\"", detail);
+        AssertMeeting(start, JsonSerializer.Deserialize<EventDto>(detail, JsonSerializerOptions.Web));
+        AssertMeeting(start, month!.Single(e => e.Id == id));
+        AssertMeeting(start, upcoming!.Single(e => e.Id == id));
+    }
+
+    [Fact]
+    public async Task Sraz_a_kroj_se_upravi_a_null_je_smaze()
+    {
+        await UpdateAsync(Update() with
+        {
+            MeetingAt = new DateTime(2026, 5, 31, 8, 0, 0), MeetingPlace = "Nádraží", CostumeNote = "Muži bez vesty",
+        });
+        var changed = StoredEvent();
+
+        var response = await UpdateAsync(Update());
+        var cleared = StoredEvent();
+
+        Assert.Equal(new DateTime(2026, 5, 31, 8, 0, 0), changed.MeetingAt);
+        Assert.Equal("Nádraží", changed.MeetingPlace);
+        Assert.Equal("Muži bez vesty", changed.CostumeNote);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Null(cleared.MeetingAt);
+        Assert.Null(cleared.MeetingPlace);
+        Assert.Null(cleared.CostumeNote);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task Prazdny_text_srazu_a_kroje_se_ulozi_jako_null(string empty)
+    {
+        var created = await _admin.PostAsJsonAsync("/api/events",
+            Create() with { MeetingPlace = empty, CostumeNote = empty });
+        var id = (await created.Content.ReadFromJsonAsync<EventDto>())!.Id;
+        await UpdateAsync(Update() with { MeetingPlace = empty, CostumeNote = empty });
+
+        await using var db = _baseFactory.NewContext();
+        var stored = await db.Events.AsNoTracking()
+            .Where(e => e.Id == id || e.Id == _baseFactory.EventId).ToListAsync();
+        Assert.Equal(2, stored.Count);
+        Assert.All(stored, e => Assert.Null(e.MeetingPlace));
+        Assert.All(stored, e => Assert.Null(e.CostumeNote));
+    }
+
+    [Fact]
+    public async Task Sraz_po_zacatku_akce_odmitne_zalozeni_i_upravu()
+    {
+        var create = Create();
+        var update = Update();
+
+        var created = await _admin.PostAsJsonAsync("/api/events",
+            create with { MeetingAt = create.DateFrom.AddMinutes(1) });
+        var updated = await UpdateAsync(update with { MeetingAt = update.DateFrom.AddMinutes(1) });
+
+        foreach (var response in new[] { created, updated })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("Sraz nemůže být po začátku akce.", body.GetProperty("error").GetString());
+        }
+
+        Assert.Equal("Testovací vystoupení", StoredEvent().Name);
+    }
+
+    [Fact]
+    public async Task Sraz_presne_na_zacatku_akce_projde()
+    {
+        var update = Update();
+
+        var response = await UpdateAsync(update with { MeetingAt = update.DateFrom });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    /// <summary>Webový formulář posílá zpátky celou akci, takže co ViewModel nenese, to uložení smaže.</summary>
+    [Fact]
+    public async Task Ulozeni_z_weboveho_formulare_sraz_a_kroj_nesmaze()
+    {
+        var update = Update();
+        await UpdateAsync(update with
+        {
+            MeetingAt = update.DateFrom.AddHours(-1), MeetingPlace = "Nádraží", CostumeNote = "Muži bez vesty",
+        });
+
+        var form = StoredEvent().ToViewModel();
+        form.Name = "Z formuláře";
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IEventService>()
+                .UpdateAsync(_baseFactory.EventId, form.ToEntity());
+        }
+
+        var stored = StoredEvent();
+        Assert.Equal("Z formuláře", stored.Name);
+        Assert.Equal(update.DateFrom.AddHours(-1), stored.MeetingAt);
+        Assert.Equal("Nádraží", stored.MeetingPlace);
+        Assert.Equal("Muži bez vesty", stored.CostumeNote);
+    }
+
+    // ------------------------------------------------------------- obsazení
+
+    [Fact]
+    public async Task Obsazeni_vidi_bezny_clen_v_novem_tvaru()
+    {
+        var attendee = SeedAttendee("alena", "ok");
+        using var client = ClientFor(_factory, "clen");
+
+        var body = await client.GetFromJsonAsync<JsonElement>($"/api/events/{_baseFactory.EventId}/attendees");
+
+        var members = body.GetProperty("members").EnumerateArray().ToList();
+        var answered = members.Single(m => m.GetProperty("memberId").GetInt32() == attendee);
+        Assert.Equal("alena Test", answered.GetProperty("fullName").GetString());
+        Assert.Equal("women", answered.GetProperty("section").GetString());
+        Assert.Equal("yes", answered.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, answered.GetProperty("comment").ValueKind);
+
+        var silent = members.Single(m => m.GetProperty("memberId").GetInt32() == _baseFactory.MemberId);
+        Assert.Equal("men", silent.GetProperty("section").GetString());
+        Assert.Equal(JsonValueKind.Null, silent.GetProperty("status").ValueKind);
+    }
+
+    [Fact]
+    public async Task Obsazeni_neexistujici_akce_je_404()
+    {
+        var response = await _admin.GetAsync("/api/events/9999/attendees");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // -------------------------------------------------- upozornění na změnu
+
+    private int SeedAnswer(string login, AttendanceStatus? status)
+    {
+        using var db = _baseFactory.NewContext();
+        var member = NewMember(login);
+        if (status is { } s)
+            member.Attendances.Add(new Attendance { EventId = _baseFactory.EventId, Date = DateTime.Today, Status = s });
+        db.Members.Add(member);
+        db.SaveChanges();
+        return member.Id;
+    }
+
+    private async Task<List<SentNotification>> SentAsync()
+    {
+        await using var db = _baseFactory.NewContext();
+        return await db.SentNotifications.AsNoTracking().ToListAsync();
+    }
+
+    private static UpdateEventRequest UpdateStartingAt(DateTime start) =>
+        Update() with { DateFrom = start, DateTo = start.AddHours(3) };
+
+    private static Task<HttpResponseMessage> UpdateAndNotifyAsync(HttpClient client, int eventId, UpdateEventRequest body) =>
+        client.PutAsJsonAsync($"/api/events/{eventId}?notify=true", body);
+
+    [Fact]
+    public async Task Uprava_s_notify_upozorni_vsechny_krome_neprijdu()
+    {
+        var yes = SeedAnswer("jde", AttendanceStatus.Yes);
+        var maybe = SeedAnswer("nevi", AttendanceStatus.Maybe);
+        var silent = SeedAnswer("mlci", null);
+        var no = SeedAnswer("nejde", AttendanceStatus.No);
+
+        var response = await UpdateAndNotifyAsync(_admin, _baseFactory.EventId,
+            UpdateStartingAt(PragueClock.Now.AddMinutes(30)));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var sent = await SentAsync();
+        Assert.All(sent, n => Assert.Equal(NotificationType.EventChanged, n.NotificationType));
+        Assert.All(sent, n => Assert.Equal(_baseFactory.EventId, n.EventId));
+        var recipients = sent.Select(n => n.MemberId).ToList();
+        Assert.Equal(recipients.Distinct().Count(), recipients.Count);
+        Assert.Contains(yes, recipients);
+        Assert.Contains(maybe, recipients);
+        Assert.Contains(silent, recipients);
+        Assert.Contains(_baseFactory.MemberId, recipients);
+        Assert.DoesNotContain(no, recipients);
+    }
+
+    [Fact]
+    public async Task Uprava_bez_notify_nikoho_neupozorni()
+    {
+        await UpdateAsync(UpdateStartingAt(PragueClock.Now.AddDays(10)));
+
+        Assert.Empty(await SentAsync());
+    }
+
+    [Fact]
+    public async Task Zrusena_akce_o_zmene_neupozorni()
+    {
+        var response = await UpdateAndNotifyAsync(_admin, _baseFactory.EventId,
+            UpdateStartingAt(PragueClock.Now.AddDays(10)) with { IsCancelled = true });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(await SentAsync());
+    }
+
+    /// <summary>Začátek akce je místní čas, v UTC by akce vypadala jako budoucí ještě hodinu nebo dvě.</summary>
+    [Fact]
+    public async Task Probehla_akce_o_zmene_neupozorni()
+    {
+        var response = await UpdateAndNotifyAsync(_admin, _baseFactory.EventId,
+            UpdateStartingAt(PragueClock.Now.AddMinutes(-30)));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(await SentAsync());
+    }
+
+    [Fact]
+    public async Task Selhani_odeslani_neshodi_ulozenou_upravu()
+    {
+        await using var failing = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IPushSubscriptionService>();
+            services.AddSingleton<IPushSubscriptionService, FailingSubscriptions>();
+        }));
+        using var client = ClientFor(failing, "admin-push", UserRole.Admin);
+
+        var response = await UpdateAndNotifyAsync(client, _baseFactory.EventId,
+            UpdateStartingAt(PragueClock.Now.AddDays(10)));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Přejmenovaná akce", StoredEvent().Name);
+        Assert.Contains(_log.Messages, m => m.Contains("Změna akce"));
+        Assert.Empty(await SentAsync());
+    }
+
+    /// <summary>Jde až na HTTP vrstvu Firebase, takže hlídá i titulek a to, že se text opravdu odešle.</summary>
+    [Fact]
+    public async Task Uprava_s_notify_odesle_push_s_nazvem_datem_a_srazem()
+    {
+        var yes = SeedAnswer("jde", AttendanceStatus.Yes);
+        var no = SeedAnswer("nejde", AttendanceStatus.No);
+        await using (var db = _baseFactory.NewContext())
+        {
+            db.DeviceTokens.AddRange(
+                new DeviceToken { MemberId = yes, Token = "mobil-jde" },
+                new DeviceToken { MemberId = no, Token = "mobil-nejde" });
+            await db.SaveChangesAsync();
+        }
+
+        var start = PragueClock.Now.Date.AddDays(10).AddHours(18);
+        var meetingAt = start.AddHours(-2);
+        var http = new RecordingFirebaseHttp();
+        // Výchozí aplikace je jedna na proces, host si ji při startu mohl založit podle konfigurace.
+        FirebaseApp.DefaultInstance?.Delete();
+        var firebase = FirebaseApp.Create(new AppOptions
+        {
+            Credential = GoogleCredential.FromAccessToken("test"),
+            ProjectId = "test",
+            HttpClientFactory = http,
+        });
+        try
+        {
+            var response = await UpdateAndNotifyAsync(_admin, _baseFactory.EventId,
+                UpdateStartingAt(start) with { MeetingAt = meetingAt, MeetingPlace = "Nádraží" });
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+        finally
+        {
+            firebase.Delete();
+        }
+
+        var message = JsonDocument.Parse(Assert.Single(http.Bodies)).RootElement.GetProperty("message");
+        Assert.Equal("mobil-jde", message.GetProperty("token").GetString());
+        var notification = message.GetProperty("notification");
+        Assert.Equal("Změna akce", notification.GetProperty("title").GetString());
+        Assert.Equal(
+            $"Přejmenovaná akce – {start:d. M. yyyy}. Sraz {meetingAt:d. M.} v 16:00, Nádraží",
+            notification.GetProperty("body").GetString());
+    }
+
+    [Theory]
+    [InlineData(true, "Nádraží", "Hody – 1. 6. 2026. Sraz 31. 5. v 8:05, Nádraží")]
+    [InlineData(true, null, "Hody – 1. 6. 2026. Sraz 31. 5. v 8:05")]
+    [InlineData(false, "Nádraží", "Hody – 1. 6. 2026. Sraz: Nádraží")]
+    [InlineData(false, null, "Hody – 1. 6. 2026")]
+    public void Text_upozorneni_nese_nazev_datum_a_sraz(bool hasMeetingTime, string? place, string expected)
+    {
+        var ev = new Event
+        {
+            Name = "Hody",
+            DateFrom = new DateTime(2026, 6, 1, 18, 0, 0),
+            MeetingAt = hasMeetingTime ? new DateTime(2026, 5, 31, 8, 5, 0) : null,
+            MeetingPlace = place,
+        };
+
+        Assert.Equal(expected, RehearsalWorkflow.EventChangedBody(ev));
     }
 
     // ---------------------------------------------------- pokyny k akci
@@ -383,6 +752,39 @@ public class EventsApiTests : IAsyncLifetime
             log.Add(googleEventId);
             return Task.FromResult(true);
         }
+    }
+
+    /// <summary>Podvržená HTTP vrstva pod skutečným Firebase klientem.</summary>
+    private sealed class RecordingFirebaseHttp : Google.Apis.Http.HttpClientFactory
+    {
+        public List<string> Bodies { get; } = [];
+
+        protected override HttpMessageHandler CreateHandler(Google.Apis.Http.CreateHttpClientArgs args) => new Handler(Bodies);
+
+        private sealed class Handler(List<string> bodies) : HttpMessageHandler
+        {
+            protected override async Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                bodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = request,
+                    Content = JsonContent.Create(new { name = "projects/test/messages/1" }),
+                };
+            }
+        }
+    }
+
+    private sealed class FailingSubscriptions : IPushSubscriptionService
+    {
+        public Task<List<PushSubscription>> GetByMemberAsync(int memberId) =>
+            throw new InvalidOperationException("Push nejde odeslat (dvojník).");
+
+        public Task<PushSubscription?> FindAsync(int memberId, string endpoint) => throw new NotSupportedException();
+        public Task AddAsync(PushSubscription subscription) => throw new NotSupportedException();
+        public Task RemoveAsync(int memberId, string endpoint) => throw new NotSupportedException();
+        public Task<List<PushSubscription>> GetAllAsync() => throw new NotSupportedException();
     }
 
     private sealed class DeleteFailingEventService(IEventService inner) : IEventService

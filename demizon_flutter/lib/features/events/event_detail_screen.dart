@@ -106,6 +106,13 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
             _lockedCard(event!)
           else ...[
             _statusButtons(s),
+            if (!s.canSaveAttendance) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Zatím bez odpovědi. Vyberte, jestli přijdete.',
+                style: TextStyle(color: context.palette.textSecondary),
+              ),
+            ],
             if (s.isAttending) ...[
               const SizedBox(height: 16),
               _rolePicker(s),
@@ -114,11 +121,15 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
             _commentField(),
             const SizedBox(height: 24),
             FilledButton(
-              onPressed: _isBusy ? null : _saveAttendance,
+              onPressed:
+                  _isBusy || !s.canSaveAttendance ? null : _saveAttendance,
               child: const Text('Uložit docházku'),
             ),
           ],
-          if (s.isAdmin || s.canCancelRehearsal || s.canRestoreRehearsal) ...[
+          if (s.isAdmin ||
+              s.canManageEvents ||
+              s.canCancelRehearsal ||
+              s.canRestoreRehearsal) ...[
             const SizedBox(height: 24),
             _adminCard(s),
           ],
@@ -179,6 +190,12 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                 ],
               ),
             ],
+            if (event.meetingAt != null)
+              _instructionRow('🕒', 'Sraz: ${formatDateTimeLong(event.meetingAt!)}'),
+            if (event.meetingPlace != null && event.meetingPlace!.isNotEmpty)
+              _instructionRow('🚩', 'Místo srazu: ${event.meetingPlace}'),
+            if (event.costumeNote != null && event.costumeNote!.isNotEmpty)
+              _instructionRow('👗', 'Kroj: ${event.costumeNote}'),
             if (event.information != null && event.information!.isNotEmpty) ...[
               const SizedBox(height: 8),
               Row(
@@ -232,6 +249,25 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
     );
   }
 
+  Widget _instructionRow(String icon, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(icon, style: const TextStyle(fontSize: 16)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(color: context.palette.textPrimary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Místo formuláře u zrušené zkoušky. Docházka na ni v databázi zůstává
   /// a vrátí se, když admin zkoušku obnoví.
   Widget _lockedCard(Event event) {
@@ -249,9 +285,25 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
     );
   }
 
-  // ── Kdo přijde ──────────────────────────────────────────────────────────
+  // ── Obsazení ────────────────────────────────────────────────────────────
 
   Widget _attendeesCard(EventAttendees attendees) {
+    const sections = {'women': 'Ženy', 'men': 'Muži', 'music': 'Muzika'};
+    const otherStatuses = {
+      'maybe': 'Neví',
+      'no': 'Nepřijde',
+      null: 'Bez odpovědi',
+    };
+
+    List<EventAttendee> coming(String section) => [
+          for (final m in attendees.members)
+            if (m.status == 'yes' && m.section == section) m,
+        ];
+    List<EventAttendee> withStatus(String? status) => [
+          for (final m in attendees.members)
+            if (m.status == status) m,
+        ];
+
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -259,53 +311,32 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Kdo přijde',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+                color: context.palette.textPrimary,
+              ),
             ),
             const SizedBox(height: 12),
             Wrap(
               spacing: 16,
               runSpacing: 4,
               children: [
-                _summary('👥', 'Celkem: ${attendees.totalCount}'),
-                _summary('💃', 'Tanečníci: ${attendees.dancerCount}'),
-                _summary('🎵', 'Muzikanti: ${attendees.musicianCount}'),
+                for (final MapEntry(:key, :value) in sections.entries)
+                  Text(
+                    '$value: ${coming(key).length}',
+                    style: TextStyle(color: context.palette.textPrimary),
+                  ),
               ],
             ),
-            const SizedBox(height: 12),
-            for (final a in attendees.attendees)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    const Text(
-                      '✓',
-                      style: TextStyle(
-                        color: DemizonColors.attendanceYes,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        a.fullName,
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // MAUI zobrazoval syrovou API hodnotu ("dancer"/"musician").
-                    // TODO(verify): nemá se místo toho použít apiRoleToDisplay?
-                    Text(
-                      a.activityRole ?? '',
-                      style: TextStyle(
-                        color: context.palette.textSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
+            for (final MapEntry(:key, :value) in sections.entries)
+              ..._attendeeGroup(value, coming(key)),
+            for (final MapEntry(:key, :value) in otherStatuses.entries)
+              ..._attendeeGroup(
+                '$value (${withStatus(key).length})',
+                withStatus(key),
               ),
           ],
         ),
@@ -313,14 +344,62 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
     );
   }
 
-  Widget _summary(String icon, String text) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(icon, style: const TextStyle(fontSize: 14)),
-        const SizedBox(width: 4),
-        Text(text, style: const TextStyle(fontSize: 13)),
-      ],
+  List<Widget> _attendeeGroup(String title, List<EventAttendee> members) {
+    if (members.isEmpty) return const [];
+    return [
+      const SizedBox(height: 12),
+      Text(
+        title,
+        style: TextStyle(
+          fontWeight: FontWeight.bold,
+          color: context.palette.textSecondary,
+        ),
+      ),
+      for (final m in members) _attendeeRow(m),
+    ];
+  }
+
+  Widget _attendeeRow(EventAttendee member) {
+    final comment = member.comment;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            switch (member.status) {
+              'yes' => '✓',
+              'maybe' => '?',
+              'no' => '✗',
+              _ => '–',
+            },
+            style: TextStyle(
+              color: DemizonTheme.attendanceColor(member.status),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  member.fullName,
+                  style: TextStyle(color: context.palette.textPrimary),
+                ),
+                if (comment != null && comment.isNotEmpty)
+                  Text(
+                    comment,
+                    style: TextStyle(
+                      color: context.palette.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -450,7 +529,7 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
     );
   }
 
-  // ── Správa (admin) ──────────────────────────────────────────────────────
+  // ── Správa ──────────────────────────────────────────────────────────────
 
   Widget _adminCard(EventDetailState s) {
     return Card(
@@ -500,7 +579,7 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
-            if (!s.isRehearsal && s.isAdmin)
+            if (s.canManageEvents)
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFFA8845E),

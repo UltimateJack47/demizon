@@ -9,4 +9,7 @@ public sealed record EventDto(
     bool IsPublic = false,
     int? NotifyBeforeDays = null,
     string? CancellationReason = null,
-    string? Information = null);
+    string? Information = null,
+    DateTime? MeetingAt = null,
+    string? MeetingPlace = null,
+    string? CostumeNote = null);

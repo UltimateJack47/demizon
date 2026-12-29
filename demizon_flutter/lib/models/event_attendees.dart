@@ -4,18 +4,26 @@ part 'event_attendees.g.dart';
 
 /// Protějšek Demizon.Contracts/Events/EventAttendeesDto.cs (záznam EventAttendeeDto)
 ///
-/// Jeden účastník akce.
+/// Jeden člen v obsazení akce.
 @JsonSerializable()
 class EventAttendee {
   const EventAttendee({
     required this.memberId,
     required this.fullName,
-    this.activityRole,
+    required this.section,
+    this.status,
+    this.comment,
   });
 
   final int memberId;
   final String fullName;
-  final String? activityRole;
+
+  /// "women" | "men" | "music".
+  final String section;
+
+  /// "yes" | "maybe" | "no", `null` = ještě neodpověděl.
+  final String? status;
+  final String? comment;
 
   factory EventAttendee.fromJson(Map<String, dynamic> json) =>
       _$EventAttendeeFromJson(json);
@@ -25,20 +33,12 @@ class EventAttendee {
 
 /// Protějšek Demizon.Contracts/Events/EventAttendeesDto.cs
 ///
-/// Seznam účastníků akce se souhrnnými počty.
+/// Obsazení akce, seřazené podle příjmení.
 @JsonSerializable(explicitToJson: true)
 class EventAttendees {
-  const EventAttendees({
-    required this.attendees,
-    required this.dancerCount,
-    required this.musicianCount,
-    required this.totalCount,
-  });
+  const EventAttendees({required this.members});
 
-  final List<EventAttendee> attendees;
-  final int dancerCount;
-  final int musicianCount;
-  final int totalCount;
+  final List<EventAttendee> members;
 
   factory EventAttendees.fromJson(Map<String, dynamic> json) =>
       _$EventAttendeesFromJson(json);

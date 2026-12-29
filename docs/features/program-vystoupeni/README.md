@@ -6,8 +6,7 @@
 U akce je vidět pořadí tanců a dalších čísel. Sestaví ho admin nebo vůdce na webu i v mobilu, členové si ho
 otevřou v mobilu i bez signálu a z webu jde vytisknout do zákulisí.
 
-**Začít až po dokončení [`pokyny-a-obsazeni`](../pokyny-a-obsazeni/README.md):** mění stejné stránky akce,
-kontrakty i migrace.
+Navazuje na [`pokyny-a-obsazeni`](../pokyny-a-obsazeni/README.md), hotové a sloučené v `master` (67b8b28).
 
 ## Rozhodnutí
 
@@ -70,8 +69,8 @@ Dnešní `ResultErrorKind` konflikt nezná (`Rejected` je záměrně 400). Přid
   druhé dostane 409 a nic nezmění. Platí i pro první uložení prázdného programu.
 - **AC-A4** Tanec se vrací s aktuálním názvem. `DanceService.DeleteAsync` předtím v téže transakci změní jeho položky
   na `Text` s aktuálním názvem.
-- **AC-A5** Běžný člen dostane na `PUT` a `notify` 403, nepřihlášený 401 na všechno.
-- **AC-A6** Upozornění dostanou všichni kromě „nepřijdu“, stejnou cestou jako „Změna akce“ z `pokyny-a-obsazeni`.
+- **AC-A5** Úpravy hlídá `RoleNames.EventManagers`, ve Flutteru `canManageEvents`. Běžný člen dostane na `PUT` a `notify` 403, nepřihlášený 401 na všechno.
+- **AC-A6** Upozornění dostanou všichni kromě „nepřijdu“, stejnou cestou jako `RehearsalWorkflow.NotifyEventChangedAsync`.
   Data pushe nesou `eventId` a `program=true`. Webový push otevře stránku programu: `WebPushSender.SendAsync` má
   parametr `url`, `AttendanceReminderService.SendToMemberAsync` ho dnes nepředává.
 - **AC-A7** Součet a počet položek bez minut počítá jen služba, web i mobil ho přebírají. Nadpisy se nepočítají.
@@ -114,7 +113,7 @@ přepíše na popis dnešního chování.
 
 | Krok | Tokeny agenta | Závisí na |
 |---|---|---|
-| A databáze, služba, API | 150–200 tisíc | `pokyny-a-obsazeni` v `master` |
+| A databáze, služba, API | 150–200 tisíc | |
 | B web | 200–250 tisíc | A |
 | C mobil | 200–250 tisíc | A |
 | D review | 100–150 tisíc | B, C |
@@ -125,7 +124,6 @@ přepíše na popis dnešního chování.
 
 ## Předání nové session
 
-1. Ověř, že `pokyny-a-obsazeni` je v `origin/master` a že databáze a API výše jsou schválené.
+1. Ověř, že databáze a API výše jsou schválené.
 2. Pracuj ve vlastním worktree z větve `program-vystoupeni`, slouč do ní `origin/master`.
 3. Postupuj podle [`agenti.md`](../../agenti.md): hlavní session řídí a kontroluje, kód píšou subagenti.
-4. Názvy z `pokyny-a-obsazeni` (typ notifikace, role, soubory) ověř v kódu, tenhle plán vznikl před ním.

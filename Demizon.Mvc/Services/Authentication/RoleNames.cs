@@ -22,6 +22,8 @@ public static class RoleNames
     /// <summary>Who may cancel and restore rehearsals: an admin or an ensemble leader.</summary>
     public const string RehearsalManagers = Admin + "," + Leader;
 
-    /// <summary>Who may create an event through the API (mobile): an admin or an ensemble leader.</summary>
-    public const string EventCreators = Admin + "," + Leader;
+    /// <summary>
+    /// Who may create, edit, cancel and publish an event: an admin or an ensemble leader. Only an admin deletes it.
+    /// </summary>
+    public const string EventManagers = Admin + "," + Leader;
 }

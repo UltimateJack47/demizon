@@ -48,6 +48,9 @@ public enum NotificationType
     /// <summary>Akce byla zrušena (volitelný push při zrušení).</summary>
     EventCancelled = 5,
 
+    /// <summary>Akce se změnila (volitelný push při úpravě).</summary>
+    EventChanged = 6,
+
     /// <summary>Chybí docházka na zkoušku – 5 dní předem.</summary>
     RehearsalReminder5Days = 10,
 

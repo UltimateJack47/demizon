@@ -143,7 +143,11 @@ public class AttendanceService(DemizonContext demizonContext, ILogger<Attendance
         return await DemizonContext.Attendances
             .AsNoTracking()
             .Include(x => x.Event)
-            .Where(x => x.MemberId == memberId && x.Date >= dateFrom && x.Date <= dateTo)
+            .Where(x => x.MemberId == memberId)
+            // Attendance.Date se při přesunu akce nemění, u akce proto rozhoduje její začátek.
+            .Where(x => x.Event == null
+                ? x.Date >= dateFrom && x.Date <= dateTo
+                : x.Event.DateFrom >= dateFrom && x.Event.DateFrom <= dateTo)
             .ToListAsync();
     }
 
@@ -154,7 +158,11 @@ public class AttendanceService(DemizonContext demizonContext, ILogger<Attendance
         return await DemizonContext.Attendances
             .AsNoTracking()
             .Include(x => x.Event)
-            .Where(x => memberIds.Contains(x.MemberId) && x.Date >= dateFrom && x.Date <= dateTo)
+            .Where(x => memberIds.Contains(x.MemberId))
+            // Období ze stejného důvodu jako GetMemberAttendancesAsync.
+            .Where(x => x.Event == null
+                ? x.Date >= dateFrom && x.Date <= dateTo
+                : x.Event.DateFrom >= dateFrom && x.Event.DateFrom <= dateTo)
             .ToListAsync();
     }
 }

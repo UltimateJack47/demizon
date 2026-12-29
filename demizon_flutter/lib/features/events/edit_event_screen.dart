@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:demizon/core/api_errors.dart';
+import 'package:demizon/core/auth/auth_controller.dart';
 import 'package:demizon/core/invalidation.dart';
 import 'package:demizon/core/providers.dart';
 import 'package:demizon/core/theme.dart';
 import 'package:demizon/models/models.dart';
 
-import 'create_event_screen.dart' show EventFormField, EventDateTimeRow;
+import 'create_event_screen.dart'
+    show EventFormField, EventDateTimeRow, EventInstructionFields, moveMeeting;
 import 'event_detail_controller.dart';
 
 /// Přepis `Demizon.Maui/Pages/EditEventPage.xaml` + `EditEventViewModel.cs`.
@@ -24,14 +27,18 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
   final _nameController = TextEditingController();
   final _placeController = TextEditingController();
   final _informationController = TextEditingController();
+  final _meetingPlaceController = TextEditingController();
+  final _costumeNoteController = TextEditingController();
 
   DateTime _dateFromDate = DateTime.now();
   TimeOfDay _dateFromTime = const TimeOfDay(hour: 18, minute: 0);
   DateTime _dateToDate = DateTime.now();
   TimeOfDay _dateToTime = const TimeOfDay(hour: 20, minute: 0);
+  DateTime? _meetingAt;
 
   bool _isPublic = false;
   bool _isCancelled = false;
+  bool _notify = false;
 
   bool _isLoading = true;
   bool _loadFailed = false;
@@ -55,6 +62,8 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
     _nameController.dispose();
     _placeController.dispose();
     _informationController.dispose();
+    _meetingPlaceController.dispose();
+    _costumeNoteController.dispose();
     super.dispose();
   }
 
@@ -67,6 +76,9 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
         _nameController.text = ev.name;
         _placeController.text = ev.place ?? '';
         _informationController.text = ev.information ?? '';
+        _meetingAt = ev.meetingAt;
+        _meetingPlaceController.text = ev.meetingPlace ?? '';
+        _costumeNoteController.text = ev.costumeNote ?? '';
         _dateFromDate =
             DateTime(ev.dateFrom.year, ev.dateFrom.month, ev.dateFrom.day);
         _dateFromTime = TimeOfDay.fromDateTime(ev.dateFrom);
@@ -101,9 +113,16 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
       return;
     }
 
+    if (_meetingAt?.isAfter(_dateFrom) ?? false) {
+      setState(() => _errorMessage = 'Sraz nemůže být po začátku akce.');
+      return;
+    }
+
     setState(() => _isBusy = true);
     try {
       final place = _placeController.text.trim();
+      final meetingPlace = _meetingPlaceController.text.trim();
+      final costumeNote = _costumeNoteController.text.trim();
       await ref.read(apiClientProvider).updateEvent(
             widget.eventId,
             UpdateEventRequest(
@@ -116,14 +135,20 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
               isCancelled: _isCancelled,
               // Prázdný řetězec, ne null: ten by na serveru nechal starý text.
               information: _informationController.text.trim(),
+              meetingAt: _meetingAt,
+              meetingPlace: meetingPlace.isEmpty ? null : meetingPlace,
+              costumeNote: costumeNote.isEmpty ? null : costumeNote,
             ),
+            _notify && !_isCancelled,
           );
 
       _invalidateEvent();
       if (!mounted) return;
       context.pop();
-    } catch (_) {
-      setState(() => _errorMessage = 'Nepodařilo se uložit akci.');
+    } catch (e) {
+      setState(
+        () => _errorMessage = apiErrorText(e, 'Nepodařilo se uložit akci.'),
+      );
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -174,6 +199,8 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isAdmin = ref.watch(authControllerProvider).session?.isAdmin ?? false;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Upravit akci')),
       body: _isLoading
@@ -206,6 +233,8 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
                       time: _dateFromTime,
                       // U editace DatePicker minimum nemá (akce může být v minulosti).
                       onDateChanged: (value) => setState(() {
+                        _meetingAt =
+                            moveMeeting(_meetingAt, _dateFromDate, value);
                         _dateFromDate = value;
                         // EditEventViewModel.OnDateFromDateChanged
                         if (_dateToDate.isBefore(value)) _dateToDate = value;
@@ -241,6 +270,15 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
+                  EventInstructionFields(
+                    meetingAt: _meetingAt,
+                    dateFrom: _dateFrom,
+                    onMeetingChanged: (value) => setState(() => _meetingAt = value),
+                    meetingPlaceController: _meetingPlaceController,
+                    costumeNoteController: _costumeNoteController,
+                    enabled: !_isBusy,
+                  ),
+                  const SizedBox(height: 16),
                   EventFormField(
                     label: 'Informace (volitelné)',
                     child: TextField(
@@ -250,7 +288,7 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
                       maxLines: null,
                       keyboardType: TextInputType.multiline,
                       decoration: const InputDecoration(
-                        hintText: 'Např. sraz, kroje, doprava...',
+                        hintText: 'Např. doprava, program...',
                         border: InputBorder.none,
                         filled: false,
                       ),
@@ -270,6 +308,16 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
                     activeColor: DemizonColors.attendanceNo,
                     onChanged: (value) => setState(() => _isCancelled = value),
                   ),
+                  // U zrušené akce server upozornění na změnu neposílá.
+                  if (!_isCancelled) ...[
+                    const SizedBox(height: 16),
+                    _toggleCard(
+                      label: 'Upozornit členy',
+                      value: _notify,
+                      activeColor: const Color(0xFF6B8E4E),
+                      onChanged: (value) => setState(() => _notify = value),
+                    ),
+                  ],
                   if (_errorMessage != null) ...[
                     const SizedBox(height: 16),
                     Text(
@@ -285,22 +333,24 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
                     onPressed: _isBusy ? null : _save,
                     child: const Text('Uložit změny'),
                   ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
-                      foregroundColor: const Color(0xFFC0392B),
-                      side: const BorderSide(color: Color(0xFFC0392B)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                  if (isAdmin) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        foregroundColor: const Color(0xFFC0392B),
+                        side: const BorderSide(color: Color(0xFFC0392B)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _isBusy ? null : _delete,
+                      child: const Text(
+                        'Smazat akci',
+                        style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
-                    onPressed: _isBusy ? null : _delete,
-                    child: const Text(
-                      'Smazat akci',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
+                  ],
                   const SizedBox(height: 20),
                   if (_isBusy) const Center(child: CircularProgressIndicator()),
                 ],

@@ -8,6 +8,7 @@
 @using Microsoft.EntityFrameworkCore
 
 @inject IEventService EventService
+@inject EventLineupService EventLineup
 @inject RehearsalWorkflow RehearsalWorkflow
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -37,7 +38,7 @@ else
                      Icon="@Icons.Material.Filled.VisibilityOff">Neveřejná</MudChip>
         }
         <MudSpacer/>
-        <AuthorizeView Roles="Admin">
+        <AuthorizeView Roles="@RoleNames.EventManagers">
             <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary"
                            OnClick="OpenEditDialog" title="Upravit akci"/>
         </AuthorizeView>
@@ -65,6 +66,14 @@ else
                                     @if (Model.DateFrom.Date == Model.DateTo.Date)
                                     {
                                         @Model.DateFrom.ToString("d. MMMM yyyy")
+                                        @if (Model.HasTime)
+                                        {
+                                            @($", {Model.DateFrom:H:mm}–{Model.DateTo:H:mm}")
+                                        }
+                                    }
+                                    else if (Model.HasTime)
+                                    {
+                                        @($"{Model.DateFrom:d. MMMM yyyy, H:mm} – {Model.DateTo:d. MMMM yyyy, H:mm}")
                                     }
                                     else
                                     {
@@ -80,6 +89,33 @@ else
                                 <MudStack Spacing="0">
                                     <MudText Typo="Typo.caption" Color="Color.Secondary">Místo</MudText>
                                     <MudText Typo="Typo.body2">@Model.Place</MudText>
+                                </MudStack>
+                            </MudListItem>
+                        }
+                        @if (Model.MeetingAt is not null || !string.IsNullOrWhiteSpace(Model.MeetingPlace))
+                        {
+                            <MudDivider/>
+                            <MudListItem T="string" Icon="@Icons.Material.Filled.DirectionsBus" IconColor="Color.Default">
+                                <MudStack Spacing="0">
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">Sraz</MudText>
+                                    @if (Model.MeetingAt is { } meetingAt)
+                                    {
+                                        <MudText Typo="Typo.body2">@meetingAt.ToString("d. MMMM yyyy, H:mm")</MudText>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(Model.MeetingPlace))
+                                    {
+                                        <MudText Typo="Typo.body2">@Model.MeetingPlace</MudText>
+                                    }
+                                </MudStack>
+                            </MudListItem>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.CostumeNote))
+                        {
+                            <MudDivider/>
+                            <MudListItem T="string" Icon="@Icons.Material.Filled.Checkroom" IconColor="Color.Default">
+                                <MudStack Spacing="0">
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">Kroj</MudText>
+                                    <MudText Typo="Typo.body2">@Model.CostumeNote</MudText>
                                 </MudStack>
                             </MudListItem>
                         }
@@ -138,85 +174,40 @@ else
             </MudCard>
         </MudItem>
 
-        <!-- ─── Přehled docházky ─── -->
-        @{
-            var attending = _attendances.Where(a => a.Status == AttendanceStatus.Yes).ToList();
-            var notAttending = _attendances.Where(a => a.Status == AttendanceStatus.No).ToList();
-        }
-        @if (_attendances.Count > 0)
-        {
-            <MudItem xs="12">
-                <MudCard Elevation="2">
-                    <MudCardHeader>
-                        <CardHeaderContent>
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                                <MudIcon Icon="@Icons.Material.Filled.People" Color="Color.Primary"/>
-                                <MudText Typo="Typo.h6">Docházka</MudText>
-                                <MudChip T="string" Size="Size.Small" Color="Color.Success">
-                                    @attending.Count přijde
-                                </MudChip>
-                                @if (notAttending.Count > 0)
-                                {
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined">
-                                        @notAttending.Count nepřijde
-                                    </MudChip>
-                                }
-                            </MudStack>
-                        </CardHeaderContent>
-                    </MudCardHeader>
-                    <MudCardContent>
-                        <MudGrid Spacing="3">
-                            @if (attending.Count > 0)
-                            {
-                                <MudItem xs="12" md="6">
-                                    <MudText Typo="Typo.subtitle2" Color="Color.Success" Class="mb-2">Účastní se</MudText>
-                                    @foreach (var a in attending.OrderBy(a => a.Member.Surname))
-                                    {
-                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-1">
-                                            <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small"/>
-                                            <MudText Typo="Typo.body2">@a.Member.Name @a.Member.Surname</MudText>
-                                            @if (a.ActivityRole == AttendanceActivityRole.Dancer)
-                                            {
-                                                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined" Style="height: 20px;">Tanec</MudChip>
-                                            }
-                                            else if (a.ActivityRole == AttendanceActivityRole.Musician)
-                                            {
-                                                <MudChip T="string" Size="Size.Small" Color="Color.Dark" Variant="Variant.Outlined" Style="height: 20px;">Muzika</MudChip>
-                                            }
-                                            @if (!string.IsNullOrWhiteSpace(a.Comment))
-                                            {
-                                                <MudTooltip Text="@a.Comment">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Comment" Size="Size.Small" Color="Color.Secondary"/>
-                                                </MudTooltip>
-                                            }
-                                        </MudStack>
-                                    }
-                                </MudItem>
-                            }
-                            @if (notAttending.Count > 0)
-                            {
-                                <MudItem xs="12" md="6">
-                                    <MudText Typo="Typo.subtitle2" Color="Color.Error" Class="mb-2">Neúčastní se</MudText>
-                                    @foreach (var a in notAttending.OrderBy(a => a.Member.Surname))
-                                    {
-                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-1">
-                                            <MudIcon Icon="@Icons.Material.Filled.Cancel" Color="Color.Error" Size="Size.Small"/>
-                                            <MudText Typo="Typo.body2">@a.Member.Name @a.Member.Surname</MudText>
-                                            @if (!string.IsNullOrWhiteSpace(a.Comment))
-                                            {
-                                                <MudTooltip Text="@a.Comment">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Comment" Size="Size.Small" Color="Color.Secondary"/>
-                                                </MudTooltip>
-                                            }
-                                        </MudStack>
-                                    }
-                                </MudItem>
-                            }
-                        </MudGrid>
-                    </MudCardContent>
-                </MudCard>
-            </MudItem>
-        }
+        <!-- ─── Obsazení ─── -->
+        <MudItem xs="12">
+            <MudCard Elevation="2" Class="event-lineup">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+                            <MudIcon Icon="@Icons.Material.Filled.People" Color="Color.Primary"/>
+                            <MudText Typo="Typo.h6">Obsazení</MudText>
+                            <MudText Typo="Typo.body2">
+                                Přijde: ženy @Coming(EventSection.Women).Count, muži @Coming(EventSection.Men).Count,
+                                muzika @Coming(EventSection.Music).Count
+                            </MudText>
+                        </MudStack>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudGrid Spacing="3">
+                        <LineupGroup Title="Ženy" Members="Coming(EventSection.Women)"
+                                     Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success"/>
+                        <LineupGroup Title="Muži" Members="Coming(EventSection.Men)"
+                                     Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success"/>
+                        <LineupGroup Title="Muzika" Members="Coming(EventSection.Music)"
+                                     Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success"/>
+                        <MudItem xs="12"><MudDivider/></MudItem>
+                        <LineupGroup Title="Neví" Members="WithStatus(AttendanceStatus.Maybe)"
+                                     Icon="@Icons.Material.Filled.Help" Color="Color.Warning"/>
+                        <LineupGroup Title="Nepřijde" Members="WithStatus(AttendanceStatus.No)"
+                                     Icon="@Icons.Material.Filled.Cancel" Color="Color.Error"/>
+                        <LineupGroup Title="Bez odpovědi" Members="WithStatus(null)"
+                                     Icon="@Icons.Material.Filled.HourglassEmpty" Color="Color.Default"/>
+                    </MudGrid>
+                </MudCardContent>
+            </MudCard>
+        </MudItem>
 
     </MudGrid>
 }
@@ -225,7 +216,7 @@ else
     [Parameter] public int Id { get; set; }
 
     private EventViewModel Model { get; set; } = new();
-    private List<AttendanceViewModel> _attendances = [];
+    private List<EventLineupMember> _lineup = [];
     private bool _loaded = false;
 
     protected override async Task OnInitializedAsync()
@@ -235,42 +226,54 @@ else
 
     private async Task LoadEvent()
     {
-        var entity = await EventService.GetAll()
-            .Include(e => e.Attendances)
-            .ThenInclude(a => a.Member)
-            .FirstOrDefaultAsync(e => e.Id == Id);
-        if (entity is null) return;
+        var model = await ReadEventAsync();
+        if (model is null) return;
 
-        Model = entity.ToViewModel();
-        _attendances = entity.Attendances
-            .Select(a =>
-            {
-                var vm = a.ToViewModel();
-                vm.Member = a.Member?.ToViewModel() ?? new MemberViewModel();
-                return vm;
-            })
-            .ToList();
+        Model = model;
+        _lineup = await EventLineup.GetAsync(Id) ?? [];
 
         PageService.SetTitle(Model.Name);
         _loaded = true;
     }
 
+    // Bez trackingu: kontext žije celý okruh a vracel by akci tak, jak ji načetl poprvé.
+    private async Task<EventViewModel?> ReadEventAsync() =>
+        (await EventService.GetAll().AsNoTracking().FirstOrDefaultAsync(e => e.Id == Id))?.ToViewModel();
+
+    private List<EventLineupMember> WithStatus(AttendanceStatus? status) =>
+        _lineup.Where(m => m.Status == status).ToList();
+
+    private List<EventLineupMember> Coming(EventSection section) =>
+        _lineup.Where(m => m.Status == AttendanceStatus.Yes && m.Section == section).ToList();
+
     private async Task OpenEditDialog()
     {
-        var parameters = new DialogParameters { { "IsUpdate", true }, { "EventModel", Model } };
+        // Formulář píše rovnou do modelu, po zavření bez uložení by stránka ukazovala neuložené hodnoty.
+        var model = await ReadEventAsync();
+        if (model is null)
+        {
+            Snackbar.Add("Akce už neexistuje.", Severity.Error);
+            return;
+        }
+
+        var parameters = new DialogParameters { { "IsUpdate", true }, { "EventModel", model } };
         var dialog = await DialogService.ShowAsync<EventForm>("Upravit akci", parameters);
         var result = await dialog.Result;
         if (!result!.Canceled)
         {
-            if (result.Data is not EventViewModel updated) return;
+            if (result.Data is not EventForm.EventFormResult form) return;
             try
             {
-                var stored = await EventService.GetOneAsync(Id);
+                // Bez trackingu: termín mohl mezitím změnit někdo jiný.
+                var stored = await EventService.GetAll().AsNoTracking().SingleAsync(e => e.Id == Id);
                 var before = new EventSpan(stored.DateFrom, stored.DateTo, stored.IsCancelled);
-                var entity = updated.ToEntity();
+                var entity = form.Event.ToEntity();
                 await EventService.UpdateAsync(Id, entity);
                 await RehearsalWorkflow.EventChangedAsync(before, new EventSpan(entity.DateFrom, entity.DateTo, entity.IsCancelled));
-                Snackbar.Add("Akce byla aktualizována.", Severity.Success);
+                var notified = form.Notify ? await RehearsalWorkflow.NotifyEventChangedAsync(Id) : 0;
+                Snackbar.Add(
+                    form.Notify ? $"Akce byla aktualizována, upozornění dostalo {notified} členů." : "Akce byla aktualizována.",
+                    Severity.Success);
                 await LoadEvent();
             }
             catch (Exception ex)

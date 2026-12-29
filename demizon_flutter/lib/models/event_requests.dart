@@ -14,6 +14,9 @@ class CreateEventRequest {
     this.place,
     required this.recurrence,
     this.information,
+    this.meetingAt,
+    this.meetingPlace,
+    this.costumeNote,
   });
 
   final String name;
@@ -22,6 +25,9 @@ class CreateEventRequest {
   final String? place;
   final String recurrence;
   final String? information;
+  final DateTime? meetingAt;
+  final String? meetingPlace;
+  final String? costumeNote;
 
   factory CreateEventRequest.fromJson(Map<String, dynamic> json) =>
       _$CreateEventRequestFromJson(json);
@@ -43,6 +49,9 @@ class UpdateEventRequest {
     required this.isPublic,
     required this.isCancelled,
     this.information,
+    this.meetingAt,
+    this.meetingPlace,
+    this.costumeNote,
   });
 
   final String name;
@@ -55,6 +64,11 @@ class UpdateEventRequest {
 
   /// `null` nechá na serveru uložený text, prázdný řetězec ho smaže.
   final String? information;
+
+  /// Na rozdíl od [information] tady `null` uloženou hodnotu smaže.
+  final DateTime? meetingAt;
+  final String? meetingPlace;
+  final String? costumeNote;
 
   factory UpdateEventRequest.fromJson(Map<String, dynamic> json) =>
       _$UpdateEventRequestFromJson(json);

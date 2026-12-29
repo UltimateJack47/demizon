@@ -14,6 +14,16 @@ public class Event
 
     public string? Information { get; set; }
 
+    /// <summary>
+    /// Sraz, místní čas jako <see cref="DateFrom"/>. Celé datum, odjíždět se může i den předem.
+    /// </summary>
+    public DateTime? MeetingAt { get; set; }
+
+    public string? MeetingPlace { get; set; }
+
+    /// <summary>Jaký kroj si vzít. Volný text, záměrně bez vazby na krojárku.</summary>
+    public string? CostumeNote { get; set; }
+
     public bool IsPublic { get; set; } = false;
 
     public bool IsCancelled { get; set; } = false;

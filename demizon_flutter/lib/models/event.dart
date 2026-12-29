@@ -24,6 +24,9 @@ class Event {
     this.notifyBeforeDays,
     this.cancellationReason,
     this.information,
+    this.meetingAt,
+    this.meetingPlace,
+    this.costumeNote,
   });
 
   final int id;
@@ -43,6 +46,11 @@ class Event {
 
   /// Pokyny k akci („Informace“ ve webu), i víceřádkové.
   final String? information;
+
+  /// Sraz v místním čase, stejně jako [dateFrom].
+  final DateTime? meetingAt;
+  final String? meetingPlace;
+  final String? costumeNote;
 
   factory Event.fromJson(Map<String, dynamic> json) => _$EventFromJson(json);
 

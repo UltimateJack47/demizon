@@ -73,6 +73,7 @@ class EventDetailState {
     this.activityRole,
     this.isAdmin = false,
     this.canManageRehearsals = false,
+    this.canManageEvents = false,
     this.cancellation,
   });
 
@@ -80,7 +81,7 @@ class EventDetailState {
   final Event? event;
   final EventAttendees? attendees;
 
-  /// "yes" | "maybe" | "no" | "" (prázdné = reset, docházka se smaže).
+  /// "yes" | "maybe" | "no" | "" (bez odpovědi, uložená docházka se smaže).
   final String status;
   final String? comment;
 
@@ -92,6 +93,9 @@ class EventDetailState {
   /// Admin nebo vůdce souboru: smí zkoušku zrušit a obnovit.
   final bool canManageRehearsals;
 
+  /// Admin nebo vůdce souboru: smí akci upravit. Smazat ji smí jen admin.
+  final bool canManageEvents;
+
   /// Výjimka, kterou je zkouška zrušená. `null` i u dne, kdy zkouška není kvůli
   /// akci — ten se obnovit nedá.
   final RehearsalCancellation? cancellation;
@@ -99,7 +103,12 @@ class EventDetailState {
   bool get isRehearsal => args.isRehearsal;
   bool get isAttending => status == 'yes';
   bool get hasStatus => status.isNotEmpty;
-  bool get showAttendees => !isRehearsal && (attendees?.totalCount ?? 0) > 0;
+  bool get showAttendees => !isRehearsal && attendees != null;
+
+  /// Prázdný status smaže uloženou odpověď. Kdo na akci ještě neodpověděl,
+  /// nemá co smazat a musí si nejdřív vybrat.
+  bool get canSaveAttendance =>
+      isRehearsal || hasStatus || event?.myAttendance != null;
 
   /// Zrušená zkouška (nebo den, kdy žádná není) se vyplnit nedá — server by
   /// uložení odmítl s 400.
@@ -137,6 +146,7 @@ class EventDetailState {
           : activityRole as String?,
       isAdmin: isAdmin ?? this.isAdmin,
       canManageRehearsals: canManageRehearsals,
+      canManageEvents: canManageEvents,
       cancellation: cancellation,
     );
   }
@@ -261,7 +271,7 @@ class EventDetailController
     final eventId = arg.eventId!;
     final event = await api.getEvent(eventId);
 
-    // Seznam "kdo přijde" je doplněk — když selže, detail se zobrazí bez něj.
+    // Obsazení je doplněk — když selže, detail se zobrazí bez něj.
     EventAttendees? attendees;
     try {
       attendees = await api.getEventAttendees(eventId);
@@ -276,7 +286,8 @@ class EventDetailController
       event: event,
       attendees: attendees,
       isAdmin: isAdmin,
-      status: att?.status ?? 'no',
+      canManageEvents: isAdmin || roles.contains(kLeaderRole),
+      status: att?.status ?? '',
       comment: att?.comment,
       activityRole: apiRoleToDisplay(att?.activityRole),
     );
