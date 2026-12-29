@@ -20,7 +20,12 @@
 
 <PageTitle>@PageService.GetTitle()</PageTitle>
 
-@if (!_loaded)
+@if (_notFound)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-4">Akce neexistuje.</MudAlert>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack" OnClick="GoBack">Zpět na seznam akcí</MudButton>
+}
+else if (!_loaded)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary"/>
 }
@@ -220,8 +225,10 @@ else
     private EventViewModel Model { get; set; } = new();
     private List<EventLineupMember> _lineup = [];
     private bool _loaded = false;
+    private bool _notFound;
 
-    protected override async Task OnInitializedAsync()
+    // Ne OnInitialized: při přechodu z jedné akce na druhou zůstává stejná instance stránky.
+    protected override async Task OnParametersSetAsync()
     {
         await LoadEvent();
     }
@@ -229,7 +236,12 @@ else
     private async Task LoadEvent()
     {
         var model = await ReadEventAsync();
-        if (model is null) return;
+        _notFound = model is null;
+        if (model is null)
+        {
+            PageService.SetTitle("Akce neexistuje");
+            return;
+        }
 
         Model = model;
         _lineup = await EventLineup.GetAsync(Id) ?? [];
@@ -254,7 +266,7 @@ else
         var model = await ReadEventAsync();
         if (model is null)
         {
-            Snackbar.Add("Akce už neexistuje.", Severity.Error);
+            await LoadEvent();
             return;
         }
 

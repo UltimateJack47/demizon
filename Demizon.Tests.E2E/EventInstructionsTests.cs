@@ -278,6 +278,50 @@ public class EventInstructionsTests(E2EFixture fixture) : E2ETestBase(fixture)
         await Expect(Row).ToContainTextAsync("Místo z mobilu");
     }
 
+    private async Task ExpectNotFoundAsync()
+    {
+        await Expect(Page.GetByText("Akce neexistuje.")).ToBeVisibleAsync(new() { Timeout = 20_000 });
+        await Expect(Lineup).ToHaveCountAsync(0);
+        await Expect(Page.Locator(".mud-main-content .mud-progress-linear")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
+    public async Task Neexistujici_akce_to_rekne_a_vrati_na_seznam()
+    {
+        await LoginAsMemberAsync();
+        await Page.GotoAsync("/Events/Detail/999999", new() { WaitUntil = WaitUntilState.NetworkIdle });
+
+        await ExpectNotFoundAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Zpět na seznam akcí" }).ClickAsync();
+        await Expect(Page.Locator(".mud-table-toolbar")).ToBeVisibleAsync(new() { Timeout = 20_000 });
+        Assert.Empty(RelevantConsoleErrors);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Detail_akce_smazane_odjinud_rekne_ze_neexistuje(bool edit)
+    {
+        var id = SeedEvent();
+        var deletedId = edit ? id : SeedEvent();
+        await LoginAsAdminAsync();
+        await OpenDetailAsync(id);
+
+        using (var db = Fixture.App.NewContext())
+        {
+            db.Events.Remove(db.Events.Single(e => e.Id == deletedId));
+            db.SaveChanges();
+        }
+
+        if (edit)
+            await Page.Locator("button[title='Upravit akci']").ClickAsync();
+        else
+            await Page.EvaluateAsync($"Blazor.navigateTo('/Events/Detail/{deletedId}')");
+
+        await ExpectNotFoundAsync();
+        await Expect(Dialog).ToHaveCountAsync(0);
+    }
+
     // ------------------------------------------------------------ AC-B1, AC-B2: akce bez času
 
     [Fact]
