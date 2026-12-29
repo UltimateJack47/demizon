@@ -57,6 +57,8 @@
 - Keep contract boundary strict: API returns `Demizon.Contracts.*` DTOs; do not expose EF entities directly.
 - Attendance status contract is lowercase strings (`"yes"|"maybe"|"no"`), parsed in controllers (see `AttendancesController.ParseStatus`).
 - Rehearsals are virtual: attendance rows with `EventId == null` and `Date` = midnight of the rehearsal day. **Which days are rehearsals is decided only by `IRehearsalService` / `RehearsalSchedule`** (Friday unless a non-cancelled event covers it, minus `RehearsalCancellation` ranges) — never recompute "is it Friday" elsewhere; it used to be copied five times and the copies drifted. Side effects of calendar changes (Google Calendar, push) go through `Demizon.Mvc/Services/Rehearsal/RehearsalWorkflow.cs`.
+- **After updating an event call `EventWorkflow.SyncCalendarAsync`, and delete it only through `EventWorkflow.DeleteAsync`** (`Demizon.Mvc/Services/Events/`). `EventService` alone leaves the event in the members' Google calendars.
+- Who is expected to answer attendance (visible in attendance, not external) is `WhereAttendanceExpected()`; whether a member plays or dances is `EventLineupService.Plays`. Do not repeat either condition elsewhere.
 - `Event.DateFrom`/`DateTo` are **local Prague wall-clock time**, not UTC (clients send them without offset; `UtcDateConvertExtension` is not applied). Do not convert them from UTC. `Event.MeetingAt` follows the same rule.
 - Member soft delete is implemented by EF global query filter (`Member.DeletedAt == null`) in `DemizonContext`; avoid bypassing with raw SQL unless intentional.
 - Audit logging is automatic through `AuditSaveChangesInterceptor`; `ICurrentUserAccessor` is expected to be available in web hosts.

@@ -124,12 +124,9 @@ Rozhodnuto 2026-12-29 (Jožka). AC-G1 je bez migrace. AC-G2 a G3 přidávají ne
 - Zařízení odhlášená změnou hesla dál dostávají push notifikace.
 - Admin nemá na webu pole pro heslo jiného člena, AC-E2 je pro tenhle případ splněné jen ve službě.
 
-- Smazání a úprava akce **na webu** se nepromítne do Google kalendářů členů. API obojí dělá v `EventsController`,
-  web volá jen `EventService`. Náprava: společný úklid a synchronizace mimo controller.
 - Role v mobilu se čtou při přihlášení a startu, nový vůdce uvidí „+“ až po restartu appky.
 - Úprava akce na webu přepíše `Recurrence` a `RecurrenceEndDate`, protože je formulář nenese. Pole jsou
   kandidáti na odstranění.
-- `GET /api/events/upcoming` filtruje podle UTC data, po půlnoci ještě 1–2 hodiny vrací včerejší akce.
 - Přechod Flutteru z `package:flutter/material.dart` na `material_ui` (nová závislost).
 
 ## Výsledek

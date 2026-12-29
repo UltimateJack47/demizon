@@ -1,6 +1,7 @@
 @page "/Admin/Events"
 @using Demizon.Core.Services.Event
 @using Demizon.Core.Services.Rehearsal
+@using Demizon.Mvc.Services.Events
 @using Demizon.Mvc.Services.Rehearsal
 @using Demizon.Mvc.Pages.Admin.Event.Components
 @using Demizon.Mvc.ViewModels
@@ -12,6 +13,7 @@
 
 @inject IEventService EventService
 @inject RehearsalWorkflow RehearsalWorkflow
+@inject EventWorkflow EventWorkflow
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject ILogger<ListEvents> Logger
@@ -91,6 +93,12 @@
 
     private static EventSpan Span(DateTime from, DateTime to, bool isCancelled) => new(from, to, isCancelled);
 
+    // Ne z řádku tabulky a bez trackingu: termín mohl mezitím změnit někdo jiný.
+    private async Task<EventSpan?> ReadSpanAsync(int id) =>
+        await EventService.GetAll().AsNoTracking().FirstOrDefaultAsync(e => e.Id == id) is { } stored
+            ? Span(stored.DateFrom, stored.DateTo, stored.IsCancelled)
+            : null;
+
     private MudTable<EventViewModel> EventsGrid { get; set; } = null!;
 
     protected override async Task OnInitializedAsync()
@@ -144,6 +152,7 @@
                     var stored = await EventService.GetAll().AsNoTracking().SingleAsync(e => e.Id == viewModel!.Id);
                     var before = Span(stored.DateFrom, stored.DateTo, stored.IsCancelled);
                     await EventService.UpdateAsync(viewModel!.Id, entity);
+                    await EventWorkflow.SyncCalendarAsync(entity);
                     await RehearsalWorkflow.EventChangedAsync(before, Span(entity.DateFrom, entity.DateTo, entity.IsCancelled));
                     var notified = form.Notify ? await RehearsalWorkflow.NotifyEventChangedAsync(viewModel.Id) : 0;
                     Snackbar.Add(
@@ -187,21 +196,35 @@
         var result = await DialogService.ShowMessageBoxAsync("Smazat položku?", "", "Ano", "Zrušit");
         if (result.HasValue && result.Value)
         {
-            // Řádek se z mřížky odebírá teprve po úspěchu. Dřív zmizel z obrazovky
-            // vždy, takže po neúspěšném smazání se akce jen "ztratila" z výpisu
-            // a vrátila se až po dalším načtení stránky.
-            var row = Events.FirstOrDefault(x => x.Id == id);
-            var deleted = await EventService.DeleteAsync(id);
-            if (!deleted.IsSuccess)
+            try
             {
-                Snackbar.Add(deleted.Error ?? "Smazání akce se nezdařilo.", Severity.Error);
-                return;
-            }
+                var before = await ReadSpanAsync(id);
+                if (before is null)
+                {
+                    Snackbar.Add("Událost už neexistuje.", Severity.Error);
+                    return;
+                }
 
-            // Pátek po smazané akci je zase zkouška.
-            if (row is not null)
-                await RehearsalWorkflow.EventChangedAsync(Span(row.DateFrom, row.DateTo, row.IsCancelled), null);
-            Events.RemoveAll(x => x.Id == id);
+                // Řádek se z mřížky odebírá teprve po úspěchu. Dřív zmizel z obrazovky
+                // vždy, takže po neúspěšném smazání se akce jen "ztratila" z výpisu
+                // a vrátila se až po dalším načtení stránky.
+                var deleted = await EventWorkflow.DeleteAsync(id);
+                if (!deleted.IsSuccess)
+                {
+                    Snackbar.Add(deleted.Error ?? "Smazání akce se nezdařilo.", Severity.Error);
+                    return;
+                }
+
+                Events.RemoveAll(x => x.Id == id);
+
+                // Pátek po smazané akci je zase zkouška.
+                await RehearsalWorkflow.EventChangedAsync(before, null);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Smazání akce {EventId} selhalo.", id);
+                Snackbar.Add("Něco se pokazilo.", Severity.Error);
+            }
         }
     }
 
@@ -226,12 +249,17 @@
         {
             try
             {
+                var before = await ReadSpanAsync(id);
+                if (before is null)
+                {
+                    Snackbar.Add("Událost už neexistuje.", Severity.Error);
+                    return;
+                }
+
                 await EventService.SetCancelledAsync(id, isCancelled);
 
                 // Zrušená akce zkoušku vrací, reaktivovaná ji zase bere.
-                var row = Events.FirstOrDefault(x => x.Id == id);
-                if (row is not null)
-                    await RehearsalWorkflow.EventChangedAsync(Span(row.DateFrom, row.DateTo, isCancelled), null);
+                await RehearsalWorkflow.EventChangedAsync(before, null);
 
                 var notified = notify ? await RehearsalWorkflow.NotifyEventCancelledAsync(id) : 0;
                 Snackbar.Add(

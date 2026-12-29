@@ -88,7 +88,16 @@ public class EventService(DemizonContext demizonContext, ILogger<EventService> l
     {
         var entity = await DemizonContext.Events.FindAsync(id)
             ?? throw new EntityNotFoundException($"Event with id: {id} not found.");
-        entity.IsCancelled = isCancelled;
+        var stored = await DemizonContext.Events
+            .Where(e => e.Id == id)
+            .Select(e => (bool?)e.IsCancelled)
+            .SingleOrDefaultAsync()
+            ?? throw new EntityNotFoundException($"Event with id: {id} not found.");
+
+        // Kontext žije v Blazoru celý okruh. Změnu odjinud by sledovaná entita neviděla a nic by se neuložilo.
+        var property = DemizonContext.Entry(entity).Property(e => e.IsCancelled);
+        property.OriginalValue = stored;
+        property.CurrentValue = isCancelled;
         await DemizonContext.SaveChangesWithRecoveryAsync();
     }
 
