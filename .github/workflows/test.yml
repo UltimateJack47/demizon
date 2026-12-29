@@ -42,3 +42,30 @@ jobs:
           name: e2e-screenshots
           path: Demizon.Tests.E2E/bin/Release/net10.0/e2e-artifacts/
           if-no-files-found: ignore
+
+  # Generovaný kód (*.g.dart) ani firebase_options.dart v repu nejsou: první vyrobí
+  # build_runner, druhý se nikde neimportuje, takže překlad ani testy ho nechtějí.
+  flutter:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: demizon_flutter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          # SDK určuje verze části balíčků, takže pubspec.lock sedí jen s touhle verzí.
+          # Měnit společně: nová verze tady + `flutter pub get` a commit locku.
+          flutter-version: "3.50.0"
+      - name: Restore packages
+        run: flutter pub get --enforce-lockfile
+      - name: Generate code
+        run: dart run build_runner build
+      # Chyby a varování shodí běh, informace ne: Flutter 3.50 označil celý
+      # package:flutter/material.dart za zastaralý ve prospěch balíčku material_ui
+      # a hlásí to v každém souboru. Přechod je samostatný úkol.
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+      - name: Test
+        run: flutter test
