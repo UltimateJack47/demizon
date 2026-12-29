@@ -241,9 +241,11 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
 - [x] Pokyny k akci (čas a místo srazu, kroj), obsazení akce po skupinách a správa akcí pro vůdce (2026-12-29):
       [`pokyny-a-obsazeni`](features/pokyny-a-obsazeni/README.md). Drobné nálezy jsou v záznamu, *Odloženo do plánu*.
 - [x] Docházku ostatních mění na webu jen admin, vlastní každý (2026-12-29): [role](features/role-clenu/README.md).
+- [ ] Vůdce nezruší zkoušku z hlavičky tabulky docházky, jen na stránce Zkoušky (`MemberAttendance.razor`, `Roles="Admin"`).
+- [ ] `site.css` se načítá bez verze (`_Layout.cshtml`), prohlížeč tak může po nasazení chvíli držet starý vzhled.
 - [ ] Program vystoupení: pořadí tanců u akce, v mobilu i k tisku.
       Naplánováno 2026-12-29: [`program-vystoupeni`](features/program-vystoupeni/README.md).
-- [ ] Oznámení souboru: zpráva všem, notifikace a seznam
+- [ ] Oznámení souboru: zpráva všem, notifikace a seznam. Od 2026-12-29 se plánuje v samostatné session.
 
 Další nápady bez termínu: odběr kalendáře (.ics), prezenčka, poptávka vystoupení a nábor, kdo co tančí.
 
