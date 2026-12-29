@@ -1,12 +1,10 @@
 # Program vystoupení
 
-> Založeno 2026-12-29. Stav: 📝 **naplánováno**, kód zatím nevznikl. Rozhodnutí 1–13 schválil Jožka 2026-12-29.
-> Databázi a API níže schválil Jožka 2026-12-29, znovu se na ně neptej. Jiná změna schématu nebo API schválení potřebuje.
+> Založeno 2026-12-29. Stav: ✅ **hotové v kódu** (2026-12-29), telefon a skutečný push neověřené.
+> Rozhodnutí 1–13, databázi a API schválil Jožka 2026-12-29.
 
 U akce je vidět pořadí tanců a dalších čísel. Sestaví ho admin nebo vůdce na webu i v mobilu, členové si ho
 otevřou v mobilu i bez signálu a z webu jde vytisknout do zákulisí.
-
-Navazuje na [`pokyny-a-obsazeni`](../pokyny-a-obsazeni/README.md), hotové a sloučené v `master` (67b8b28).
 
 ## Rozhodnutí
 
@@ -48,7 +46,8 @@ Starý `DanceNumber` se nepoužívá: není v `DemizonContext` a patří k tanci
 - `GET /api/events/{id}/program`: každý přihlášený. Akce bez programu vrací prázdný seznam, neexistující 404.
 - `PUT /api/events/{id}/program`: admin a vůdce. Posílá se celý seznam, vrací uložený program.
   400 u neplatných dat, **409**, když `Version` neodpovídá uloženému stavu.
-- `POST /api/events/{id}/program/notify`: admin a vůdce. 400 u prázdného programu, zrušené nebo proběhlé akce.
+- `POST /api/events/{id}/program/notify`: admin a vůdce, 204 bez těla. 400 u prázdného programu, zrušené nebo skončené
+  akce. Upozornit jde až do konce akce, program se mění i na místě.
 
 ```
 EventProgramDto(string Version, int TotalMinutes, int ItemsWithoutMinutes, List<EventProgramItemDto> Items)
@@ -57,73 +56,46 @@ UpdateEventProgramRequest(string Version, List<EventProgramItemDto> Items)
 ```
 
 `Version` je otisk uložených řádků, ne sloupec v `Events`: formulář akce ukládá celý řádek a verzi by přepsal.
-Dnešní `ResultErrorKind` konflikt nezná (`Rejected` je záměrně 400). Přidat `Conflict` → 409, aby ho mobil poznal.
+Konflikt je `ResultErrorKind.Conflict` → 409. Zaneprázdněná databáze vrací 400 s textem, ne 409: klient by jinak nabídl
+načíst nový program a zahodit rozepsané změny.
 
-## Krok A: databáze, služba, API
+## Jak to funguje
 
-- **AC-A1** Program se uloží a načte ve stejném pořadí se všemi poli. Uložení nahradí celý seznam v jedné transakci,
-  při chybě zůstane původní.
-- **AC-A2** Odmítne se 400 s českým textem: prázdný nebo dlouhý název, neexistující tanec, minuty mimo rozsah nebo
-  u nadpisu, víc než 200 položek.
-- **AC-A3** Porovnání verze a zápis jsou v jedné transakci: ze dvou souběžných uložení se stejnou verzí uspěje jedno,
-  druhé dostane 409 a nic nezmění. Platí i pro první uložení prázdného programu.
-- **AC-A4** Tanec se vrací s aktuálním názvem. `DanceService.DeleteAsync` předtím v téže transakci změní jeho položky
-  na `Text` s aktuálním názvem.
-- **AC-A5** Úpravy hlídá `RoleNames.EventManagers`, ve Flutteru `canManageEvents`. Běžný člen dostane na `PUT` a `notify` 403, nepřihlášený 401 na všechno.
-- **AC-A6** Upozornění dostanou všichni kromě „nepřijdu“, stejnou cestou jako `RehearsalWorkflow.NotifyEventChangedAsync`.
-  Data pushe nesou `eventId` a `program=true`. Webový push otevře stránku programu: `WebPushSender.SendAsync` má
-  parametr `url`, `AttendanceReminderService.SendToMemberAsync` ho dnes nepředává.
-- **AC-A7** Součet a počet položek bez minut počítá jen služba, web i mobil ho přebírají. Nadpisy se nepočítají.
+- **Služba** `EventProgramService` je společná pro web i API. Ukládá se vždy celý seznam. Verze se čte v transakci, kterou
+  SQLite otevírá se zápisovým zámkem, takže ze dvou souběžných uložení uspěje jedno. Součet minut počítá jen ona.
+- **Tanec** se ukazuje s aktuálním názvem z katalogu. `DanceService.DeleteAsync` jeho položky nejdřív změní na text.
+- **Web:** `/Events/Detail/{id}/Program` (`EventProgramPage.razor`), v detailu akce je karta s pořadím. Vykreslení
+  a číslování je jen v `EventProgramList.razor`. Práva se před každou úpravou ověřují proti databázi.
+- **Tisk** je A4 na výšku: název, datum, místo, pořadí a poznámky. Minuty v něm nejsou.
+- **Mobil:** `/events/{id}/program`. Posledních 20 programů je v `SharedPreferences` (`saved_programs.dart`), podepsaných
+  loginem, a maže je každé odhlášení. Kopie se ukáže jen při výpadku spojení, ne po chybě serveru. Když se nenačte seznam
+  nebo detail akce, jsou pod chybou odkazy na uložené programy. Čas načtení je vidět vždy a po návratu appky z pozadí
+  se program načte znovu, pokud se neupravuje.
+- **Neuložené změny** hlídá na webu `NavigationLock`, v mobilu `onExit` v routeru (`PopScope` nezachytí přepnutí tabu ani
+  klepnutí na push). Počítá se i rozepsaná položka v otevřeném dialogu.
+- **Konflikt:** rozepsané změny zůstanou, ale uložit nejdou. Zrušení úprav pak načte aktuální program, starý se už neukáže.
+- **Upozornění** jde cestou `RehearsalWorkflow.NotifyEventProgramAsync`, data nesou `eventId` a `program=true`.
 
-## Krok B: web (po A)
+## Známá omezení
 
-Vlastní stránka `/Events/Detail/{id}/Program`, v detailu akce jen karta s pořadím a odkazem.
-
-- **AC-B1** Program vidí každý přihlášený. Upravit, zkopírovat a upozornit nabízí jen adminovi a vůdci.
-- **AC-B2** Položky jde přidat, upravit, smazat a posunout tlačítky nahoru a dolů. Přetahování v prohlížeči telefonu
-  nefunguje spolehlivě, proto na něm nic nesmí záviset. Tanec se vybírá hledáním v celém katalogu, i ze skrytých.
-- **AC-B3** Ukládá se tlačítkem. Odchod s neuloženými změnami se zeptá. Konflikt nabídne načíst nový program.
-- **AC-B4** Číslují se všechny položky kromě nadpisů a pod každým nadpisem se začíná od 1.
-- **AC-B5** „Zkopírovat z akce“ nabídne akce s programem od nejnovější a naplní editor. Uloží se až tlačítkem.
-- **AC-B6** Tisk na A4 na výšku bez menu a tlačítek, podle vzoru `CostumeLabels.razor`. Položka se nerozdělí mezi
-  dvě stránky. Zkontrolovat i vygenerovaným PDF z Playwrightu.
-- **AC-B7** Program není na veřejných stránkách.
-
-## Krok C: mobil (po A, souběžně s B)
-
-Vlastní obrazovka `/events/{id}/program`, z detailu akce vede odkaz.
-
-- **AC-C1** Zobrazení odpovídá webu (číslování, poznámky, součet), čitelně i v tmavém režimu. Tanec z katalogu
-  otevře svůj detail.
-- **AC-C2** Admin a vůdce upravují podle rozhodnutí 6, pořadí přetažením (`ReorderableListView`, je ve Flutteru).
-  Ukládá se tlačítkem, odchod s neuloženými změnami se zeptá.
-- **AC-C3** Konflikt (409) nabídne načíst nový program, rozepsané změny do té doby zůstanou na obrazovce.
-- **AC-C4** Bez signálu se ukáže uložený program s časem načtení a bez úprav. **Dostat se k němu musí jít i tehdy,
-  když se nenačte seznam ani detail akce**, dnes obě obrazovky skončí chybou. Uložit proto i název a datum akce.
-- **AC-C5** Pamatuje se posledních 20 programů (`shared_preferences`, už v projektu). Odhlášení je smaže.
-- **AC-C6** Klepnutí na push s `program=true` otevře program, stará verze appky detail akce.
-- **AC-C7** „Upozornit členy“ se před odesláním zeptá.
-
-## Krok D: review
-
-Jiný agent než autoři. Hlavní session pak doplní `AGENTS.md`, `notifications.md` a `STATUS.md` a tenhle soubor
-přepíše na popis dnešního chování.
-
-## Odhad
-
-| Krok | Tokeny agenta | Závisí na |
-|---|---|---|
-| A databáze, služba, API | 150–200 tisíc | |
-| B web | 200–250 tisíc | A |
-| C mobil | 200–250 tisíc | A |
-| D review | 100–150 tisíc | B, C |
+- Při slabém signálu (telefon připojený, data netečou) se v mobilu uložený program ukáže až po vypršení limitu, tedy
+  po desítkách sekund. V režimu letadlo hned.
+- Když po odmítnutém uložení doběhne pomalé načítání z návratu do appky, zrušení úprav už program znovu nenačte.
+  Zjištěno čtením kódu, nezkoušeno. Čas načtení je na obrazovce vidět.
+- Když server program uloží, ale odpověď se ztratí, další uložení ohlásí, že ho změnil někdo jiný. Data se neztratí.
+- Mobil po upozornění neukáže, kolik členů ho dostalo, a neukazuje, že je akce zrušená.
+- Hledání tance v mobilu nenajde „cardas“, web ano.
+- Akce, která začala včera, není v `/api/events/upcoming`. Druhý den vícedenní akce se tak v mobilu k programu jde
+  z upozornění nebo z docházky.
+- Nepřihlášený po klepnutí na webové upozornění uvidí jen chybějící přístup a po přihlášení se na program nevrátí.
+  Stejně se chová detail akce.
+- Vyprázdnění programu nezanechá stopu v auditu, staré řádky se mažou přímo v databázi.
 
 ## Mimo rozsah
 
 Úpravy bez signálu, texty písní v tisku, pojmenované šablony, program u zkoušek, kdo který tanec tančí.
 
-## Předání nové session
+## Testy
 
-1. Databáze a API výše jsou schválené, dá se rovnou začít krokem A.
-2. Pracuj ve vlastním worktree a nové větvi z `origin/master`, zadání už v něm je.
-3. Postupuj podle [`agenti.md`](../../agenti.md): hlavní session řídí a kontroluje, kód píšou subagenti.
+`EventProgramServiceTests` (souběh nad souborovou SQLite), `EventProgramApiTests`, `EventProgramListTests`,
+E2E `EventProgramTests` (včetně PDF) a ve Flutteru `event_program_test.dart`.

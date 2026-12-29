@@ -107,6 +107,9 @@ a 14d. Akce zadaná 20 dní před konáním → přeskočí se 60d i 30d, odejde
   který zrušení ukáže.
 - **Záznam**: `RehearsalCancelled` (s `RehearsalDate`) / `EventCancelled`, `EventChanged` (s `EventId`)
   na každého adresáta. Jen pro dohledání, žádná deduplikace na tom nestojí.
+- **Program akce** (`RehearsalWorkflow.NotifyEventProgramAsync`): jen tlačítkem „Upozornit členy“ na programu, stejní
+  příjemci, záznam `EventChanged`. Data nesou navíc `program=true`, webový push otevře `/Events/Detail/{id}/Program`.
+  Na rozdíl od změny akce jde poslat až do jejího konce.
 - Zrušení zároveň smaže členům „Zkoušku Demizon“ z Google Calendaru
   (`RehearsalWorkflow`). Obnovení ji vrátí těm, kdo mají „ano“.
 

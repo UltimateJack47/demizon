@@ -245,9 +245,10 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
 - [x] Připomínky docházky nechodí externistům ani skrytým členům, člen bez odpovědi na akci není „ne“ a součty
       v tabulce sedí s obsazením akce (2026-12-29).
 - [x] Změna hesla vypne upozornění na odhlášených zařízeních (2026-12-29): [`notifications.md`](notifications.md).
-- [ ] Program vystoupení: pořadí tanců u akce, v mobilu i k tisku.
-      Naplánováno 2026-12-29: [`program-vystoupeni`](features/program-vystoupeni/README.md).
-- [ ] Oznámení souboru: zpráva všem, notifikace a seznam. Začít až po sloučení programu vystoupení.
+- [x] Program vystoupení: pořadí tanců u akce na webu, v mobilu i bez signálu a k tisku (2026-12-29):
+      [`program-vystoupeni`](features/program-vystoupeni/README.md). Na telefonu ověřit spolu s B.
+- [ ] Noty u tanců (ABC notace), nejdřív web: [`noty`](features/noty/README.md).
+- [ ] Oznámení souboru: zpráva všem, notifikace a seznam. Program vystoupení už je sloučený, jde začít.
       Naplánováno 2026-12-29: [`oznameni`](features/oznameni/README.md).
 
 Další nápady bez termínu: odběr kalendáře (.ics), prezenčka, poptávka vystoupení a nábor, kdo co tančí.
