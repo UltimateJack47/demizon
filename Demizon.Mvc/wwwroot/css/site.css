@@ -287,6 +287,15 @@ thead .demi-att-sticky {
     background: color-mix(in srgb, var(--demi-primary) 6%, transparent);
 }
 
+/* Buňka, kterou přihlášený nesmí upravit. Bez pointer-events: none, aby fungoval tooltip s poznámkou. */
+.demi-att-cell-locked {
+    cursor: default;
+}
+
+.demi-att-cell-locked:hover {
+    background: none;
+}
+
 /* Jméno člena */
 .demi-att-name {
     font-size: 0.82rem;

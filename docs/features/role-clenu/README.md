@@ -55,6 +55,9 @@ odvozené přes `nameof(UserRole.X)`.
 
 Správce krojárky (`CostumeKeeper`) je popsaný v [krojárce](../krojarka/README.md).
 
+Docházku za ostatní hlídá API (`/api/attendances/{eventId|rehearsal}/member/{memberId}`) i webová tabulka
+(`MemberAttendance.CanEdit`). Web to do 2026-12-29 nekontroloval a cizí buňku uložil komukoli.
+
 Správce obsahu akce neupravuje, i když se ukazují na webu. Řídí totiž docházku,
 Google Calendar a push notifikace, takže to není jen obsah. Kdyby je měl
 `ContentManager` dostat, stačí změnit atributy v `EventsController` a stránkách
@@ -133,6 +136,7 @@ jednu roli, takže se zachová jen `Admin`.
 | `SetRolesAsync`: přidání/odebrání, poslední admin, smazaný admin, neexistující člen | `MemberServiceTests` |
 | migrace převede adminy a běžným členům roli nepřidá | `ModelAndMigrationsTests.Migrace_roli_prevede_adminy_a_beznym_clenum_roli_neprida` |
 | menu podle role v prohlížeči (člen, správce obsahu) | `AuthFlowTests` (E2E) |
+| webová docházka: cizí buňku změní jen admin, vlastní každý | `MemberAttendancePermissionTests`, `AttendancePermissionTests` (E2E) |
 | `TokenResponse.roles`, `rolesLabel`, `isAdmin` | `demizon_flutter/test/contract_test.dart` |
 
 Výsledek 2026-10-26: 201 unit + 190 integration + 59 E2E + 51 Flutter, vše zelené.

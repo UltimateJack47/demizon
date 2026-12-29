@@ -9,6 +9,7 @@ using Demizon.Core.Services.Member;
 using Demizon.Core.Services.Rehearsal;
 using Demizon.Dal.Entities;
 using Demizon.Mvc.Pages.Admin.Attendance.Components;
+using Demizon.Mvc.Services.Authentication;
 using Demizon.Mvc.Services.Rehearsal;
 using Demizon.Mvc.ViewModels;
 using Microsoft.AspNetCore.Components;
@@ -41,6 +42,7 @@ public partial class MemberAttendance : ComponentBase
     private DateTime EndDate => StartDate.AddMonths(1).AddTicks(-1);
 
     private MemberViewModel LoggedUser { get; set; } = new();
+    private bool _isAdmin;
 
     // Sloupce tabulky (pátky + akce v měsíci)
     private List<AttendanceViewModel> Attendances { get; set; } = [];
@@ -81,6 +83,7 @@ public partial class MemberAttendance : ComponentBase
         var authState = await AuthenticationState!;
         var loggedUserLogin = authState.User.Claims.First(x => x.Type == ClaimTypes.Name).Value;
         LoggedUser = MemberService.GetOneByLogin(loggedUserLogin)!.ToViewModel();
+        _isAdmin = authState.User.IsInRole(RoleNames.Admin);
 
         PageService.SetTitle("Docházka");
 
@@ -276,9 +279,24 @@ public partial class MemberAttendance : ComponentBase
 
     private string FormatDayAbbr(DateTime date) => date.ToString("ddd", CsCulture);
 
-    // Kliknutí na buňku konkrétního člena v tabulce (admin může editovat kohokoliv)
+    /// <summary>Vlastní docházku mění každý, cizí jen admin (stejně jako v <c>AttendancesController</c>).</summary>
+    private bool CanEdit(MemberViewModel member, AttendanceViewModel col) =>
+        !col.IsCancelled && member.IsAttendanceVisible && (_isAdmin || member.Id == LoggedUser.Id);
+
+    private string CellClass(MemberViewModel member, AttendanceViewModel col)
+    {
+        var css = "demi-att-cell";
+        if (!CanEdit(member, col)) css += " demi-att-cell-locked";
+        if (col.IsCancelled) css += " demi-att-cell-cancelled";
+        if (!member.IsAttendanceVisible) css += " demi-att-cell-readonly";
+        return css;
+    }
+
+    // Kliknutí na buňku konkrétního člena v tabulce
     private async Task SetAttendanceMember(MemberViewModel member, AttendanceViewModel col)
     {
+        if (!CanEdit(member, col)) return;
+
         var existing = member.Attendances.FirstOrDefault(x => Matches(x, col));
 
         var model = existing ?? new AttendanceViewModel

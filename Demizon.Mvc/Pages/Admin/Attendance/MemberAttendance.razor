@@ -103,8 +103,8 @@
                         </td>
                         @foreach (var col in Attendances)
                         {
-                            <td class="@(col.IsCancelled ? "demi-att-cell demi-att-cell-cancelled" : "demi-att-cell") @(!member.IsAttendanceVisible ? "demi-att-cell-readonly" : "")"
-                                @onclick="@(async () => { if (!col.IsCancelled && member.IsAttendanceVisible) await SetAttendanceMember(member, col); })">
+                            <td class="@CellClass(member, col)"
+                                @onclick="() => SetAttendanceMember(member, col)">
                                 @{
                                     var day = CellOf(member, col);
                                 }
@@ -164,8 +164,8 @@
                         </td>
                         @foreach (var col in Attendances)
                         {
-                            <td class="@(col.IsCancelled ? "demi-att-cell demi-att-cell-cancelled" : "demi-att-cell") @(!member.IsAttendanceVisible ? "demi-att-cell-readonly" : "")"
-                                @onclick="@(async () => { if (!col.IsCancelled && member.IsAttendanceVisible) await SetAttendanceMember(member, col); })">
+                            <td class="@CellClass(member, col)"
+                                @onclick="() => SetAttendanceMember(member, col)">
                                 @{
                                     var day = CellOf(member, col);
                                 }
@@ -233,8 +233,8 @@
                         </td>
                         @foreach (var col in Attendances)
                         {
-                            <td class="@(col.IsCancelled ? "demi-att-cell demi-att-cell-cancelled" : "demi-att-cell") @(!member.IsAttendanceVisible ? "demi-att-cell-readonly" : "")"
-                                @onclick="@(async () => { if (!col.IsCancelled && member.IsAttendanceVisible) await SetAttendanceMember(member, col); })">
+                            <td class="@CellClass(member, col)"
+                                @onclick="() => SetAttendanceMember(member, col)">
                                 @{
                                     var extDay = CellOf(member, col);
                                 }
