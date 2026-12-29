@@ -1,5 +1,6 @@
 using System.Globalization;
 using Demizon.Common;
+using Demizon.Common.Exceptions;
 using System.Security.Claims;
 using Demizon.Core.Services.Attendance;
 using Demizon.Core.Services.Event;
@@ -28,6 +29,7 @@ public partial class MemberAttendance : ComponentBase
     [Inject] private IGoogleCalendarService GoogleCalendarService { get; set; } = null!;
     [Inject] private IRehearsalService RehearsalService { get; set; } = null!;
     [Inject] private RehearsalWorkflow RehearsalWorkflow { get; set; } = null!;
+    [Inject] private ILogger<MemberAttendance> Logger { get; set; } = null!;
 
     // Aktuálně zobrazený měsíc
     private DateTime CurrentMonth { get; set; }
@@ -303,9 +305,7 @@ public partial class MemberAttendance : ComponentBase
         if (result!.Canceled) return;
 
         // Zachytit existující Google Event ID před uložením (pro případné smazání)
-        var previousGoogleEventId = model.Id != 0
-            ? LoggedUser.Attendances.FirstOrDefault(a => a.Id == model.Id)?.GoogleEventId
-            : null;
+        var previousGoogleEventId = model.GoogleEventId;
 
         bool isSelf = model.MemberId == LoggedUser.Id;
         AttendanceStatus statusAfterSave = AttendanceStatus.No;
@@ -366,25 +366,29 @@ public partial class MemberAttendance : ComponentBase
                 statusAfterSave = attendanceResult.Status;
                 model.Id = saved.Value;
             }
+
+            // Google Calendar sync – pouze pro vlastní docházku přihlášeného člena
+            if (isSelf)
+            {
+                try
+                {
+                    await SyncGoogleCalendarAsync(model, statusAfterSave, previousGoogleEventId);
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "Synchronizace docházky {AttendanceId} s Google Calendar selhala.", model.Id);
+                    Snackbar.Add("Docházka uložena, ale synchronizace s Google Calendar selhala.", Severity.Warning);
+                }
+            }
+
+            // Až po synchronizaci: ta mění GoogleEventId v databázi a mřížka ho musí znát,
+            // jinak by ho další úprava bez obnovení stránky přepsala.
             await RefreshViewAsync();
         }
-        catch
+        catch (Exception ex)
         {
+            Logger.LogError(ex, "Uložení docházky {AttendanceId} selhalo.", model.Id);
             Snackbar.Add("Chyba při ukládání.", Severity.Error);
-            return;
-        }
-
-        // Google Calendar sync – pouze pro vlastní docházku přihlášeného člena
-        if (isSelf)
-        {
-            try
-            {
-                await SyncGoogleCalendarAsync(model, statusAfterSave, previousGoogleEventId);
-            }
-            catch
-            {
-                Snackbar.Add("Docházka uložena, ale synchronizace s Google Calendar selhala.", Severity.Warning);
-            }
         }
     }
 
@@ -395,6 +399,24 @@ public partial class MemberAttendance : ComponentBase
         if (string.IsNullOrEmpty(member.GoogleRefreshToken) || string.IsNullOrEmpty(member.GoogleCalendarId))
             return;
 
+        try
+        {
+            await UpdateCalendarAsync(
+                member.GoogleRefreshToken, member.GoogleCalendarId, model, status, previousGoogleEventId);
+        }
+        catch (GoogleTokenRevokedException)
+        {
+            await MemberService.DisconnectGoogleCalendarAsync(member.Id);
+            Snackbar.Add(
+                "Propojení s Google Calendar vypršelo. Prosím znovu propojte v nastavení profilu.",
+                Severity.Warning);
+        }
+    }
+
+    private async Task UpdateCalendarAsync(
+        string refreshToken, string calendarId,
+        AttendanceViewModel model, AttendanceStatus status, string? previousGoogleEventId)
+    {
         if (status == AttendanceStatus.Yes)
         {
             // Pokud událost v kalendáři již existuje, neopakuj vytvoření (ochrana proti duplikátům)
@@ -409,8 +431,8 @@ public partial class MemberAttendance : ComponentBase
             var eventDateTo = model.Event?.DateTo;
 
             var createdId = await GoogleCalendarService.CreateEventAsync(
-                member.GoogleRefreshToken,
-                member.GoogleCalendarId,
+                refreshToken,
+                calendarId,
                 eventDate,
                 eventDateTo,
                 title);
@@ -449,20 +471,28 @@ public partial class MemberAttendance : ComponentBase
 
             // ID události se nemá kam uložit, takže bychom ji už nikdy nedohledali.
             // Radši ji hned zrušit než nechat v kalendáři natrvalo.
-            await GoogleCalendarService.DeleteEventAsync(
-                member.GoogleRefreshToken,
-                member.GoogleCalendarId,
+            var removed = await GoogleCalendarService.DeleteEventAsync(
+                refreshToken,
+                calendarId,
                 createdId);
             Snackbar.Add(
-                "Událost v Google Calendaru se nepodařilo propojit s docházkou, byla proto zrušena.",
+                removed
+                    ? "Událost v Google Calendaru se nepodařilo propojit s docházkou, byla proto zrušena."
+                    : "Událost v Google Calendaru se nepodařilo propojit s docházkou ani zrušit. Smaž ji prosím v kalendáři ručně.",
                 Severity.Warning);
         }
         else if (!string.IsNullOrEmpty(previousGoogleEventId))
         {
-            await GoogleCalendarService.DeleteEventAsync(
-                member.GoogleRefreshToken,
-                member.GoogleCalendarId,
+            var deleted = await GoogleCalendarService.DeleteEventAsync(
+                refreshToken,
+                calendarId,
                 previousGoogleEventId);
+            if (!deleted)
+            {
+                // ID v docházce nechat, jinak by událost v kalendáři už nešla dohledat.
+                Snackbar.Add("Událost se z Google Calendaru nepodařilo smazat.", Severity.Warning);
+                return;
+            }
 
             if (model.Id != 0)
             {

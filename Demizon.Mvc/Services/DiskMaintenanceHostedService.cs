@@ -13,28 +13,30 @@ public sealed class DiskMaintenanceHostedService(
     IServiceScopeFactory scopeFactory,
     ILogger<DiskMaintenanceHostedService> logger) : BackgroundService
 {
+    // Shortened by tests only.
+    internal TimeSpan InitialDelay { get; init; } = TimeSpan.FromMinutes(2);
+    internal TimeSpan Period { get; init; } = TimeSpan.FromHours(1);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         logger.LogInformation("DiskMaintenanceHostedService started.");
 
         // Let the app finish migrations / WAL enable before we touch the DB.
-        await Task.Delay(TimeSpan.FromMinutes(2), stoppingToken);
+        await Task.Delay(InitialDelay, stoppingToken);
 
-        using var timer = new PeriodicTimer(TimeSpan.FromHours(1));
+        using var timer = new PeriodicTimer(Period);
 
-        await RunCycleAsync(stoppingToken);
-
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        do
         {
             try
             {
                 await RunCycleAsync(stoppingToken);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
                 logger.LogError(ex, "Disk maintenance cycle failed.");
             }
-        }
+        } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
     private async Task RunCycleAsync(CancellationToken ct)

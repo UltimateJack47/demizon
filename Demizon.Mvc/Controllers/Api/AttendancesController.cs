@@ -98,10 +98,14 @@ public class AttendancesController(
                 }
                 else if (!string.IsNullOrEmpty(attendance.GoogleEventId))
                 {
-                    await googleCalendarService.DeleteEventAsync(
+                    var deleted = await googleCalendarService.DeleteEventAsync(
                         member.GoogleRefreshToken, member.GoogleCalendarId, attendance.GoogleEventId);
-                    deletedGoogleEventId = attendance.GoogleEventId;
-                    attendance.GoogleEventId = null;
+                    // Po neúspěchu ID nechat, jinak by událost v kalendáři už nešla dohledat.
+                    if (deleted)
+                    {
+                        deletedGoogleEventId = attendance.GoogleEventId;
+                        attendance.GoogleEventId = null;
+                    }
                 }
             }
             catch (Common.Exceptions.GoogleTokenRevokedException)
@@ -196,10 +200,14 @@ public class AttendancesController(
                 }
                 else if (!string.IsNullOrEmpty(attendance.GoogleEventId))
                 {
-                    await googleCalendarService.DeleteEventAsync(
+                    var deleted = await googleCalendarService.DeleteEventAsync(
                         member.GoogleRefreshToken, member.GoogleCalendarId, attendance.GoogleEventId);
-                    deletedGoogleEventId = attendance.GoogleEventId;
-                    attendance.GoogleEventId = null;
+                    // Po neúspěchu ID nechat, jinak by událost v kalendáři už nešla dohledat.
+                    if (deleted)
+                    {
+                        deletedGoogleEventId = attendance.GoogleEventId;
+                        attendance.GoogleEventId = null;
+                    }
                 }
             }
             catch (Common.Exceptions.GoogleTokenRevokedException)
@@ -294,10 +302,14 @@ public class AttendancesController(
                 }
                 else if (!string.IsNullOrEmpty(attendance.GoogleEventId))
                 {
-                    await googleCalendarService.DeleteEventAsync(
+                    var deleted = await googleCalendarService.DeleteEventAsync(
                         member.GoogleRefreshToken, member.GoogleCalendarId, attendance.GoogleEventId);
-                    deletedGoogleEventId = attendance.GoogleEventId;
-                    attendance.GoogleEventId = null;
+                    // Po neúspěchu ID nechat, jinak by událost v kalendáři už nešla dohledat.
+                    if (deleted)
+                    {
+                        deletedGoogleEventId = attendance.GoogleEventId;
+                        attendance.GoogleEventId = null;
+                    }
                 }
             }
         }
@@ -396,22 +408,7 @@ public class AttendancesController(
 
         if (att is null) return NoContent();
 
-        // Clean up Google Calendar event before deleting
-        try
-        {
-            var member = await memberService.GetOneAsync(memberId);
-            if (!string.IsNullOrEmpty(member.GoogleRefreshToken) &&
-                !string.IsNullOrEmpty(member.GoogleCalendarId) &&
-                !string.IsNullOrEmpty(att.GoogleEventId))
-            {
-                await googleCalendarService.DeleteEventAsync(
-                    member.GoogleRefreshToken, member.GoogleCalendarId, att.GoogleEventId);
-            }
-        }
-        catch
-        {
-            // Google Calendar sync failure must not block deletion
-        }
+        await RemoveCalendarEventBeforeDeleteAsync(att);
 
         var deleted = await attendanceService.DeleteAsync(att.Id);
         if (!deleted.IsSuccess)
@@ -431,28 +428,42 @@ public class AttendancesController(
 
         if (att is null) return NoContent();
 
-        // Clean up Google Calendar event before deleting
-        try
-        {
-            var member = await memberService.GetOneAsync(memberId);
-            if (!string.IsNullOrEmpty(member.GoogleRefreshToken) &&
-                !string.IsNullOrEmpty(member.GoogleCalendarId) &&
-                !string.IsNullOrEmpty(att.GoogleEventId))
-            {
-                await googleCalendarService.DeleteEventAsync(
-                    member.GoogleRefreshToken, member.GoogleCalendarId, att.GoogleEventId);
-            }
-        }
-        catch
-        {
-            // Google Calendar sync failure must not block deletion
-        }
+        await RemoveCalendarEventBeforeDeleteAsync(att);
 
         var deleted = await attendanceService.DeleteAsync(att.Id);
         if (!deleted.IsSuccess)
             return deleted.ToErrorResponse();
 
         return NoContent();
+    }
+
+    /// <summary>Smaže událost mazané docházky z kalendáře. Selhání mazání docházky nezastaví.</summary>
+    private async Task RemoveCalendarEventBeforeDeleteAsync(Dal.Entities.Attendance att)
+    {
+        try
+        {
+            var member = await memberService.GetOneAsync(att.MemberId);
+            if (string.IsNullOrEmpty(member.GoogleRefreshToken) ||
+                string.IsNullOrEmpty(member.GoogleCalendarId) ||
+                string.IsNullOrEmpty(att.GoogleEventId))
+                return;
+
+            try
+            {
+                await googleCalendarService.DeleteEventAsync(
+                    member.GoogleRefreshToken, member.GoogleCalendarId, att.GoogleEventId);
+            }
+            catch (GoogleTokenRevokedException)
+            {
+                logger.LogWarning("Google token pro člena {MemberId} byl odvolán — mažu uložené credentials.", att.MemberId);
+                await memberService.DisconnectGoogleCalendarAsync(att.MemberId);
+                Response.Headers.Append("X-GCal-Warning", "Propojení s Google Calendar vypršelo. Prosím znovu propojte v nastavení profilu.");
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Úklid Google Calendar selhal při mazání docházky {AttendanceId}.", att.Id);
+        }
     }
 
     [HttpGet("table")]
@@ -538,11 +549,20 @@ public class AttendancesController(
         {
             try
             {
-                await googleCalendarService.DeleteEventAsync(
+                var removed = await googleCalendarService.DeleteEventAsync(
                     member.GoogleRefreshToken, member.GoogleCalendarId, createdGoogleEventId);
-                logger.LogInformation(
-                    "Docházka se neuložila, zrušena právě vytvořená GCal událost {GoogleEventId}.",
-                    createdGoogleEventId);
+                if (removed)
+                {
+                    logger.LogInformation(
+                        "Docházka se neuložila, zrušena právě vytvořená GCal událost {GoogleEventId}.",
+                        createdGoogleEventId);
+                }
+                else
+                {
+                    logger.LogError(
+                        "Docházka se neuložila a osiřelou GCal událost {GoogleEventId} se nepodařilo zrušit.",
+                        createdGoogleEventId);
+                }
             }
             catch (Exception ex)
             {

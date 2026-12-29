@@ -10,6 +10,7 @@ using Demizon.Mvc.Services.Notification;
 using Demizon.Tests.Unit.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Demizon.Tests.Unit;
 
@@ -227,22 +228,16 @@ public class RehearsalApiTests : IAsyncLifetime
 
     // ------------------------------------------------ automatické připomínky
 
-    private async Task RunRehearsalRemindersAsync(DateTime now)
-    {
-        using var scope = _factory.Services.CreateScope();
-        var services = scope.ServiceProvider;
-        await UnifiedNotificationService.CheckRehearsalRemindersAsync(
-            services.GetRequiredService<Dal.DemizonContext>(),
-            services.GetRequiredService<AttendanceReminderService>(),
-            services.GetRequiredService<IRehearsalService>(),
-            now,
-            CancellationToken.None);
-    }
+    private Task RunNotificationsAsync(DateTime utcNow) =>
+        new UnifiedNotificationService(
+                _factory.Services.GetRequiredService<IServiceScopeFactory>(),
+                NullLogger<UnifiedNotificationService>.Instance)
+            .RunCheckAsync(utcNow, CancellationToken.None);
 
     [Fact]
     public async Task Automaticka_pripominka_5_dni_pred_zkouskou_odejde()
     {
-        await RunRehearsalRemindersAsync(T(6, 8, 10));
+        await RunNotificationsAsync(T(6, 8, 15));
 
         await using var db = _factory.NewContext();
         var sent = Assert.Single(await db.SentNotifications.ToListAsync());
@@ -255,7 +250,7 @@ public class RehearsalApiTests : IAsyncLifetime
     {
         await AddEventAsync("Festival", T(6, 11, 17), T(6, 14, 16));
 
-        await RunRehearsalRemindersAsync(T(6, 8, 10));
+        await RunNotificationsAsync(T(6, 8, 15));
 
         await using var db = _factory.NewContext();
         Assert.Empty(await db.SentNotifications.ToListAsync());
@@ -328,7 +323,7 @@ public class RehearsalApiTests : IAsyncLifetime
     {
         await CancelAsync(T(6, 12), T(6, 12));
 
-        await RunRehearsalRemindersAsync(T(6, 8, 10));
+        await RunNotificationsAsync(T(6, 8, 15));
 
         await using var db = _factory.NewContext();
         Assert.Empty(await db.SentNotifications.ToListAsync());

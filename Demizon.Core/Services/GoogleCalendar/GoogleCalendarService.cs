@@ -6,6 +6,7 @@ using Google.Apis.Auth.OAuth2;
 using Google.Apis.Auth.OAuth2.Flows;
 using Google.Apis.Auth.OAuth2.Responses;
 using Google.Apis.Calendar.v3;
+using Google.Apis.Http;
 using Google.Apis.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -20,13 +21,17 @@ public sealed class GoogleCalendarService : IGoogleCalendarService, IDisposable
     private readonly RehearsalSettings _rehearsal;
     private readonly ILogger<GoogleCalendarService> _logger;
     private readonly GoogleAuthorizationCodeFlow _flow;
+    private readonly IHttpClientFactory? _httpClientFactory;
     private const string ApplicationName = "Demizon";
 
+    /// <param name="httpClientFactory">Jen pro testy. V aplikaci se neregistruje a Google klient použije svou výchozí.</param>
     public GoogleCalendarService(
         IOptions<GoogleCalendarSettings> options,
         IOptions<RehearsalSettings> rehearsalOptions,
-        ILogger<GoogleCalendarService> logger)
+        ILogger<GoogleCalendarService> logger,
+        IHttpClientFactory? httpClientFactory = null)
     {
+        _httpClientFactory = httpClientFactory;
         _settings = options.Value;
         _rehearsal = rehearsalOptions.Value;
         _logger = logger;
@@ -37,7 +42,8 @@ public sealed class GoogleCalendarService : IGoogleCalendarService, IDisposable
                 ClientId = _settings.ClientId,
                 ClientSecret = _settings.ClientSecret
             },
-            Scopes = [CalendarService.Scope.Calendar]
+            Scopes = [CalendarService.Scope.Calendar],
+            HttpClientFactory = httpClientFactory
         });
     }
 
@@ -95,6 +101,11 @@ public sealed class GoogleCalendarService : IGoogleCalendarService, IDisposable
             _logger.LogInformation("Vytvořena Google Calendar událost {EventId} pro datum {Date}.", createdEvent.Id, dateFrom);
             return createdEvent.Id;
         }
+        catch (GoogleTokenRevokedException)
+        {
+            // Volající musí člena odpojit, jinak by se synchronizace tiše zkoušela dál.
+            throw;
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Selhalo vytvoření Google Calendar události pro datum {Date}.", dateFrom);
@@ -135,6 +146,11 @@ public sealed class GoogleCalendarService : IGoogleCalendarService, IDisposable
             _logger.LogInformation("Aktualizována Google Calendar událost {EventId}.", googleEventId);
             return true;
         }
+        catch (GoogleTokenRevokedException)
+        {
+            // Volající musí člena odpojit, jinak by se synchronizace tiše zkoušela dál.
+            throw;
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Selhala aktualizace Google Calendar události {EventId}.", googleEventId);
@@ -162,6 +178,11 @@ public sealed class GoogleCalendarService : IGoogleCalendarService, IDisposable
             // Událost již neexistuje — považujeme za úspěch
             _logger.LogWarning("Google Calendar událost {EventId} nebyla nalezena při mazání (pravděpodobně již smazána).", googleEventId);
             return true;
+        }
+        catch (GoogleTokenRevokedException)
+        {
+            // Volající musí člena odpojit, jinak by se synchronizace tiše zkoušela dál.
+            throw;
         }
         catch (Exception ex)
         {
@@ -216,6 +237,7 @@ public sealed class GoogleCalendarService : IGoogleCalendarService, IDisposable
 
         return new CalendarService(new BaseClientService.Initializer
         {
+            HttpClientFactory = _httpClientFactory,
             HttpClientInitializer = credential,
             ApplicationName = ApplicationName
         });

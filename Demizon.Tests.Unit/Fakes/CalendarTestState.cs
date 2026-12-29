@@ -18,6 +18,12 @@ public sealed class CalendarTestState
     /// <summary>Google odvolal token — služba na to hází vlastní výjimku.</summary>
     public bool ThrowTokenRevoked { get; set; }
 
+    /// <summary>Služba spadne na neočekávané chybě.</summary>
+    public bool ThrowUnexpected { get; set; }
+
+    /// <summary><c>DeleteEventAsync</c> vrátí <c>false</c>, událost v kalendáři zůstala.</summary>
+    public bool FailCalendarDelete { get; set; }
+
     /// <summary>
     /// <c>CreateOrUpdateAsync</c> a <c>DeleteAsync</c> vrátí neúspěch.
     /// Tím se vynutí právě ten stav, na který kompenzační logika reaguje:
@@ -53,6 +59,8 @@ public sealed class CalendarTestState
 
         CreatedEventId = "gcal-event-1";
         ThrowTokenRevoked = false;
+        ThrowUnexpected = false;
+        FailCalendarDelete = false;
         FailAttendanceWrites = false;
         FailClearGoogleEventId = false;
     }

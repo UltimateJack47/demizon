@@ -138,7 +138,10 @@ public class AttendanceService(DemizonContext demizonContext, ILogger<Attendance
     public async Task<List<Dal.Entities.Attendance>> GetMemberAttendancesAsync(int memberId, DateTime dateFrom,
         DateTime dateTo)
     {
+        // Bez trackeru: ExecuteUpdate (GoogleEventId) ho obchází, takže by v okruhu Blazoru
+        // vrátil starou hodnotu a další uložení by ji zapsalo zpátky.
         return await DemizonContext.Attendances
+            .AsNoTracking()
             .Include(x => x.Event)
             .Where(x => x.MemberId == memberId && x.Date >= dateFrom && x.Date <= dateTo)
             .ToListAsync();
@@ -147,7 +150,9 @@ public class AttendanceService(DemizonContext demizonContext, ILogger<Attendance
     public async Task<List<Dal.Entities.Attendance>> GetMembersAttendancesAsync(List<int> memberIds, DateTime dateFrom,
         DateTime dateTo)
     {
+        // Bez trackeru ze stejného důvodu jako GetMemberAttendancesAsync.
         return await DemizonContext.Attendances
+            .AsNoTracking()
             .Include(x => x.Event)
             .Where(x => memberIds.Contains(x.MemberId) && x.Date >= dateFrom && x.Date <= dateTo)
             .ToListAsync();
