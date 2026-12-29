@@ -1,5 +1,6 @@
 using Demizon.Common.Configuration;
 using Demizon.Contracts.Notifications;
+using Demizon.Core.Services.Attendance;
 using Demizon.Core.Services.Notification;
 using Demizon.Core.Services.Rehearsal;
 using Demizon.Dal;
@@ -46,6 +47,7 @@ public sealed class AttendanceReminderService(
             .ToListAsync(ct);
 
         var membersToNotify = await db.Members
+            .WhereAttendanceExpected()
             .Where(m => !membersWithAttendance.Contains(m.Id))
             .Select(m => m.Id)
             .ToListAsync(ct);
@@ -105,6 +107,7 @@ public sealed class AttendanceReminderService(
             .ToListAsync(ct);
 
         var membersToNotify = await db.Members
+            .WhereAttendanceExpected()
             .Where(m => !membersWithAttendance.Contains(m.Id))
             .Select(m => m.Id)
             .ToListAsync(ct);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Demizon.Core.Services.Attendance;
 using Demizon.Dal;
 using Demizon.Dal.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -33,8 +34,9 @@ public class EventLineupService(DemizonContext db)
         if (!await db.Events.AnyAsync(e => e.Id == eventId, ct))
             return null;
 
+        var expected = db.Members.WhereAttendanceExpected().Select(m => m.Id);
         var members = await db.Members
-            .Where(m => m.Attendances.Any(a => a.EventId == eventId) || (m.IsAttendanceVisible && !m.IsExternal))
+            .Where(m => m.Attendances.Any(a => a.EventId == eventId) || expected.Contains(m.Id))
             .Select(m => new
             {
                 m.Id,

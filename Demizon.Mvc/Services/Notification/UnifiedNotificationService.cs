@@ -1,4 +1,5 @@
 using Demizon.Common.Configuration;
+using Demizon.Core.Services.Attendance;
 using Demizon.Core.Services.Notification;
 using Demizon.Core.Services.Rehearsal;
 using Demizon.Dal;
@@ -199,6 +200,7 @@ public sealed class UnifiedNotificationService(
                     .ToListAsync(ct);
 
                 var membersToNotify = await db.Members
+                    .WhereAttendanceExpected()
                     .Where(m => !membersWithAttendance.Contains(m.Id)
                                 && !membersAlreadyNotified.Contains(m.Id))
                     .Select(m => m.Id)
@@ -277,6 +279,7 @@ public sealed class UnifiedNotificationService(
                     .ToListAsync(ct);
 
                 var membersToNotify = await db.Members
+                    .WhereAttendanceExpected()
                     .Where(m => !membersWithAttendance.Contains(m.Id))
                     .Select(m => m.Id)
                     .ToListAsync(ct);
