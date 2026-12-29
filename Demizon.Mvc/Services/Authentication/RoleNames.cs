@@ -26,4 +26,9 @@ public static class RoleNames
     /// Who may create, edit, cancel and publish an event: an admin or an ensemble leader. Only an admin deletes it.
     /// </summary>
     public const string EventManagers = Admin + "," + Leader;
+
+    /// <summary>
+    /// Who may write, edit and delete an announcement and see who has not read it: an admin or an ensemble leader.
+    /// </summary>
+    public const string AnnouncementManagers = Admin + "," + Leader;
 }
