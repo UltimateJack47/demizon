@@ -262,6 +262,8 @@ else
 
     private async Task OpenEditDialog()
     {
+        // Než se dialog zavře, může stránka ukazovat jinou akci.
+        var id = Id;
         // Formulář píše rovnou do modelu, po zavření bez uložení by stránka ukazovala neuložené hodnoty.
         var model = await ReadEventAsync();
         if (model is null)
@@ -279,21 +281,25 @@ else
             try
             {
                 // Bez trackingu: termín mohl mezitím změnit někdo jiný.
-                var stored = await EventService.GetAll().AsNoTracking().SingleAsync(e => e.Id == Id);
+                var stored = await EventService.GetAll().AsNoTracking().SingleAsync(e => e.Id == id);
                 var before = new EventSpan(stored.DateFrom, stored.DateTo, stored.IsCancelled);
                 var entity = form.Event.ToEntity();
-                await EventService.UpdateAsync(Id, entity);
-                await EventWorkflow.SyncCalendarAsync(entity);
+                // Formulář zrušení neukazuje, hodnota z otevření dialogu by akci mlčky obnovila.
+                entity.IsCancelled = stored.IsCancelled;
+                await EventService.UpdateAsync(id, entity);
                 await RehearsalWorkflow.EventChangedAsync(before, new EventSpan(entity.DateFrom, entity.DateTo, entity.IsCancelled));
-                var notified = form.Notify ? await RehearsalWorkflow.NotifyEventChangedAsync(Id) : 0;
+                var notified = form.Notify ? await RehearsalWorkflow.NotifyEventChangedAsync(id) : 0;
                 Snackbar.Add(
                     form.Notify ? $"Akce byla aktualizována, upozornění dostalo {notified} členů." : "Akce byla aktualizována.",
                     Severity.Success);
                 await LoadEvent();
+                StateHasChanged();
+                // Až nakonec: volá Google za každého člena zvlášť a upozornění na to čekat nesmí.
+                await EventWorkflow.SyncCalendarAsync(entity);
             }
             catch (Exception ex)
             {
-                Logger.LogError(ex, "Uložení akce {EventId} selhalo.", Id);
+                Logger.LogError(ex, "Uložení akce {EventId} selhalo.", id);
                 Snackbar.Add("Chyba při ukládání.", Severity.Error);
             }
         }
