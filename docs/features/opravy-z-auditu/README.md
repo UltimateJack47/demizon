@@ -59,10 +59,34 @@ Po A a B. Zranitelné tranzitivní balíčky (`Microsoft.Bcl.Cryptography`, `Mic
 posouzení GHSA-v76p-62qx-wwq2 u ImageSharp, zastaralé odškrtnutí v `testing-plan.md`
 a `disk-optimalizace`, počty testů ve `STATUS.md`.
 
+## Krok D: nálezy z review
+
+Nezávislé review `9c7bf2f..f25ce4c` (2026-12-29). Jeden agent, vlastní všechny dotčené soubory.
+
+- **AC-D1** Odvolaný Google token nevrátí 500. Hlavička `X-GCal-Warning` nesla češtinu a Kestrel
+  ne-ASCII hlavičku odmítne; `TestServer` to nekontroluje. Hodnota bude ASCII kód `gcal-disconnected`
+  na všech místech, test běží přes skutečný Kestrel.
+- **AC-D2** Úprava akce nepřepíše `CreatedAt`, jinak se v den milníku nepošle připomínka.
+- **AC-D3** Selhání samotného odpojení kalendáře neshodí uložení docházky ani založení akce a zaloguje se
+  (`AttendancesController`, `RehearsalWorkflow`).
+- **AC-D4** Začátek akce a zkoušky se porovnává v místním čase: „Nová akce“, ruční připomínka akce
+  i ruční připomínka zkoušky. V den zkoušky jde připomínku poslat až do jejího začátku.
+- **AC-D5** Odpověď 404 a 401 z `GetImage` se neukládá do cache.
+- **AC-D6** Výpadek sítě při obnově tokenu v mobilu člena neodhlásí. Odhlásí ho jen odmítnutí serverem.
+- **AC-D7** `catch` v `Events/Detail.razor` loguje. Smazání docházky, u kterého Google vrátil `false`, se loguje
+  jako osiřelá událost.
+
 ## Mimo rozsah, čeká na rozhodnutí
 
 - Změna hesla neodhlásí ostatní zařízení a API bere heslo od 4 znaků.
 - Refresh token platí jen pro jedno zařízení, další přihlášení to první odhlásí. Test to zamyká.
+
+## Odloženo do plánu
+
+- Smazání a úprava akce **na webu** se nepromítne do Google kalendářů členů. API obojí dělá v `EventsController`,
+  web volá jen `EventService`. Náprava: společný úklid a synchronizace mimo controller.
+- Role v mobilu se čtou při přihlášení a startu, nový vůdce uvidí „+“ až po restartu appky.
+- Přechod Flutteru z `package:flutter/material.dart` na `material_ui` (nová závislost).
 
 ## Výsledek
 
