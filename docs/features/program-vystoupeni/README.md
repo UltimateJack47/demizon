@@ -1,7 +1,7 @@
 # Program vystoupení
 
 > Založeno 2026-12-29. Stav: 📝 **naplánováno**, kód zatím nevznikl. Rozhodnutí 1–13 schválil Jožka 2026-12-29.
-> Databáze a API níže: ⏳ čeká na schválení.
+> Databázi a API níže schválil Jožka 2026-12-29, znovu se na ně neptej. Jiná změna schématu nebo API schválení potřebuje.
 
 U akce je vidět pořadí tanců a dalších čísel. Sestaví ho admin nebo vůdce na webu i v mobilu, členové si ho
 otevřou v mobilu i bez signálu a z webu jde vytisknout do zákulisí.
@@ -124,6 +124,6 @@ přepíše na popis dnešního chování.
 
 ## Předání nové session
 
-1. Ověř, že databáze a API výše jsou schválené.
-2. Pracuj ve vlastním worktree z větve `program-vystoupeni`, slouč do ní `origin/master`.
+1. Databáze a API výše jsou schválené, dá se rovnou začít krokem A.
+2. Pracuj ve vlastním worktree a nové větvi z `origin/master`, zadání už v něm je.
 3. Postupuj podle [`agenti.md`](../../agenti.md): hlavní session řídí a kontroluje, kód píšou subagenti.
