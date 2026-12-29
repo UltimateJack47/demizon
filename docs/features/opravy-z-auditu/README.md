@@ -101,12 +101,22 @@ smí být v mobilu přihlášený na víc zařízeních. Bez migrace: cookie i J
 - **AC-F5** Externistu jde na webu založit a člena na externistu převést (nejdřív ověřit, že to dnes nejde).
 - Nepoužívaný `AuthenticationService.IssueToken` pryč.
 
+## Krok G: pojistky přihlášení
+
+Rozhodnuto 2026-12-29 (Jožka). Bez migrace, když to jde.
+
+- **AC-G1** Odhlášení v mobilu zruší refresh token tohoto zařízení i na serveru (nový `POST /api/auth/logout`).
+  Ostatní zařízení zůstanou přihlášená. Bez připojení se mobil odhlásí i tak.
+- **AC-G2** Opakované použití už vyměněného refresh tokenu po víc než minutě zruší všechny refresh tokeny člena.
+  Do minuty se jen odmítne (401), protože jde nejspíš o ztracenou odpověď.
+- **AC-G3** Použitý token se pozná po celou dobu své platnosti, úklid ho nesmí smazat dřív. Token zrušený
+  odhlášením nebo změnou hesla tuhle pojistku nespustí, jinak by staré zařízení odhlásilo ostatní.
+
 ## Odloženo do plánu
 
 - **Profilovky členů se na webu nezobrazují nikde** (od `21ac430`, 2026-04-11). `ToViewModel()` nemapuje `Photos`,
   stránky berou `File.Path` místo `/api/files/{id}/image` a fotka se ukládá jako neveřejná. Mapovat jen ID, ne
   celá data fotek. Rozhodnout, zda mají být na veřejné stránce členů.
-- Odhlášení v mobilu neruší refresh token na serveru a opakované použití už použitého tokenu nic nespustí.
 - Dvě změny hesla současně se stejným starým heslem projdou obě, platí poslední.
 - Limit 10 přihlášení za minutu platí i pro nové přihlášení po změně hesla na webu. Při překročení je heslo
   změněné, ale člen vidí chybu bez vysvětlení.
