@@ -31,8 +31,9 @@ public sealed class DiskMaintenanceService(
             .Where(a => a.Timestamp < now - AuditLogRetention)
             .ExecuteDeleteAsync(ct);
 
+        // A rotated token stays until it expires, otherwise its reuse would not be recognised.
         var tokensDeleted = await db.RefreshTokens
-            .Where(t => t.IsRevoked || t.ExpiresAt < now)
+            .Where(t => (t.IsRevoked && t.RotatedAt == null) || t.ExpiresAt < now)
             .ExecuteDeleteAsync(ct);
 
         // The "new event" record is the only thing that stops the push from going out again, so it

@@ -21,6 +21,12 @@ public class RefreshToken
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// Kdy (UTC) byl token při obnově vyměněn za nový. Prázdné = platí, nebo skončil jinak (odhlášení,
+    /// změna hesla). Podle vyplněné hodnoty se pozná opakované použití, viz <c>RefreshTokenService</c>.
+    /// </summary>
+    public DateTime? RotatedAt { get; set; }
+
     public int MemberId { get; set; }
 
     public virtual Member Member { get; set; } = null!;

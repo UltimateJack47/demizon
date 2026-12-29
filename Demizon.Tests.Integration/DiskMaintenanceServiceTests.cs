@@ -61,6 +61,25 @@ public class DiskMaintenanceServiceTests : IAsyncDisposable
         Assert.Equal("validtok", remaining.TokenPrefix);
     }
 
+    /// <summary>Podle vyměněného tokenu se pozná jeho opakované použití, a to až do konce platnosti.</summary>
+    [Fact]
+    public async Task Purge_necha_vymeneny_token_dokud_neprosel()
+    {
+        await using var seed = _fixture.NewContext();
+        var member = await TestData.SeedMemberAsync(seed);
+        var kept = Token(member.Id, prefix: "rotated1", revoked: true, expiresAt: DateTime.UtcNow.AddMinutes(5));
+        var expired = Token(member.Id, prefix: "rotated2", revoked: true, expiresAt: DateTime.UtcNow.AddMinutes(-1));
+        kept.RotatedAt = expired.RotatedAt = DateTime.UtcNow.AddDays(-20);
+        seed.RefreshTokens.AddRange(kept, expired);
+        await seed.SaveChangesAsync();
+
+        await using var db = _fixture.NewContext();
+        await Service(db).RunCycleAsync();
+
+        await using var verify = _fixture.NewContext();
+        Assert.Equal("rotated1", (await verify.RefreshTokens.SingleAsync()).TokenPrefix);
+    }
+
     [Fact]
     public async Task Purge_smaze_stare_notifikace_a_necha_cerstve()
     {

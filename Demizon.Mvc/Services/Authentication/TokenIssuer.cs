@@ -44,7 +44,11 @@ public sealed class TokenIssuer(
         await using var transaction = await db.Database.BeginTransactionAsync();
         var memberId = await refreshTokenService.ValidateAsync(rawRefreshToken);
         if (memberId is null)
+        {
+            // Reuse of a rotated token has just signed the member out everywhere, a rollback would undo that.
+            await transaction.CommitAsync();
             return null;
+        }
 
         // The global filter hides soft-deleted members.
         var member = await db.Members.SingleOrDefaultAsync(m => m.Id == memberId);

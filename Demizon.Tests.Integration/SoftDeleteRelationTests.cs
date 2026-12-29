@@ -110,7 +110,7 @@ public class SoftDeleteRelationTests : IAsyncDisposable
     {
         await using var db = _fixture.NewContext();
         var member = await TestData.SeedMemberAsync(db);
-        var raw = await new RefreshTokenService(db)
+        var raw = await new RefreshTokenService(db, NullLogger<RefreshTokenService>.Instance)
             .CreateAsync(member.Id, expirationDays: 30);
 
         await using var delete = _fixture.NewContext();
@@ -119,7 +119,7 @@ public class SoftDeleteRelationTests : IAsyncDisposable
 
         await using var verify = _fixture.NewContext();
         // Samotný token zůstává platný — na filtru Member neleží.
-        var memberIdFromToken = await new RefreshTokenService(verify)
+        var memberIdFromToken = await new RefreshTokenService(verify, NullLogger<RefreshTokenService>.Instance)
             .ValidateAsync(raw);
         Assert.Equal(member.Id, memberIdFromToken);
 

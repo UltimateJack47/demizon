@@ -184,7 +184,7 @@ public class MemberServiceTests : IAsyncDisposable
     {
         await using var db = _fixture.NewContext();
         var member = await TestData.SeedMemberAsync(db, login);
-        var tokens = new RefreshTokenService(db);
+        var tokens = new RefreshTokenService(db, NullLogger<RefreshTokenService>.Instance);
         await tokens.CreateAsync(member.Id, 30);
         await tokens.CreateAsync(member.Id, 30);
         return member;

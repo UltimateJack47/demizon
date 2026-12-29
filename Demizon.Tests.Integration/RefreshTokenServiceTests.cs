@@ -1,8 +1,10 @@
 using CryptoHelper;
 using Demizon.Core.Services.Authentication;
+using Demizon.Dal;
 using Demizon.Dal.Entities;
 using Demizon.Tests.Integration.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Demizon.Tests.Integration;
 
@@ -19,6 +21,9 @@ public class RefreshTokenServiceTests : IAsyncDisposable
 
     public ValueTask DisposeAsync() => _fixture.DisposeAsync();
 
+    private static RefreshTokenService Service(DemizonContext db) =>
+        new(db, NullLogger<RefreshTokenService>.Instance);
+
     private async Task<int> SeedMemberIdAsync()
     {
         await using var db = _fixture.NewContext();
@@ -34,7 +39,7 @@ public class RefreshTokenServiceTests : IAsyncDisposable
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
 
-        var rawToken = await new RefreshTokenService(db).CreateAsync(memberId, ExpirationDays);
+        var rawToken = await Service(db).CreateAsync(memberId, ExpirationDays);
 
         await using var verify = _fixture.NewContext();
         var stored = await verify.RefreshTokens.SingleAsync();
@@ -49,7 +54,7 @@ public class RefreshTokenServiceTests : IAsyncDisposable
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
 
-        var rawToken = await new RefreshTokenService(db).CreateAsync(memberId, ExpirationDays);
+        var rawToken = await Service(db).CreateAsync(memberId, ExpirationDays);
 
         await using var verify = _fixture.NewContext();
         var stored = await verify.RefreshTokens.SingleAsync();
@@ -62,7 +67,7 @@ public class RefreshTokenServiceTests : IAsyncDisposable
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
 
-        await new RefreshTokenService(db).CreateAsync(memberId, expirationDays: 7);
+        await Service(db).CreateAsync(memberId, expirationDays: 7);
 
         await using var verify = _fixture.NewContext();
         var stored = await verify.RefreshTokens.SingleAsync();
@@ -76,7 +81,7 @@ public class RefreshTokenServiceTests : IAsyncDisposable
     {
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
-        var service = new RefreshTokenService(db);
+        var service = Service(db);
 
         var first = await service.CreateAsync(memberId, ExpirationDays);
         var second = await service.CreateAsync(memberId, ExpirationDays);
@@ -90,13 +95,13 @@ public class RefreshTokenServiceTests : IAsyncDisposable
     {
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
-        var service = new RefreshTokenService(db);
+        var service = Service(db);
 
         var phone = await service.CreateAsync(memberId, ExpirationDays);
         var tablet = await service.CreateAsync(memberId, ExpirationDays);
 
         await using var verify = _fixture.NewContext();
-        var validation = new RefreshTokenService(verify);
+        var validation = Service(verify);
         Assert.Equal(memberId, await validation.ValidateAsync(phone));
         Assert.Equal(memberId, await validation.ValidateAsync(tablet));
         // Each of them still works only once.
@@ -112,12 +117,12 @@ public class RefreshTokenServiceTests : IAsyncDisposable
         var second = await TestData.SeedMemberAsync(seed, "druhy");
 
         await using var db = _fixture.NewContext();
-        var service = new RefreshTokenService(db);
+        var service = Service(db);
         var firstToken = await service.CreateAsync(first.Id, ExpirationDays);
         await service.CreateAsync(second.Id, ExpirationDays);
 
         await using var verify = _fixture.NewContext();
-        Assert.Equal(first.Id, await new RefreshTokenService(verify).ValidateAsync(firstToken));
+        Assert.Equal(first.Id, await Service(verify).ValidateAsync(firstToken));
     }
 
     // ---------------------------------------------------------------- validace
@@ -127,10 +132,10 @@ public class RefreshTokenServiceTests : IAsyncDisposable
     {
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
-        var rawToken = await new RefreshTokenService(db).CreateAsync(memberId, ExpirationDays);
+        var rawToken = await Service(db).CreateAsync(memberId, ExpirationDays);
 
         await using var verify = _fixture.NewContext();
-        Assert.Equal(memberId, await new RefreshTokenService(verify).ValidateAsync(rawToken));
+        Assert.Equal(memberId, await Service(verify).ValidateAsync(rawToken));
     }
 
     /// <summary>
@@ -142,10 +147,10 @@ public class RefreshTokenServiceTests : IAsyncDisposable
     {
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
-        var rawToken = await new RefreshTokenService(db).CreateAsync(memberId, ExpirationDays);
+        var rawToken = await Service(db).CreateAsync(memberId, ExpirationDays);
 
         await using var verify = _fixture.NewContext();
-        var service = new RefreshTokenService(verify);
+        var service = Service(verify);
 
         Assert.Equal(memberId, await service.ValidateAsync(rawToken));
         Assert.Null(await service.ValidateAsync(rawToken));
@@ -156,10 +161,10 @@ public class RefreshTokenServiceTests : IAsyncDisposable
     {
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
-        var rawToken = await new RefreshTokenService(db).CreateAsync(memberId, ExpirationDays);
+        var rawToken = await Service(db).CreateAsync(memberId, ExpirationDays);
 
         await using var use = _fixture.NewContext();
-        await new RefreshTokenService(use).ValidateAsync(rawToken);
+        await Service(use).ValidateAsync(rawToken);
 
         await using var verify = _fixture.NewContext();
         Assert.True(await verify.RefreshTokens.AllAsync(t => t.IsRevoked));
@@ -170,7 +175,7 @@ public class RefreshTokenServiceTests : IAsyncDisposable
     {
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
-        var rawToken = await new RefreshTokenService(db).CreateAsync(memberId, ExpirationDays);
+        var rawToken = await Service(db).CreateAsync(memberId, ExpirationDays);
 
         await using var expire = _fixture.NewContext();
         var stored = await expire.RefreshTokens.SingleAsync();
@@ -178,7 +183,7 @@ public class RefreshTokenServiceTests : IAsyncDisposable
         await expire.SaveChangesAsync();
 
         await using var verify = _fixture.NewContext();
-        Assert.Null(await new RefreshTokenService(verify).ValidateAsync(rawToken));
+        Assert.Null(await Service(verify).ValidateAsync(rawToken));
     }
 
     [Fact]
@@ -186,7 +191,7 @@ public class RefreshTokenServiceTests : IAsyncDisposable
     {
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
-        var rawToken = await new RefreshTokenService(db).CreateAsync(memberId, ExpirationDays);
+        var rawToken = await Service(db).CreateAsync(memberId, ExpirationDays);
 
         await using var revoke = _fixture.NewContext();
         var stored = await revoke.RefreshTokens.SingleAsync();
@@ -194,7 +199,7 @@ public class RefreshTokenServiceTests : IAsyncDisposable
         await revoke.SaveChangesAsync();
 
         await using var verify = _fixture.NewContext();
-        Assert.Null(await new RefreshTokenService(verify).ValidateAsync(rawToken));
+        Assert.Null(await Service(verify).ValidateAsync(rawToken));
     }
 
     [Theory]
@@ -206,7 +211,7 @@ public class RefreshTokenServiceTests : IAsyncDisposable
     {
         await using var db = _fixture.NewContext();
 
-        Assert.Null(await new RefreshTokenService(db).ValidateAsync(rawToken));
+        Assert.Null(await Service(db).ValidateAsync(rawToken));
     }
 
     [Fact]
@@ -214,10 +219,10 @@ public class RefreshTokenServiceTests : IAsyncDisposable
     {
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
-        await new RefreshTokenService(db).CreateAsync(memberId, ExpirationDays);
+        await Service(db).CreateAsync(memberId, ExpirationDays);
 
         await using var verify = _fixture.NewContext();
-        Assert.Null(await new RefreshTokenService(verify)
+        Assert.Null(await Service(verify)
             .ValidateAsync("uplne-jina-hodnota-ktera-v-databazi-neni"));
     }
 
@@ -230,12 +235,12 @@ public class RefreshTokenServiceTests : IAsyncDisposable
     {
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
-        var rawToken = await new RefreshTokenService(db).CreateAsync(memberId, ExpirationDays);
+        var rawToken = await Service(db).CreateAsync(memberId, ExpirationDays);
 
         var forged = rawToken[..8] + "-podvrzeny-zbytek-tokenu";
 
         await using var verify = _fixture.NewContext();
-        Assert.Null(await new RefreshTokenService(verify).ValidateAsync(forged));
+        Assert.Null(await Service(verify).ValidateAsync(forged));
     }
 
     [Fact]
@@ -259,9 +264,87 @@ public class RefreshTokenServiceTests : IAsyncDisposable
         await db.SaveChangesAsync();
 
         await using var verify = _fixture.NewContext();
-        var service = new RefreshTokenService(verify);
+        var service = Service(verify);
         Assert.Equal(second.Id, await service.ValidateAsync(secondRaw));
         Assert.Equal(first.Id, await service.ValidateAsync(firstRaw));
+    }
+
+    // ---------------------------------------------------------------- opakované použití
+
+    /// <summary>Do minuty včetně jde nejspíš o ztracenou odpověď, potom o cizí kopii tokenu.</summary>
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public async Task ValidateAsync_vymeneneho_tokenu_odhlasi_clena_az_po_minute(int ticksOverMinute, bool staysSignedIn)
+    {
+        await using var seed = _fixture.NewContext();
+        var member = await TestData.SeedMemberAsync(seed, "prvni");
+        var other = await TestData.SeedMemberAsync(seed, "druhy");
+        await using var db = _fixture.NewContext();
+        var service = Service(db);
+        var rotated = await service.CreateAsync(member.Id, ExpirationDays);
+        await service.CreateAsync(member.Id, ExpirationDays);
+        await service.CreateAsync(other.Id, ExpirationDays);
+        var rotatedAt = DateTime.UtcNow;
+        Assert.Equal(member.Id, await service.ValidateAsync(rotated, rotatedAt));
+
+        Assert.Null(await service.ValidateAsync(rotated, rotatedAt.AddMinutes(1).AddTicks(ticksOverMinute)));
+
+        await using var verify = _fixture.NewContext();
+        Assert.Equal(staysSignedIn, await verify.RefreshTokens.AnyAsync(t => t.MemberId == member.Id && !t.IsRevoked));
+        Assert.True(await verify.RefreshTokens.AnyAsync(t => t.MemberId == other.Id && !t.IsRevoked));
+    }
+
+    [Fact]
+    public async Task ValidateAsync_prosleho_vymeneneho_tokenu_nic_nezrusi()
+    {
+        var memberId = await SeedMemberIdAsync();
+        await using var db = _fixture.NewContext();
+        var service = Service(db);
+        var rotated = await service.CreateAsync(memberId, expirationDays: 1);
+        var other = await service.CreateAsync(memberId, ExpirationDays);
+        await service.ValidateAsync(rotated);
+
+        Assert.Null(await service.ValidateAsync(rotated, DateTime.UtcNow.AddDays(2)));
+
+        Assert.Equal(memberId, await service.ValidateAsync(other));
+    }
+
+    /// <summary>Tokeny vyměněné před přidáním sloupce mají <c>RotatedAt</c> prázdné.</summary>
+    [Fact]
+    public async Task ValidateAsync_zruseneho_tokenu_bez_casu_vymeny_nic_nezrusi()
+    {
+        var memberId = await SeedMemberIdAsync();
+        await using var db = _fixture.NewContext();
+        var service = Service(db);
+        var old = await service.CreateAsync(memberId, ExpirationDays);
+        await db.RefreshTokens.ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true));
+        var other = await service.CreateAsync(memberId, ExpirationDays);
+
+        Assert.Null(await service.ValidateAsync(old, DateTime.UtcNow.AddDays(1)));
+
+        Assert.Equal(memberId, await service.ValidateAsync(other));
+    }
+
+    [Fact]
+    public async Task RevokeAsync_cas_vymeny_nenastavi_ani_nezmeni()
+    {
+        var memberId = await SeedMemberIdAsync();
+        await using var db = _fixture.NewContext();
+        var service = Service(db);
+        var signedOut = await service.CreateAsync(memberId, ExpirationDays);
+        var rotated = await service.CreateAsync(memberId, ExpirationDays);
+        var rotatedAt = DateTime.UtcNow.AddHours(-1);
+        await service.ValidateAsync(rotated, rotatedAt);
+        await service.CreateAsync(memberId, ExpirationDays);
+
+        await service.RevokeAsync(signedOut);
+        await service.RevokeAsync(rotated);
+
+        await using var verify = _fixture.NewContext();
+        var stored = await verify.RefreshTokens.OrderBy(t => t.Id).ToListAsync();
+        Assert.Equal([true, true, false], stored.Select(t => t.IsRevoked));
+        Assert.Equal([null, rotatedAt, null], stored.Select(t => t.RotatedAt));
     }
 
     private static RefreshToken NewToken(int memberId, string rawToken, string prefix) => new()
@@ -280,7 +363,7 @@ public class RefreshTokenServiceTests : IAsyncDisposable
     {
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
-        await new RefreshTokenService(db).CreateAsync(memberId, ExpirationDays);
+        await Service(db).CreateAsync(memberId, ExpirationDays);
 
         await using var delete = _fixture.NewContext();
         // Tvrdé smazání (ne soft delete) — testuje se konfigurace OnDelete(Cascade).
@@ -299,7 +382,7 @@ public class RefreshTokenServiceTests : IAsyncDisposable
         var member = await TestData.SeedMemberAsync(seed);
 
         await using var db = _fixture.NewContext();
-        await new RefreshTokenService(db).CreateAsync(member.Id, ExpirationDays);
+        await Service(db).CreateAsync(member.Id, ExpirationDays);
 
         await using var verify = _fixture.NewContext();
         var stored = await verify.RefreshTokens.Include(t => t.Member).SingleAsync();
@@ -312,7 +395,7 @@ public class RefreshTokenServiceTests : IAsyncDisposable
     {
         var memberId = await SeedMemberIdAsync();
         await using var db = _fixture.NewContext();
-        await new RefreshTokenService(db).CreateAsync(memberId, ExpirationDays);
+        await Service(db).CreateAsync(memberId, ExpirationDays);
 
         await using var verify = _fixture.NewContext();
         var stored = await verify.RefreshTokens.SingleAsync();
