@@ -76,10 +76,20 @@ Nezávislé review `9c7bf2f..f25ce4c` (2026-12-29). Jeden agent, vlastní všech
 - **AC-D7** `catch` v `Events/Detail.razor` loguje. Smazání docházky, u kterého Google vrátil `false`, se loguje
   jako osiřelá událost.
 
-## Mimo rozsah, čeká na rozhodnutí
+## Krok E: heslo a víc zařízení
 
-- Změna hesla neodhlásí ostatní zařízení a API bere heslo od 4 znaků.
-- Refresh token platí jen pro jedno zařízení, další přihlášení to první odhlásí. Test to zamyká.
+Rozhodnuto 2026-12-29 (Jožka): heslo má aspoň 8 znaků, jeho změna odhlásí ostatní zařízení a jeden člen
+smí být v mobilu přihlášený na víc zařízeních. Bez migrace: cookie i JWT ponesou zkrácený otisk uloženého
+`PasswordHash` a `MemberSessionValidator` ho porovná s databází.
+
+- **AC-E1** Nové heslo pod 8 znaků odmítne API, web (profil i správa členů), založení prvního admina i mobil.
+  Stávající kratší heslo se dál přihlásí.
+- **AC-E2** Změna hesla jakoukoli cestou (mobil, profil na webu, admin u jiného člena) zneplatní ostatní
+  cookies i JWT člena a zruší jeho refresh tokeny.
+- **AC-E3** Zařízení, na kterém si člen heslo změnil, zůstane přihlášené. `PUT /api/members/me/password` proto
+  vrací nový `TokenResponse` (dřív prázdné tělo) a mobil si ho uloží.
+- **AC-E4** Přihlášení na druhém zařízení první neodhlásí. Použitý refresh token dál platí jen jednou.
+- **AC-E5** Úprava člena beze změny hesla nikoho neodhlásí.
 
 ## Odloženo do plánu
 
