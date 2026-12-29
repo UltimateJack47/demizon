@@ -59,7 +59,7 @@ public class FilesController(IFileService fileService) : ControllerBase
     public async Task<ActionResult<List<GalleryPhotoDto>>> GetGalleryPhotos()
     {
         var photos = await fileService.GetAll()
-            .Where(f => f.IsPublic && f.Kind == FileKind.Image && f.Data != null)
+            .Where(f => f.IsPublic && f.MemberId == null && f.Kind == FileKind.Image && f.Data != null)
             .Include(f => f.Dance)
             .OrderByDescending(f => f.Id)
             .Select(f => new GalleryPhotoDto(f.Id, f.Dance != null ? f.Dance.Name : null))
