@@ -450,6 +450,48 @@ public class AttendanceAndEventServiceTests : IAsyncDisposable
         Assert.Equal(isCancelled, (await verify.Events.SingleAsync(e => e.Id == ev.Id)).IsCancelled);
     }
 
+    /// <summary>Kontext v Blazoru žije celý okruh, mobil mezitím akci vrátil a přejmenoval.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SetCancelledAsync_ulozi_i_kdyz_priznak_mezitim_zmenil_nekdo_jiny(bool isCancelled)
+    {
+        await using var circuit = _fixture.NewContext();
+        var ev = TestData.Event("Původní");
+        ev.IsCancelled = !isCancelled;
+        circuit.Events.Add(ev);
+        await circuit.SaveChangesAsync();
+        await Events(circuit).SetCancelledAsync(ev.Id, isCancelled);
+
+        await using (var elsewhere = _fixture.NewContext())
+        {
+            var changed = await elsewhere.Events.SingleAsync(e => e.Id == ev.Id);
+            changed.IsCancelled = !isCancelled;
+            changed.Name = "Z mobilu";
+            await elsewhere.SaveChangesAsync();
+        }
+
+        await Events(circuit).SetCancelledAsync(ev.Id, isCancelled);
+
+        await using var verify = _fixture.NewContext();
+        var stored = await verify.Events.SingleAsync(e => e.Id == ev.Id);
+        Assert.Equal(isCancelled, stored.IsCancelled);
+        Assert.Equal("Z mobilu", stored.Name);
+    }
+
+    [Fact]
+    public async Task SetCancelledAsync_akce_smazana_odjinud_hodi_EntityNotFoundException()
+    {
+        await using var circuit = _fixture.NewContext();
+        var ev = TestData.Event();
+        circuit.Events.Add(ev);
+        await circuit.SaveChangesAsync();
+        await using (var elsewhere = _fixture.NewContext())
+            await elsewhere.Events.Where(e => e.Id == ev.Id).ExecuteDeleteAsync();
+
+        await Assert.ThrowsAsync<EntityNotFoundException>(() => Events(circuit).SetCancelledAsync(ev.Id, true));
+    }
+
     [Fact]
     public async Task SetCancelledAsync_neexistujici_akce_hodi_EntityNotFoundException()
     {
