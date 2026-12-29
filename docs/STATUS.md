@@ -238,7 +238,8 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
 - [x] Profilovky členů: interní a veřejná zvlášť (2026-12-29, `docs/features/profilovky/`).
 - [ ] Akce smazaná nebo upravená **na webu** se nepromítne do Google kalendářů členů (API to umí).
       Další drobnosti jsou v záznamu auditu, *Odloženo do plánu*.
-- [ ] Pokyny k akci (čas a místo srazu, kroj) + obsazení akce (ženy, muži, muzika, „nevím“, bez odpovědi)
+- [ ] Pokyny k akci (čas a místo srazu, kroj) + obsazení akce (ženy, muži, muzika, „nevím“, bez odpovědi).
+      Naplánováno 2026-12-29: [`pokyny-a-obsazeni`](features/pokyny-a-obsazeni/README.md).
 - [ ] Program vystoupení: pořadí tanců u akce, v mobilu i k tisku
 - [ ] Oznámení souboru: zpráva všem, notifikace a seznam
 
