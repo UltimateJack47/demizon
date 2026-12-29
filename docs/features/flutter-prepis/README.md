@@ -299,8 +299,10 @@ spuštění se načte.
 **Drobnosti, beze změny** (stejné jako v MAUI, není to regrese přepisu):
 „1 videí“ v seznamu tanců; u akce bez docházky je předvybrané „Nepřijdu“
 (`EventDetailViewModel.cs:31`); admin detail docházky na zkoušce ukazuje čas
-00:00; „+“ pro založení akce vidí každý člen a `POST /api/events` nemá
-`Roles = "Admin"`.
+00:00.
+
+Založení akce tehdy viděl v mobilu každý člen a API ho nehlídalo. Od 2026-12-29
+smí akci založit jen `Admin` a `Leader`, viz [`opravy-z-auditu`](../opravy-z-auditu/README.md).
 
 **Neověřeno:** galerie a fotky (žádná data), zrušená zkouška, notifikace
 a auth refresh — čeká na telefon a Firebase.
