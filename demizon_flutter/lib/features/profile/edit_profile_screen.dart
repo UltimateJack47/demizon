@@ -21,7 +21,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _surname = TextEditingController();
   final _email = TextEditingController();
 
-  bool _isBusy = true;
+  bool _isLoading = true;
+  bool _loadFailed = false;
+  bool _isBusy = false;
   String? _errorMessage;
 
   @override
@@ -40,19 +42,18 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   /// Protějšek `EditProfileViewModel.LoadAsync`.
   Future<void> _load() async {
-    setState(() => _isBusy = true);
+    setState(() => _isLoading = true);
     try {
       final profile = await ref.read(apiClientProvider).getMyProfile();
       if (!mounted) return;
       _name.text = profile.name;
       _surname.text = profile.surname;
       _email.text = profile.email ?? '';
+      setState(() => _loadFailed = false);
     } catch (_) {
-      if (mounted) {
-        setState(() => _errorMessage = 'Nepodařilo se načíst profil.');
-      }
+      if (mounted) setState(() => _loadFailed = true);
     } finally {
-      if (mounted) setState(() => _isBusy = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -94,45 +95,75 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Upravit profil')),
-      body: ListView(
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          // Bez načtených dat formulář neukazuj: uložení by smazalo e-mail.
+          : _loadFailed
+          ? _loadError()
+          : _form(),
+    );
+  }
+
+  Widget _loadError() {
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(20),
         children: [
-          _LabeledField(
-            label: 'Jméno',
-            controller: _name,
-            hintText: 'Jméno',
-            textCapitalization: TextCapitalization.words,
+          const Text(
+            'Nepodařilo se načíst profil.',
+            style: TextStyle(color: DemizonColors.error, fontSize: 14),
           ),
-          const SizedBox(height: 16),
-          _LabeledField(
-            label: 'Příjmení',
-            controller: _surname,
-            hintText: 'Příjmení',
-            textCapitalization: TextCapitalization.words,
+          const SizedBox(height: 8),
+          Text(
+            'Potažením dolů to zkusíte znovu.',
+            style: TextStyle(color: context.palette.textSecondary),
           ),
-          const SizedBox(height: 16),
-          _LabeledField(
-            label: 'E-mail (volitelné)',
-            controller: _email,
-            hintText: 'email@example.com',
-            keyboardType: TextInputType.emailAddress,
-          ),
-          if (_errorMessage != null) ...[
-            const SizedBox(height: 16),
-            Text(
-              _errorMessage!,
-              style: const TextStyle(fontSize: 14, color: DemizonColors.error),
-            ),
-          ],
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _isBusy ? null : _save,
-            child: const Text('Uložit'),
-          ),
-          const SizedBox(height: 20),
-          if (_isBusy) const Center(child: CircularProgressIndicator()),
         ],
       ),
+    );
+  }
+
+  Widget _form() {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        _LabeledField(
+          label: 'Jméno',
+          controller: _name,
+          hintText: 'Jméno',
+          textCapitalization: TextCapitalization.words,
+        ),
+        const SizedBox(height: 16),
+        _LabeledField(
+          label: 'Příjmení',
+          controller: _surname,
+          hintText: 'Příjmení',
+          textCapitalization: TextCapitalization.words,
+        ),
+        const SizedBox(height: 16),
+        _LabeledField(
+          label: 'E-mail (volitelné)',
+          controller: _email,
+          hintText: 'email@example.com',
+          keyboardType: TextInputType.emailAddress,
+        ),
+        if (_errorMessage != null) ...[
+          const SizedBox(height: 16),
+          Text(
+            _errorMessage!,
+            style: const TextStyle(fontSize: 14, color: DemizonColors.error),
+          ),
+        ],
+        const SizedBox(height: 24),
+        FilledButton(
+          onPressed: _isBusy ? null : _save,
+          child: const Text('Uložit'),
+        ),
+        const SizedBox(height: 20),
+        if (_isBusy) const Center(child: CircularProgressIndicator()),
+      ],
     );
   }
 }
