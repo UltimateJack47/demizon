@@ -23,6 +23,7 @@ class EditEventScreen extends ConsumerStatefulWidget {
 class _EditEventScreenState extends ConsumerState<EditEventScreen> {
   final _nameController = TextEditingController();
   final _placeController = TextEditingController();
+  final _informationController = TextEditingController();
 
   DateTime _dateFromDate = DateTime.now();
   TimeOfDay _dateFromTime = const TimeOfDay(hour: 18, minute: 0);
@@ -52,6 +53,7 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
   void dispose() {
     _nameController.dispose();
     _placeController.dispose();
+    _informationController.dispose();
     super.dispose();
   }
 
@@ -63,6 +65,7 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
       setState(() {
         _nameController.text = ev.name;
         _placeController.text = ev.place ?? '';
+        _informationController.text = ev.information ?? '';
         _dateFromDate =
             DateTime(ev.dateFrom.year, ev.dateFrom.month, ev.dateFrom.day);
         _dateFromTime = TimeOfDay.fromDateTime(ev.dateFrom);
@@ -109,6 +112,8 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
               recurrence: 'None',
               isPublic: _isPublic,
               isCancelled: _isCancelled,
+              // Prázdný řetězec, ne null: ten by na serveru nechal starý text.
+              information: _informationController.text.trim(),
             ),
           );
 
@@ -225,6 +230,22 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
                       enabled: !_isBusy,
                       decoration: const InputDecoration(
                         hintText: 'Např. Sokolovna, Sál...',
+                        border: InputBorder.none,
+                        filled: false,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  EventFormField(
+                    label: 'Informace (volitelné)',
+                    child: TextField(
+                      controller: _informationController,
+                      enabled: !_isBusy,
+                      minLines: 3,
+                      maxLines: null,
+                      keyboardType: TextInputType.multiline,
+                      decoration: const InputDecoration(
+                        hintText: 'Např. sraz, kroje, doprava...',
                         border: InputBorder.none,
                         filled: false,
                       ),

@@ -23,6 +23,7 @@ class Event {
     this.isPublic = false,
     this.notifyBeforeDays,
     this.cancellationReason,
+    this.information,
   });
 
   final int id;
@@ -39,6 +40,9 @@ class Event {
 
   /// Důvod zrušené zkoušky („Prázdniny“). Jen u `isRehearsal && isCancelled`.
   final String? cancellationReason;
+
+  /// Pokyny k akci („Informace“ ve webu), i víceřádkové.
+  final String? information;
 
   factory Event.fromJson(Map<String, dynamic> json) => _$EventFromJson(json);
 
