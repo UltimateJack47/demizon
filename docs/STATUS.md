@@ -14,8 +14,8 @@
 
 | | Stav |
 |---|---|
-| Testy | **600** — 226 unit + 236 integration + 71 E2E (2026-10-26 zelené); Flutter 67 |
-| CI | [`test.yml`](../.github/workflows/test.yml) — dvě úlohy: `Demizon.Backend.slnf` a `Demizon.E2E.slnf` |
+| Testy | **630** — 321 unit + 238 integration + 71 E2E; Flutter 102 (2026-12-29 zelené) |
+| CI | [`test.yml`](../.github/workflows/test.yml) — tři úlohy: `Demizon.Backend.slnf`, `Demizon.E2E.slnf` a Flutter |
 | Docker image | 30 MB publish payload, 190 MB image (`aspnet:10.0-alpine` + ICU + tzdata, stejný base jako mru.sk) |
 
 Kontrakty, pasti prostředí a příkazy jsou v [`../AGENTS.md`](../AGENTS.md) —
@@ -138,10 +138,7 @@ Až tohle pojede:
 - [x] **`Demizon.Api`.** Paralelní host je pryč (`71d9916`). Jediný web host
       je `Demizon.Mvc`. Flutter i Blazor jedou proti němu. Není co dávat do CI
       ani co mazat.
-- [ ] **`GoogleCalendarService` sám testovaný není.** Kompenzační logiku
-      volajících pokrývá dvojník (`GoogleCalendarCompensationTests`), ale
-      vlastní překlad na Google API se testuje jen nepřímo. Nízká priorita:
-      je to tenký obal.
+- [x] **Testy `GoogleCalendarService`** nad skutečnou službou s podvrženým HTTP (`GoogleCalendarServiceTests`, 2026-12-29).
 - [ ] *Jen kdyby bylo potřeba:* náhrada ImageSharp 3.1.12 za **NetVips** (nebo
       SkiaSharp). Dnes netřeba — zranitelnosti 3.1.x jsou mimo naši cestu
       (`Directory.Build.props`). Kandidáti a postup:
@@ -168,6 +165,7 @@ krátký:
 - [ ] Registry: zůstat u Docker Hubu (`jackeq/demizon-mvc`) nebo GHCR.
 - [ ] `build.yml` — po testech image `latest` + `sha-<commit>`.
 - [ ] `deploy.yml` — `workflow_dispatch` / release, SSH `docker pull` + restart + prune.
+- [ ] Image stavět s `docker build --pull`: zranitelnosti v .NET runtime 10.0.0–10.0.15 opravuje 10.0.16.
 - [ ] Na hostiteli `/etc/docker/daemon.json` s rotací logů.
 - [ ] Firebase credentials do kontejneru (`FIREBASE_CREDENTIAL_JSON`), jinak FCM
       jen zaloguje warning a mlčí.
@@ -234,8 +232,11 @@ a potvrzením příjemce, předávky člen → člen, údržba, inventura.
 
 Práci dělají subagenti podle [`agenti.md`](agenti.md).
 
-- [ ] **Opravy z auditu**, kroky A a B běží souběžně, pak C:
-      [`opravy-z-auditu`](features/opravy-z-auditu/README.md)
+- [x] **Opravy z auditu** (2026-12-29): [`opravy-z-auditu`](features/opravy-z-auditu/README.md).
+- [ ] Rozhodnout: změna hesla neodhlásí ostatní zařízení, API bere heslo od 4 znaků, refresh token platí
+      jen pro jedno zařízení.
+- [ ] Akce smazaná nebo upravená **na webu** se nepromítne do Google kalendářů členů (API to umí).
+      Další drobnosti jsou v záznamu auditu, *Odloženo do plánu*.
 - [ ] Pokyny k akci (čas a místo srazu, kroj) + obsazení akce (ženy, muži, muzika, „nevím“, bez odpovědi)
 - [ ] Program vystoupení: pořadí tanců u akce, v mobilu i k tisku
 - [ ] Oznámení souboru: zpráva všem, notifikace a seznam

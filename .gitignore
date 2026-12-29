@@ -46,6 +46,7 @@ demizon_flutter/**/google-services.json
 # trackovaný, takže na něj ignore vůbec neplatil a pořád se objevoval
 # jako změněný; odtrackován v témže commitu.)
 /.claude/settings.local.json
+/.claude/worktrees/
 /.claude/settings.json.bak-*
 
 # lokální dev SQLite databáze — nepatří do gitu ani do image

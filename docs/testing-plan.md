@@ -459,8 +459,7 @@ i všemi ostatními testy a rozbije se až při nasazení. Tenhle test ji zachyt
       pokrývá layout, dialogy i interakci nad skutečným prohlížečem, tedy to,
       proč byl bUnit na seznamu. Zbývá pro něj případ, kdy je potřeba testovat
       jednu komponentu izolovaně s vnucenými parametry — na to je E2E hrubé.
-- [ ] **`GoogleCalendarService`** — dnes netestovatelný, volá Google API přímo.
-      Chtěl by rozhraní, aby šel v testu nahradit dvojníkem.
+- [x] **`GoogleCalendarService`** — `GoogleCalendarServiceTests` nad skutečnou službou s podvrženým HTTP.
 - [x] **Testy purge jobu** na `AuditLog` / `RefreshTokens` / `SentNotifications`
       (`DiskMaintenanceServiceTests`). Kvóty: `StorageQuotaServiceTests` +
       `FileUploadServiceQuotaTests`.

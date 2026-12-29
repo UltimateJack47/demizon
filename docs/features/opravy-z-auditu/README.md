@@ -1,6 +1,6 @@
 # Opravy z auditu 2026-12-29
 
-> Stav: 🔨 probíhá. Založeno 2026-12-29. Postup práce: [`../../agenti.md`](../../agenti.md).
+> Stav: ✅ hotovo 2026-12-29, na telefonu a proti skutečnému Googlu neověřeno. Postup práce: [`../../agenti.md`](../../agenti.md).
 
 Audit porovnal `STATUS.md` s kódem a našel chyby, které v plánu nebyly. Nálezy pocházejí ze čtení kódu,
 za běhu je reprodukoval jen pád CI.
@@ -86,8 +86,22 @@ Nezávislé review `9c7bf2f..f25ce4c` (2026-12-29). Jeden agent, vlastní všech
 - Smazání a úprava akce **na webu** se nepromítne do Google kalendářů členů. API obojí dělá v `EventsController`,
   web volá jen `EventService`. Náprava: společný úklid a synchronizace mimo controller.
 - Role v mobilu se čtou při přihlášení a startu, nový vůdce uvidí „+“ až po restartu appky.
+- Úprava akce na webu přepíše `Recurrence` a `RecurrenceEndDate`, protože je formulář nenese. Pole jsou
+  kandidáti na odstranění.
+- `GET /api/events/upcoming` filtruje podle UTC data, po půlnoci ještě 1–2 hodiny vrací včerejší akce.
 - Přechod Flutteru z `package:flutter/material.dart` na `material_ui` (nová závislost).
 
 ## Výsledek
 
-Doplní se po převzetí kroků.
+Kroky A až D jsou sloučené v `master`. Testy: 321 unit, 238 integračních, 71 E2E, 102 Flutter.
+
+- **A** docházka na webu navíc dělala osiřelou událost při dvou úpravách za sebou. Mřížka se teď načítá
+  až po synchronizaci a `AttendanceService` čte měsíční docházku bez trackeru, který vracel staré ID.
+- **B** fotky v mobilu jdou přes `ApiImage` (Dio + `AuthInterceptor`), ne `Image.network`. V úpravě akce
+  `Information: null` text nechá, `""` ho smaže.
+- **C** `Microsoft.Bcl.Cryptography` a `Microsoft.Extensions.Validation` připnuté na 10.0.16.
+- **D** odpojení kalendáře běží až po uložení docházky: neúspěšné odpojení zahodí rozpracované změny
+  a docházka by se uložila se starými hodnotami.
+
+**Poučení:** `TestServer` nekontroluje hlavičky, chyby na úrovni Kestrelu zachytí jen test přes
+`UseKestrel(0)` (`GoogleTokenRevokedKestrelTests`).
