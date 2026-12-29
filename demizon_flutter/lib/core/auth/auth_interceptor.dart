@@ -201,14 +201,14 @@ class AuthInterceptor extends Interceptor {
 
       final data = response.data;
       if (data == null) return null;
-      if (await replaced()) return _tokenStorage.readAccessToken();
+      if (await replaced()) return await _tokenStorage.readAccessToken();
 
       final tokens = TokenResponse.fromJson(data);
       await _tokenStorage.saveTokens(tokens, login ?? '');
       return tokens.token;
     } on DioException catch (e) {
       if (!isRefreshRejected(e)) return null;
-      if (await replaced()) return _tokenStorage.readAccessToken();
+      if (await replaced()) return await _tokenStorage.readAccessToken();
 
       await _endSession();
       return null;
