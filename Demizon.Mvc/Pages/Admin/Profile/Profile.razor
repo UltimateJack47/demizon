@@ -6,6 +6,7 @@
 @using Demizon.Core.Services.Notification
 @using Demizon.Dal.Entities
 @using Demizon.Mvc.Helpers
+@using Demizon.Mvc.Pages.Admin.Member.Components
 @using Demizon.Mvc.Services.Authentication
 @using Demizon.Mvc.ViewModels
 
@@ -59,6 +60,23 @@
                         Uložit změny
                     </MudButton>
                 </MudCardActions>
+            </MudCard>
+        </MudItem>
+
+        <!-- Fotky -->
+        <MudItem xs="12" md="6">
+            <MudCard Elevation="2">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6">
+                            <MudIcon Icon="@Icons.Material.Filled.PhotoCamera" Class="mr-2"/>
+                            Fotky
+                        </MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MemberPhotosEditor MemberId="_member.Id" ActorId="_member.Id"/>
+                </MudCardContent>
             </MudCard>
         </MudItem>
 

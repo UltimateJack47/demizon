@@ -1,11 +1,8 @@
 @using System.Security.Claims
-@using Demizon.Core.Services.FileUpload
 @using Demizon.Core.Services.Member
 @using Demizon.Dal.Entities
 @using Demizon.Mvc.Helpers
 @using Demizon.Mvc.Services.Authentication
-@using Demizon.Common.Configuration
-@using Microsoft.Extensions.Options
 @using Demizon.Mvc.ViewModels
 @using Color = MudBlazor.Color
 <MudDialog Style="min-width: min(520px, calc(100vw - 32px))">
@@ -79,28 +76,18 @@
                     }
                 </MudSelect>
             </MudItem>
-            <MudItem xs="12" sm="6" Class="d-flex align-center">
-                <MudFileUpload T="IBrowserFile" FilesChanged="UploadFile" Accept="image/*">
-                    <CustomContent Context="upload">
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.CloudUpload"
-                                   OnClick="@upload.OpenFilePickerAsync" Style="width: 100%;">
-                            Profilovka
-                        </MudButton>
-                    </CustomContent>
-                </MudFileUpload>
+            <MudItem xs="12">
+                <MudDivider Class="my-1"/>
+                @if (IsUpdate)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-2">Fotky (ukládají se hned po nahrání)</MudText>
+                    <MemberPhotosEditor MemberId="Model.Id" ActorId="LoggedUser.Id"/>
+                }
+                else
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Fotky půjde nahrát po vytvoření člena.</MudText>
+                }
             </MudItem>
-            @if (File is not null)
-            {
-                <MudItem xs="12">
-                    <MudList T="string" Dense="true">
-                        <MudListItem T="string" Icon="@Icons.Material.Filled.AttachFile" @key="@File">
-                            @File.Name <code>@File.Size bytes</code>
-                            <MudIconButton Icon="@Icons.Material.Filled.RemoveCircle" OnClick="RemoveFile" Size="Size.Small"/>
-                        </MudListItem>
-                    </MudList>
-                </MudItem>
-            }
             @if (LoggedUser.IsAdmin)
             {
                 <MudItem xs="12">
@@ -153,10 +140,8 @@
 
 @code {
     [Inject] IMemberService MemberService { get; set; } = null!;
-    [Inject] private IFileUploadService FileUploadService { get; set; } = null!;
     [Inject] private ISnackbar Snackbar { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
-    [Inject] private IOptionsSnapshot<UploadSettings> UploadOptions { get; set; } = null!;
 
     [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
 
@@ -180,8 +165,6 @@
     /// <summary>Empty is fine here: an update keeps the stored password, a new member is covered by Required.</summary>
     private static string? ValidatePassword(string? password) =>
         string.IsNullOrEmpty(password) ? null : ValidationHelpers.ValidateNewPassword(password);
-
-    private IBrowserFile? File { get; set; }
 
     protected override void OnInitialized()
     {
@@ -222,40 +205,6 @@
         try
         {
             var dbModel = Model.ToEntity();
-
-            if (File is not null)
-            {
-                await using var stream = File.OpenReadStream(UploadOptions.Value.MaxFileBytes);
-                var result = await FileUploadService.UploadImageToDbAsync(new FileUploadRequest
-                {
-                    Stream = stream,
-                    FileExtension = Path.GetExtension(File.Name),
-                    FileName = Path.GetFileNameWithoutExtension(File.Name),
-                    FileSize = File.Size,
-                    ContentType = File.ContentType
-                });
-
-                // Fotku admin přiložil záměrně, takže ji nelze mlčky zahodit a uložení
-                // vyhlásit za úspěšné. Dialog zůstává otevřený s rozepsanými daty,
-                // aby šla fotka vyměnit a uložení zopakovat.
-                if (!result.IsSuccessful)
-                {
-                    Snackbar.Add(result.ErrorMessage ?? "Fotku se nepodařilo zpracovat.", Severity.Error);
-                    return;
-                }
-
-                var photo = new Dal.Entities.File
-                {
-                    MemberId = Model.Id,
-                    Path = result.RelativePath,
-                    ContentType = result.ContentType,
-                    FileSize = result.FileSize,
-                    FileExtension = result.FileExtension,
-                    Data = result.Data,
-                    ThumbnailData = result.ThumbnailData,
-                };
-                dbModel.Photos.Add(photo);
-            }
 
             if (IsUpdate)
             {
@@ -309,16 +258,6 @@
         Model.Roles.Remove(role);
         if (isChecked)
             Model.Roles.Add(role);
-    }
-
-    private void UploadFile(IBrowserFile file)
-    {
-        File = file;
-    }
-
-    private void RemoveFile()
-    {
-        File = null;
     }
 
     void ChangeIsShow()

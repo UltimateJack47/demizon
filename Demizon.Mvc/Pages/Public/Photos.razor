@@ -42,7 +42,7 @@ else
     {
         PageService.SetTitle(Localizer[nameof(DemizonLocales.Photos)]);
         GalleryItems = await FileService.GetAll()
-            .Where(x => x.IsPublic)
+            .Where(x => x.IsPublic && x.MemberId == null)
             .Where(x => x.ContentType.StartsWith("image/"))
             .OrderByDescending(x => x.Id)
             .Select(x => new FileViewModel

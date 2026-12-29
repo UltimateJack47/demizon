@@ -106,7 +106,8 @@
     private async Task RefreshTable()
     {
         Photos = await FileService.GetAll()
-            .Where(x => x.ContentType.StartsWith("image/"))
+            // Member photos are managed by the member and admins only, see docs/features/profilovky.
+            .Where(x => x.MemberId == null && x.ContentType.StartsWith("image/"))
             .OrderByDescending(x => x.Id)
             .Select(x => new FileViewModel
             {

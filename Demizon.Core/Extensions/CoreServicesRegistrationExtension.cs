@@ -35,6 +35,7 @@ public static class CoreServicesRegistrationExtension
 
         services.AddTransient<IEventService, EventService>();
         services.AddTransient<IMemberService, MemberService>();
+        services.AddTransient<IMemberPhotoService, MemberPhotoService>();
         services.AddTransient<IFileService, FileService>();
         services.AddTransient<IFileUploadService, FileUploadService>();
         services.AddScoped<IStorageQuotaService, StorageQuotaService>();

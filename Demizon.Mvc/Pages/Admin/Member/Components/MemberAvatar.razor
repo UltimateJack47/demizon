@@ -1,0 +1,17 @@
+@if (PhotoId is not null)
+{
+    <MudAvatar Style="width: 100px; height: 100px;">
+        <MudImage Src="@($"/api/files/{PhotoId}/image?size=thumb")" Alt="@Alt" ObjectFit="ObjectFit.Cover" Width="100" Height="100"/>
+    </MudAvatar>
+}
+else
+{
+    <MudAvatar Style="width: 100px; height: 100px; background: var(--demi-bg-warm);">
+        <MudIcon Icon="@Icons.Material.Filled.Person" Style="font-size: 3.5rem; color: var(--demi-primary-light);"/>
+    </MudAvatar>
+}
+
+@code {
+    [Parameter, EditorRequired] public int? PhotoId { get; set; }
+    [Parameter, EditorRequired] public string Alt { get; set; } = null!;
+}

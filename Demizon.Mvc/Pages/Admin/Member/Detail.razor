@@ -2,9 +2,11 @@
 @using Demizon.Core.Services.Member
 @using Demizon.Dal.Entities
 @using Demizon.Mvc.Helpers
+@using Demizon.Mvc.Pages.Admin.Member.Components
 @using Demizon.Mvc.ViewModels
 
 @inject IMemberService MemberService
+@inject IMemberPhotoService MemberPhotoService
 @inject NavigationManager NavigationManager
 @layout AdminMainLayout
 
@@ -23,21 +25,7 @@
             <MudCard Elevation="2">
                 <MudCardContent>
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="4" Wrap="Wrap.Wrap">
-                        @{
-                            var photo = Model.Photos.MaxBy(x => x.Id)?.Path;
-                        }
-                        @if (photo is not null)
-                        {
-                            <MudAvatar Style="width: 100px; height: 100px;">
-                                <MudImage Src="@photo" ObjectFit="ObjectFit.Cover" Width="100" Height="100"/>
-                            </MudAvatar>
-                        }
-                        else
-                        {
-                            <MudAvatar Style="width: 100px; height: 100px; background: var(--demi-bg-warm);">
-                                <MudIcon Icon="@Icons.Material.Filled.Person" Style="font-size: 3.5rem; color: var(--demi-primary-light);"/>
-                            </MudAvatar>
-                        }
+                        <MemberAvatar PhotoId="_photoId" Alt="@($"{Model.Name} {Model.Surname}")"/>
                         <MudStack Spacing="1">
                             <MudText Typo="Typo.h4">@Model.Name @Model.Surname</MudText>
                             <MudText Typo="Typo.body2" Color="Color.Secondary">@@@Model.Login</MudText>
@@ -177,6 +165,7 @@ else
     [Parameter] public int Id { get; set; }
 
     private MemberViewModel Model { get; set; } = new();
+    private int? _photoId;
     private bool _loaded = false;
 
     protected override async Task OnInitializedAsync()
@@ -188,6 +177,7 @@ else
             return;
         }
         Model = entity.ToViewModel();
+        _photoId = (await MemberPhotoService.GetAsync(Id)).ForSignedIn;
         PageService.SetTitle($"{Model.Name} {Model.Surname}");
         _loaded = true;
     }

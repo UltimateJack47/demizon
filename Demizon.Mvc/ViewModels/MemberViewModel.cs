@@ -42,8 +42,6 @@ public class MemberViewModel
 
     public DateTime? MemberSince { get; set; }
 
-    public List<FileViewModel> Photos { get; set; } = [];
-
     public List<AttendanceViewModel> Attendances { get; set; } = [];
 
     public DateTime? GoogleConnectedAt { get; set; }
