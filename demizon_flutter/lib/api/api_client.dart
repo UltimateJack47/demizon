@@ -180,14 +180,16 @@ abstract class ApiClient {
   @PUT(changePasswordPath)
   Future<TokenResponse> changePassword(@Body() ChangePasswordRequest request);
 
-  // --------------------------------------------- Správa akcí (jen admin)
+  // --------------------------------------------- Správa akcí (admin a vůdce)
 
   @PUT('/api/events/{id}')
   Future<void> updateEvent(
     @Path('id') int id,
     @Body() UpdateEventRequest request,
+    @Query('notify') bool notify,
   );
 
+  /// Jen admin, stejně jako připomínky docházky níže.
   @DELETE('/api/events/{id}')
   Future<void> deleteEvent(@Path('id') int id);
 
