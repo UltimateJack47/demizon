@@ -34,6 +34,7 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
   bool _isCancelled = false;
 
   bool _isLoading = true;
+  bool _loadFailed = false;
   bool _isBusy = false;
   String? _errorMessage;
 
@@ -73,10 +74,11 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
         _dateToTime = TimeOfDay.fromDateTime(ev.dateTo);
         _isPublic = ev.isPublic;
         _isCancelled = ev.isCancelled;
+        _loadFailed = false;
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _errorMessage = 'Nepodařilo se načíst akci.');
+      setState(() => _loadFailed = true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -176,6 +178,9 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
       appBar: AppBar(title: const Text('Upravit akci')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
+          // Bez načtených dat formulář neukazuj: uložení by akci přepsalo prázdnými hodnotami.
+          : _loadFailed
+          ? _loadError()
           : SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -301,6 +306,27 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _loadError() {
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text(
+            'Nepodařilo se načíst akci.',
+            style: TextStyle(color: DemizonColors.error, fontSize: 14),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Potažením dolů to zkusíte znovu.',
+            style: TextStyle(color: context.palette.textSecondary),
+          ),
+        ],
+      ),
     );
   }
 

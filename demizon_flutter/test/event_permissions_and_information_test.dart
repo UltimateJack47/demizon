@@ -10,6 +10,7 @@ import 'package:demizon/features/events/edit_event_screen.dart';
 import 'package:demizon/features/events/event_detail_screen.dart';
 import 'package:demizon/features/events/events_screen.dart';
 import 'package:demizon/models/models.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +35,7 @@ class _Auth extends AuthController {
 }
 
 class _Api implements ApiClient {
+  bool eventFails = false;
   CreateEventRequest? created;
   UpdateEventRequest? updated;
 
@@ -44,15 +46,18 @@ class _Api implements ApiClient {
   Future<List<Event>> getEventsByMonth(int year, int month) async => const [];
 
   @override
-  Future<Event> getEvent(int id) async => Event(
-        id: id,
-        name: 'Hody',
-        dateFrom: DateTime(2026, 6, 1, 18),
-        dateTo: DateTime(2026, 6, 1, 21),
-        isCancelled: false,
-        recurrence: 'None',
-        information: 'Sraz v 17:00\nKroje s sebou',
-      );
+  Future<Event> getEvent(int id) async {
+    if (eventFails) throw DioException(requestOptions: RequestOptions());
+    return Event(
+      id: id,
+      name: 'Hody',
+      dateFrom: DateTime(2026, 6, 1, 18),
+      dateTo: DateTime(2026, 6, 1, 21),
+      isCancelled: false,
+      recurrence: 'None',
+      information: 'Sraz v 17:00\nKroje s sebou',
+    );
+  }
 
   @override
   Future<EventAttendees> getEventAttendees(int id) async => const EventAttendees(
@@ -190,6 +195,30 @@ void main() {
         api.updated?.toJson(),
         containsPair('information', 'Sraz v 17:00\nKroje s sebou'),
       );
+    });
+
+    /// Regrese: prázdný formulář šel po chybě načtení uložit a přepsal místo i informace.
+    testWidgets('nenačtená akce nejde uložit, potažení ji načte znovu', (tester) async {
+      api.eventFails = true;
+      await open(tester, const EditEventScreen(eventId: 1));
+
+      expect(find.text('Nepodařilo se načíst akci.'), findsOneWidget);
+      expect(find.text('Uložit změny'), findsNothing);
+      expect(find.text('Smazat akci'), findsNothing);
+
+      Future<void> pull() async {
+        await tester.fling(find.byType(ListView), const Offset(0, 1200), 1000);
+        await tester.pumpAndSettle();
+      }
+
+      await pull();
+      expect(find.text('Nepodařilo se načíst akci.'), findsOneWidget);
+
+      api.eventFails = false;
+      await pull();
+      expect(find.text('Nepodařilo se načíst akci.'), findsNothing);
+      expect(find.widgetWithText(TextField, 'Hody'), findsOneWidget);
+      expect(find.text('Uložit změny'), findsOneWidget);
     });
 
     testWidgets('vymazané pošle jako prázdný text, ne null', (tester) async {
