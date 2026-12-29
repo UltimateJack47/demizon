@@ -251,6 +251,31 @@ public class RehearsalApiTests : IAsyncLifetime
         Assert.Empty(_factory.State.CreatedEvents);
     }
 
+    // ------------------------------------------------ vlastní docházka
+
+    [Fact]
+    public async Task Vlastni_dochazka_je_serazena_podle_zacatku_akce_i_po_presunu()
+    {
+        await using (var db = _factory.NewContext())
+        {
+            // Attendance.Date zůstává na původním termínu akce.
+            db.Attendances.AddRange(
+                Own("dřív", T(6, 27, 18), new Event { Name = "Dřív", DateFrom = T(6, 2, 18), DateTo = T(6, 2, 20) }),
+                Own("zkouška", T(6, 12), null),
+                Own("později", T(6, 1, 18), new Event { Name = "Později", DateFrom = T(6, 20, 18), DateTo = T(6, 20, 20) }));
+            await db.SaveChangesAsync();
+        }
+
+        var mine = await _client.GetFromJsonAsync<List<AttendanceDto>>("/api/attendances/me");
+
+        Assert.Equal(["později", "zkouška", "dřív"], mine!.Select(a => a.Comment));
+
+        Attendance Own(string comment, DateTime date, Event? ev) => new()
+        {
+            MemberId = _factory.MemberId, Event = ev, Date = date, Status = AttendanceStatus.Yes, Comment = comment,
+        };
+    }
+
     // ------------------------------------------------ automatické připomínky
 
     private Task RunNotificationsAsync(DateTime utcNow) =>

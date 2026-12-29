@@ -41,7 +41,8 @@ public class AttendancesController(
         var attendances = await attendanceService.GetAll()
             .Where(a => a.MemberId == memberId)
             .Include(a => a.Event)
-            .OrderByDescending(a => a.Date)
+            // Attendance.Date se při přesunu akce nemění, u akce proto rozhoduje její začátek.
+            .OrderByDescending(a => a.Event == null ? a.Date : a.Event.DateFrom)
             .ToListAsync();
 
         return Ok(attendances.Select(a => a.ToDto()).ToList());
