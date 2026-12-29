@@ -55,7 +55,6 @@ public class MemberService(DemizonContext demizonContext, ILogger<MemberService>
         }
 
         entry.CurrentValues.SetValues(updatedMember);
-        entity.Photos = updatedMember.Photos;
         entity.PasswordHash = newHash;
         entry.State = EntityState.Modified;
 
@@ -63,10 +62,19 @@ public class MemberService(DemizonContext demizonContext, ILogger<MemberService>
         // a password that was changed elsewhere in the meantime.
         entry.Property(m => m.PasswordHash).IsModified = passwordChanged;
 
-        // Google tokeny jsou spravovány dedikovanými metodami (Connect/Disconnect) – nikdy je nepřepisuj z formuláře
+        // Pole, která formulář nenese a spravují je vlastní metody (Connect/Disconnect, CostumeQrService, DeleteAsync)
         entry.Property(m => m.GoogleRefreshToken).IsModified = false;
         entry.Property(m => m.GoogleCalendarId).IsModified = false;
         entry.Property(m => m.GoogleConnectedAt).IsModified = false;
+        entry.Property(m => m.CostumeQrToken).IsModified = false;
+        entry.Property(m => m.DeletedAt).IsModified = false;
+
+        // The form sends only a newly uploaded photo. Replacing the whole list would detach the earlier ones.
+        foreach (var photo in updatedMember.Photos.Where(p => p.Id == 0))
+        {
+            photo.MemberId = id;
+            DemizonContext.Files.Add(photo);
+        }
 
         await DemizonContext.SaveChangesWithRecoveryAsync();
         if (transaction is not null)

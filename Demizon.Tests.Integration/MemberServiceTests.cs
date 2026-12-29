@@ -1,6 +1,7 @@
 using Demizon.Common;
 using Demizon.Common.Exceptions;
 using Demizon.Core.Services.Authentication;
+using Demizon.Core.Services.Costume;
 using Demizon.Core.Services.Member;
 using Demizon.Dal;
 using Demizon.Dal.Entities;
@@ -244,6 +245,59 @@ public class MemberServiceTests : IAsyncDisposable
 
         Assert.NotEqual("new-hash", await StoredHashAsync(member.Id));
         Assert.Equal(2, await ValidTokensAsync(member.Id));
+    }
+
+    // ---------------------------------------------------------------- what a form does not carry
+
+    /// <summary>
+    /// The QR service reads the member from the same context, as in a Blazor circuit: a token kept only in the
+    /// database would be read as missing there and replaced with a new one.
+    /// </summary>
+    [Fact]
+    public async Task UpdateAsync_necha_QR_token_v_databazi_i_v_kontextu()
+    {
+        await using var db = _fixture.NewContext();
+        var member = await TestData.SeedMemberAsync(db, "ma-qr");
+        var qr = new CostumeQrService(db, NullLogger<CostumeQrService>.Instance);
+        var token = (await qr.GetOrCreateTokenAsync(member.Id)).Value;
+
+        await CreateService(db).UpdateAsync(member.Id, FromForm(member.Id, "ma-qr", newHash: null));
+
+        await using (var verify = _fixture.NewContext())
+            Assert.Equal(token, (await verify.Members.SingleAsync(m => m.Id == member.Id)).CostumeQrToken);
+        Assert.Equal(token, (await qr.GetOrCreateTokenAsync(member.Id)).Value);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ze_starsiho_kontextu_neobnovi_smazaneho_clena()
+    {
+        await using var openPage = _fixture.NewContext();
+        var member = await TestData.SeedMemberAsync(openPage, "smazany-jinde");
+        await using (var elsewhere = _fixture.NewContext())
+            ResultAssert.Ok(await CreateService(elsewhere).DeleteAsync(member.Id));
+
+        await CreateService(openPage).UpdateAsync(member.Id, FromForm(member.Id, "smazany-jinde", newHash: null));
+
+        await using var verify = _fixture.NewContext();
+        Assert.NotNull((await verify.Members.IgnoreQueryFilters().SingleAsync(m => m.Id == member.Id)).DeletedAt);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_bez_nove_fotky_necha_drive_nahranou()
+    {
+        await using var db = _fixture.NewContext();
+        var member = await TestData.SeedMemberAsync(db, "ma-fotku");
+        var withPhoto = FromForm(member.Id, "ma-fotku", newHash: null);
+        withPhoto.Photos.Add(new Dal.Entities.File
+        {
+            MemberId = member.Id, Path = "foto.jpg", FileExtension = ".jpg", ContentType = "image/jpeg",
+        });
+        await CreateService(db).UpdateAsync(member.Id, withPhoto);
+
+        await CreateService(db).UpdateAsync(member.Id, FromForm(member.Id, "ma-fotku", newHash: null));
+
+        await using var verify = _fixture.NewContext();
+        Assert.Equal(member.Id, (await verify.Files.SingleAsync(f => f.Path == "foto.jpg")).MemberId);
     }
 
     [Fact]
