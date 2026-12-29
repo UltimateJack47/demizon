@@ -1,0 +1,26 @@
+@using Demizon.Core.Services.Event
+
+<MudItem xs="12" sm="4">
+    <MudText Typo="Typo.subtitle2" Class="mb-2">@Title (@Members.Count)</MudText>
+    @foreach (var member in Members)
+    {
+        <MudStack @key="member.MemberId" Row="true" AlignItems="AlignItems.Start" Spacing="1" Class="mb-1">
+            <MudIcon Icon="@Icon" Color="Color" Size="Size.Small"/>
+            <div style="min-width: 0; overflow-wrap: anywhere;">
+                <MudText Typo="Typo.body2">@member.FullName</MudText>
+                @* Text, ne tooltip: na telefonu není čím na něj najet. *@
+                @if (!string.IsNullOrWhiteSpace(member.Comment))
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@member.Comment</MudText>
+                }
+            </div>
+        </MudStack>
+    }
+</MudItem>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public List<EventLineupMember> Members { get; set; } = [];
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+    [Parameter] public Color Color { get; set; } = Color.Default;
+}

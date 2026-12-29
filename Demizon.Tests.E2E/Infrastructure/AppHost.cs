@@ -28,6 +28,8 @@ public sealed class AppHost : IAsyncDisposable
     public const string ContentManagerPassword = "e2e-obsah-heslo-1";
     public const string KeeperLogin = "e2e-krojarka";
     public const string KeeperPassword = "e2e-krojarka-heslo-1";
+    public const string LeaderLogin = "e2e-vudce";
+    public const string LeaderPassword = "e2e-vudce-heslo-1";
 
     private readonly string _dbPath;
     private Process? _process;
@@ -149,7 +151,8 @@ public sealed class AppHost : IAsyncDisposable
             NewMember(AdminLogin, AdminPassword, UserRole.Admin),
             NewMember(MemberLogin, MemberPassword),
             NewMember(ContentManagerLogin, ContentManagerPassword, UserRole.ContentManager),
-            NewMember(KeeperLogin, KeeperPassword, UserRole.CostumeKeeper));
+            NewMember(KeeperLogin, KeeperPassword, UserRole.CostumeKeeper),
+            NewMember(LeaderLogin, LeaderPassword, UserRole.Leader));
 
         // Po jednom řádku do každé tabulky administrace. Prázdná tabulka totiž
         // nic neověří — kontrola popisků buněk by na ní jen tiše prošla — a na

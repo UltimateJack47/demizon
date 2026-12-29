@@ -25,6 +25,9 @@ public class EventViewModel
 
     public DateRange Date { get; set; } = null!;
 
+    /// <summary>Akce založené na webu před zavedením času mají začátek i konec v 0:00.</summary>
+    public bool HasTime => DateFrom.TimeOfDay != TimeSpan.Zero || DateTo.TimeOfDay != TimeSpan.Zero;
+
     public bool IsPublic { get; set; }
 
     public bool IsCancelled { get; set; }
