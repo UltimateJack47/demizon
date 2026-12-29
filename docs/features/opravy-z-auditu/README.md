@@ -103,7 +103,9 @@ smí být v mobilu přihlášený na víc zařízeních. Bez migrace: cookie i J
 
 ## Krok G: pojistky přihlášení
 
-Rozhodnuto 2026-12-29 (Jožka). Bez migrace, když to jde.
+Rozhodnuto 2026-12-29 (Jožka). AC-G1 je bez migrace a dělá se samostatně. AC-G2 a G3 čekají na schválení nového
+sloupce `RefreshToken.RotatedAt`: dnes se neukládá, kdy byl token vyměněný, ani jestli skončil výměnou, odhlášením,
+nebo změnou hesla.
 
 - **AC-G1** Odhlášení v mobilu zruší refresh token tohoto zařízení i na serveru (nový `POST /api/auth/logout`).
   Ostatní zařízení zůstanou přihlášená. Bez připojení se mobil odhlásí i tak.
