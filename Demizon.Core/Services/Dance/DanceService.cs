@@ -29,9 +29,47 @@ public class DanceService(DemizonContext demizonContext, ILogger<DanceService> l
         {
             throw new EntityNotFoundException($"Dance with id: {id} not found.");
         }
-        DemizonContext.Entry(entity).CurrentValues.SetValues(updatedDance);
-        DemizonContext.Entry(entity).State = EntityState.Modified;
+        var entry = DemizonContext.Entry(entity);
+        var notation = entry.Property(d => d.Notation);
+        entry.CurrentValues.SetValues(updatedDance);
+        entry.State = EntityState.Modified;
+        // Formulář tance noty nezná a sledovaná entita je může mít staré.
+        notation.CurrentValue = notation.OriginalValue;
+        notation.IsModified = false;
         await DemizonContext.SaveChangesWithRecoveryAsync();
+    }
+
+    public async Task<Common.Result> UpdateNotationAsync(int id, string? notation)
+    {
+        if (string.IsNullOrWhiteSpace(notation))
+            notation = null;
+        if (notation?.Length > DemizonContext.DanceNotationMaxLength)
+            return Common.Result.Rejected(
+                $"Noty mohou mít nejvýš {DemizonContext.DanceNotationMaxLength} znaků, teď jich mají {notation.Length}.");
+
+        try
+        {
+            var entity = await DemizonContext.Dances.FindAsync(id);
+            if (entity is null)
+                return Common.Result.NotFound("Tanec nebyl nalezen.");
+
+            // V okruhu Blazoru může být sledovaná entita zastaralá: změna zpátky na starou hodnotu by se
+            // neuložila a audit by měl špatnou původní hodnotu.
+            var entry = DemizonContext.Entry(entity);
+            await entry.ReloadAsync();
+            if (entry.State == EntityState.Detached)
+                return Common.Result.NotFound("Tanec nebyl nalezen.");
+
+            entity.Notation = notation;
+            await DemizonContext.SaveChangesAsync();
+            return Common.Result.Ok();
+        }
+        catch (Exception ex)
+        {
+            DemizonContext.DiscardPendingChanges();
+            logger.LogError(ex, "Failed to save notation of dance {DanceId}.", id);
+            return Common.Result.Fail("Noty se nepodařilo uložit.");
+        }
     }
 
     public async Task<Common.Result<int>> CreateAsync(Dal.Entities.Dance dance)

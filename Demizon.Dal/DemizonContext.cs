@@ -127,6 +127,7 @@ public class DemizonContext(DbContextOptions options) : DbContext(options)
                 .OnDelete(DeleteBehavior.SetNull);
             b.Property(s => s.Name).IsRequired();
             b.Property(s => s.IsVisible).IsRequired();
+            b.Property(s => s.Notation).HasMaxLength(DanceNotationMaxLength);
         });
 
         modelBuilder.Entity<PushSubscription>(b =>
@@ -383,6 +384,7 @@ public class DemizonContext(DbContextOptions options) : DbContext(options)
     }
 
     public const int RehearsalCancellationReasonMaxLength = 200;
+    public const int DanceNotationMaxLength = 20_000;
     public const int EventProgramTitleMaxLength = 200;
     public const int EventProgramNoteMaxLength = 500;
     public const int CostumeNameMaxLength = 100;

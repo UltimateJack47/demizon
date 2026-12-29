@@ -35,7 +35,7 @@ public static class ContractMappingExtensions
     /// <remarks>For members only: includes videos hidden from the public web, same as <c>/api/videos</c>.</remarks>
     public static DanceDto ToDto(this Dal.Entities.Dance d) =>
         new(d.Id, d.Name, d.Region, d.Description, d.InternalDescription, d.Lyrics,
-            d.Videos.Select(v => v.ToDto()).ToList());
+            d.Videos.Select(v => v.ToDto()).ToList(), d.Notation);
 
     public static DanceDocumentDto ToDocumentDto(this Dal.Entities.File f) =>
         new(f.Id, System.IO.Path.GetFileName(f.Path), f.ContentType, f.FileSize);

@@ -1,0 +1,266 @@
+@page "/Dances/Detail/{Id:int}/Notation"
+@using Demizon.Core.Services.Dance
+@using Demizon.Dal
+@using Demizon.Mvc.Pages.Admin.Dance.Components
+@using Microsoft.EntityFrameworkCore
+
+@inject IDanceService DanceService
+@inject MemberSessionValidator SessionValidator
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@inject ILogger<DanceNotationPage> Logger
+@layout AdminMainLayout
+@attribute [Authorize]
+
+<PageTitle>@PageService.GetTitle()</PageTitle>
+
+@* Tady a ne v site.css: skrytí rozvržení a formát papíru by platily pro tisk všech stránek. *@
+<style>
+    @@page { size: A4 portrait; margin: 15mm; }
+    @@media print {
+        .mud-appbar, .mud-drawer, .mud-snackbar, .notation-toolbar, .notation-bar, .notation-source { display: none !important; }
+        .mud-main-content { padding: 0 !important; margin: 0 !important; }
+        .notation-title { color: black; }
+    }
+</style>
+
+<NavigationLock ConfirmExternalNavigation="@HasUnsavedChanges" OnBeforeInternalNavigation="ConfirmLeaveAsync"/>
+
+@if (!_loaded)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary"/>
+}
+else if (_loadFailed)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">Noty se nepodařilo načíst.</MudAlert>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync">Zkusit znovu</MudButton>
+}
+else if (_dance is null)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-4">Tanec neexistuje.</MudAlert>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack" Href="Admin/Dances">Zpět na seznam tanců</MudButton>
+}
+else
+{
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2 notation-toolbar" Wrap="Wrap.Wrap">
+        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="@($"Dances/Detail/{Id}")" title="Zpět na tanec"/>
+        <MudText Typo="Typo.h6">Noty</MudText>
+        <MudSpacer/>
+        @if (!_editing)
+        {
+            @if (_dance.Notation is not null)
+            {
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="0">
+                    <MudIconButton Icon="@Icons.Material.Filled.Remove" title="O půltón níž"
+                                   Disabled="@(_transpose <= -MaxTranspose)" OnClick="() => _transpose--"/>
+                    <MudText Typo="Typo.body2" Class="notation-transpose">@TransposeText</MudText>
+                    <MudIconButton Icon="@Icons.Material.Filled.Add" title="O půltón výš"
+                                   Disabled="@(_transpose >= MaxTranspose)" OnClick="() => _transpose++"/>
+                </MudStack>
+                <MudButton StartIcon="@Icons.Material.Filled.Print" Disabled="_busy"
+                           OnClick="@(() => JS.InvokeVoidAsync("print"))">Tisknout</MudButton>
+            }
+            <AuthorizeView Roles="@RoleNames.ContentEditors">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Edit"
+                           Disabled="_busy" OnClick="StartEditingAsync">Upravit</MudButton>
+            </AuthorizeView>
+        }
+    </MudStack>
+
+    <MudText Typo="Typo.h5" Class="mb-3 notation-title">@_dance.Name</MudText>
+
+    @if (_editing)
+    {
+        <NotationEditor @ref="_editor" Notation="@_dance.Notation" Disabled="_busy"
+                        DirtyChanged="dirty => _dirty = dirty"/>
+    }
+    else if (_dance.Notation is null)
+    {
+        <MudText>Noty zatím nejsou.</MudText>
+    }
+    else
+    {
+        <SheetMusic Notation="@_dance.Notation" Transpose="_transpose"/>
+    }
+
+    @if (_editing || _error is not null)
+    {
+        <div class="notation-bar">
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-2">@_error</MudAlert>
+            }
+            @if (_editing)
+            {
+                <MudStack Row="true" Spacing="2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save"
+                               Disabled="_busy" OnClick="SaveAsync">Uložit noty</MudButton>
+                    <MudButton Disabled="_busy" OnClick="StopEditingAsync">Zrušit úpravy</MudButton>
+                </MudStack>
+            }
+        </div>
+    }
+}
+
+@code {
+    private const int MaxTranspose = 12;
+
+    private sealed record DanceNotation(string Name, string? Notation);
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [Parameter] public int Id { get; set; }
+
+    private DanceNotation? _dance;
+    private NotationEditor? _editor;
+    private int _transpose;
+    private int? _loadedId;
+    private bool _loaded;
+    private bool _loadFailed;
+    private bool _editing;
+    private bool _dirty;
+    private bool _busy;
+    private string? _error;
+    private TaskCompletionSource? _rendered;
+
+    private bool HasUnsavedChanges => _editing && _dirty;
+
+    private string TransposeText => _transpose == 0 ? "Původní tónina" : $"Transpozice {_transpose:+0;−0}";
+
+    // Ne OnInitialized: při přechodu na jiný tanec zůstává stejná instance stránky.
+    protected override async Task OnParametersSetAsync()
+    {
+        // Volá se i při změně přihlášení, ta rozepsané noty zahodit nesmí.
+        if (_loadedId == Id)
+            return;
+
+        _loadedId = Id;
+        _transpose = 0;
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _loaded = false;
+        _loadFailed = false;
+        _editing = false;
+        _error = null;
+        try
+        {
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Notation of dance {DanceId} was not loaded.", Id);
+            _loadFailed = true;
+        }
+
+        _loaded = true;
+    }
+
+    private async Task LoadAsync()
+    {
+        // Projekce, ne entita: kontext žije celý okruh a vracel by tanec tak, jak ho načetl poprvé.
+        _dance = await DanceService.GetAll()
+            .Where(d => d.Id == Id)
+            .Select(d => new DanceNotation(d.Name, d.Notation))
+            .FirstOrDefaultAsync();
+        PageService.SetTitle(_dance is null ? "Tanec neexistuje" : $"Noty – {_dance.Name}");
+    }
+
+    /// <summary>
+    /// Skrytá tlačítka nestačí: okruh drží role z otevření stránky, proto se ověřují proti databázi.
+    /// </summary>
+    private async Task RunAsEditorAsync(Func<Task> action)
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        _error = null;
+        // Pole se musí zamknout dřív, než se z něj přečte text.
+        StateHasChanged();
+        try
+        {
+            var user = (await AuthenticationState!).User;
+            if (!RoleNames.ContentEditors.Split(',').Any(user.IsInRole) || !await SessionValidator.IsCurrentAsync(user))
+                _error = "Na úpravu not nemáš oprávnění.";
+            else
+                await action();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Notation of dance {DanceId}: the operation failed.", Id);
+            _error = "Něco se pokazilo, zkus to znovu.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task StartEditingAsync() => RunAsEditorAsync(async () =>
+    {
+        await LoadAsync();
+        _dirty = false;
+        _editing = _dance is not null;
+    });
+
+    private async Task StopEditingAsync()
+    {
+        if (HasUnsavedChanges && !await ConfirmDiscardAsync())
+            return;
+
+        _editing = false;
+        _error = null;
+    }
+
+    private Task SaveAsync() => RunAsEditorAsync(async () =>
+    {
+        if (await _editor!.ReadAsync() is not { } text)
+        {
+            _error = $"Noty mohou mít nejvýš {DemizonContext.DanceNotationMaxLength} znaků.";
+            return;
+        }
+
+        var saved = await DanceService.UpdateNotationAsync(Id, text);
+        if (!saved.IsSuccess)
+        {
+            _error = saved.Error ?? "Noty se nepodařilo uložit.";
+            return;
+        }
+
+        _editing = false;
+        Snackbar.Add("Noty byly uloženy.", Severity.Success);
+        await LoadAsync();
+    });
+
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (!HasUnsavedChanges)
+            return;
+
+        if (!await ConfirmDiscardAsync())
+        {
+            context.PreventNavigation();
+            return;
+        }
+
+        if (context.CancellationToken.IsCancellationRequested)
+            return;
+
+        // Odhlášení stránku načítá znovu. Než prohlížeč zruší svůj dotaz, musí se vykreslit stránka
+        // bez neuložených změn, jinak by se zeptal podruhé.
+        _rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _editing = false;
+        StateHasChanged();
+        await _rendered.Task;
+    }
+
+    protected override void OnAfterRender(bool firstRender) => _rendered?.TrySetResult();
+
+    private async Task<bool> ConfirmDiscardAsync() =>
+        await DialogService.ShowMessageBoxAsync("Zahodit neuložené změny?",
+            "Změny not ještě nejsou uložené.", "Zahodit", cancelText: "Zpět k úpravám") == true;
+}

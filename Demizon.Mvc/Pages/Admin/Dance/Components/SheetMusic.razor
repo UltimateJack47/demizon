@@ -1,0 +1,63 @@
+@using Microsoft.AspNetCore.Mvc.ViewFeatures
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject IFileVersionProvider FileVersions
+@inject ILogger<SheetMusic> Logger
+
+@* Obsah kreslí sheet-music.js, Blazor do něj nesmí nic vykreslit. *@
+<div class="sheet-music" @ref="_target"></div>
+
+@code {
+    [Parameter, EditorRequired] public string Notation { get; set; } = "";
+
+    /// <summary>Posun v půltónech, platí jen pro obraz.</summary>
+    [Parameter] public int Transpose { get; set; }
+
+    private ElementReference _target;
+    private IJSObjectReference? _module;
+    private (string, int)? _shown;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_shown == (Notation, Transpose))
+            return;
+
+        _shown = (Notation, Transpose);
+        try
+        {
+            _module ??= await ImportAsync(JS, FileVersions);
+            await _module.InvokeVoidAsync("show", _target, Notation, Transpose);
+        }
+        catch (JSDisconnectedException)
+        {
+            // Okruh je pryč i s prohlížečem.
+        }
+        catch (JSException ex)
+        {
+            Logger.LogError(ex, "Sheet music was not drawn.");
+        }
+    }
+
+    /// <summary>Verze podle obsahu, jinak by prohlížeč po nasazení držel starý skript.</summary>
+    internal static ValueTask<IJSObjectReference> ImportAsync(IJSRuntime js, IFileVersionProvider versions) =>
+        js.InvokeAsync<IJSObjectReference>("import", "./" + versions.AddFileVersionToPath("", "js/sheet-music.js"));
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is null)
+            return;
+
+        try
+        {
+            await _module.InvokeVoidAsync("hide", _target);
+            await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException ex)
+        {
+            Logger.LogWarning(ex, "Sheet music was not released.");
+        }
+    }
+}
