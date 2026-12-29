@@ -269,6 +269,40 @@ public class AttendanceAndEventServiceTests : IAsyncDisposable
         Assert.Equal(Day(3, 6), single.Date);
     }
 
+    /// <summary>Attendance.Date zůstává na dni, kdy se docházka vyplnila, období určuje začátek akce.</summary>
+    [Fact]
+    public async Task Dochazka_na_presunutou_akci_patri_do_noveho_mesice_a_zkousky_zustanou()
+    {
+        await using var db = _fixture.NewContext();
+        var member = await TestData.SeedMemberAsync(db);
+        var moved = TestData.Event("Hody", Day(5, 29), Day(5, 30));
+        db.Events.Add(moved);
+        await db.SaveChangesAsync();
+        db.Attendances.AddRange(
+            TestData.ActionAttendance(member.Id, moved.Id, Day(5, 29), AttendanceStatus.Yes),
+            TestData.RehearsalAttendance(member.Id, Day(5, 22), AttendanceStatus.Yes),
+            TestData.RehearsalAttendance(member.Id, Day(6, 12), AttendanceStatus.Yes));
+        moved.DateFrom = Day(6, 5);
+        moved.DateTo = Day(6, 6);
+        await db.SaveChangesAsync();
+
+        await using var verify = _fixture.NewContext();
+        var service = Attendances(verify);
+        foreach (var load in new Func<DateTime, DateTime, Task<List<Attendance>>>[]
+                 {
+                     (from, to) => service.GetMemberAttendancesAsync(member.Id, from, to),
+                     (from, to) => service.GetMembersAttendancesAsync([member.Id], from, to),
+                 })
+        {
+            var may = await load(Day(5, 1), Day(5, 31));
+            Assert.Equal(Day(5, 22), Assert.Single(may).Date);
+
+            var june = await load(Day(6, 1), Day(6, 30));
+            Assert.Equal([moved.Id, null], june.OrderBy(a => a.Date).Select(a => a.EventId));
+            Assert.Equal(Day(6, 12), june.Single(a => a.EventId is null).Date);
+        }
+    }
+
     [Fact]
     public async Task GetMembersAttendancesAsync_vrati_dochazku_vsech_zadanych_clenu()
     {

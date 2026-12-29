@@ -142,6 +142,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                 // MinimumDate="{x:Static sys:DateTime.Today}"
                 firstDate: _today,
                 onDateChanged: (value) => setState(() {
+                  _meetingAt = moveMeeting(_meetingAt, _dateFromDate, value);
                   _dateFromDate = value;
                   // CreateEventViewModel.OnDateFromDateChanged
                   if (_dateToDate.isBefore(value)) _dateToDate = value;
@@ -258,6 +259,23 @@ class EventFormField extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Sraz posunutý o stejný počet dní jako začátek akce, čas zůstává.
+/// Sdílí ji i `EditEventScreen`.
+DateTime? moveMeeting(DateTime? meetingAt, DateTime oldStart, DateTime newStart) {
+  if (meetingAt == null) return null;
+  // V UTC: místní den při změně času nemá 24 hodin a rozdíl by o den ujel.
+  final days = DateTime.utc(newStart.year, newStart.month, newStart.day)
+      .difference(DateTime.utc(oldStart.year, oldStart.month, oldStart.day))
+      .inDays;
+  return DateTime(
+    meetingAt.year,
+    meetingAt.month,
+    meetingAt.day + days,
+    meetingAt.hour,
+    meetingAt.minute,
+  );
 }
 
 /// Sraz, místo srazu a kroj. Sdílí je i `EditEventScreen`.

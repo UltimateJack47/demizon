@@ -10,7 +10,7 @@ import 'package:demizon/core/theme.dart';
 import 'package:demizon/models/models.dart';
 
 import 'create_event_screen.dart'
-    show EventFormField, EventDateTimeRow, EventInstructionFields;
+    show EventFormField, EventDateTimeRow, EventInstructionFields, moveMeeting;
 import 'event_detail_controller.dart';
 
 /// Přepis `Demizon.Maui/Pages/EditEventPage.xaml` + `EditEventViewModel.cs`.
@@ -233,6 +233,8 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
                       time: _dateFromTime,
                       // U editace DatePicker minimum nemá (akce může být v minulosti).
                       onDateChanged: (value) => setState(() {
+                        _meetingAt =
+                            moveMeeting(_meetingAt, _dateFromDate, value);
                         _dateFromDate = value;
                         // EditEventViewModel.OnDateFromDateChanged
                         if (_dateToDate.isBefore(value)) _dateToDate = value;

@@ -205,7 +205,7 @@ void main() {
         'Eva Malá',
         'Muži',
         'Petr Dlouhý',
-        'Nevím (1)',
+        'Neví (1)',
         'Karel Basa',
         'Nepřijde (1)',
         'Ivan Krátký',
@@ -224,7 +224,7 @@ void main() {
 
       expect(find.text('Ženy: 0'), findsOneWidget);
       expect(find.text('Bez odpovědi (1)'), findsOneWidget);
-      expect(find.textContaining('Nevím ('), findsNothing);
+      expect(find.textContaining('Neví ('), findsNothing);
       expect(find.textContaining('Nepřijde ('), findsNothing);
     });
 

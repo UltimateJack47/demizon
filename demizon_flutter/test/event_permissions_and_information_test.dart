@@ -336,6 +336,82 @@ void main() {
       expect(api.updated, isNull);
     });
 
+    /// V okně výběru data přepne na psaní a potvrdí [date] (en-US, MM/dd/yyyy).
+    Future<void> pickStartDay(WidgetTester tester, String current, String date) async {
+      await tester.tap(find.descendant(
+        of: find.widgetWithText(EventFormField, 'Začátek'),
+        matching: find.text(current),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(DatePickerDialog),
+          matching: find.byType(TextField),
+        ),
+        date,
+      );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('v úpravě se sraz posune se dnem začátku', (tester) async {
+      await open(tester, const EditEventScreen(eventId: 1));
+
+      await pickStartDay(tester, '01.06.2026', '06/12/2026');
+      await tester.tap(find.text('Uložit změny'));
+      await tester.pumpAndSettle();
+
+      expect(api.updated?.dateFrom, DateTime(2026, 6, 12, 18));
+      expect(api.updated?.meetingAt, DateTime(2026, 6, 12, 16, 30));
+    });
+
+    testWidgets('změna jen času začátku sraz neposune', (tester) async {
+      await open(tester, const EditEventScreen(eventId: 1));
+
+      await startAtThree(tester);
+
+      final meeting = find.widgetWithText(EventFormField, 'Sraz (volitelné)');
+      expect(find.descendant(of: meeting, matching: find.text('01.06.2026')), findsOneWidget);
+      expect(find.descendant(of: meeting, matching: find.text('16:30')), findsOneWidget);
+    });
+
+    testWidgets('při založení se sraz posune se dnem začátku', (tester) async {
+      await open(tester, const CreateEventScreen());
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final moved = DateTime(now.year, now.month, now.day + 10);
+
+      await tester.enterText(find.byType(TextField).first, 'Hody');
+      await tester.tap(find.text('Nastavit sraz'));
+      await tester.pumpAndSettle();
+      await pickStartDay(
+        tester,
+        formatDate(today),
+        '${moved.month}/${moved.day}/${moved.year}',
+      );
+      await tester.tap(find.text('Vytvořit akci'));
+      await tester.pumpAndSettle();
+
+      expect(api.created?.dateFrom, moved.add(const Duration(hours: 18)));
+      expect(api.created?.meetingAt, api.created?.dateFrom);
+    });
+
+    test('posun srazu drží počet dní i čas, bez srazu nic nevznikne', () {
+      final meeting = DateTime(2026, 3, 27, 8, 5);
+      expect(
+        // Přes změnu času i konec měsíce, sraz den předem.
+        moveMeeting(meeting, DateTime(2026, 3, 28), DateTime(2026, 4, 4)),
+        DateTime(2026, 4, 3, 8, 5),
+      );
+      expect(
+        moveMeeting(meeting, DateTime(2026, 3, 30), DateTime(2026, 3, 29)),
+        DateTime(2026, 3, 26, 8, 5),
+      );
+      expect(moveMeeting(null, DateTime(2026, 3, 28), DateTime(2026, 4, 4)), isNull);
+    });
+
     testWidgets('chybu ze serveru ukáže a formulář nechá otevřený', (tester) async {
       final options = RequestOptions();
       api.updateError = DioException(

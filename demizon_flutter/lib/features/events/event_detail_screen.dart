@@ -290,7 +290,7 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
   Widget _attendeesCard(EventAttendees attendees) {
     const sections = {'women': 'Ženy', 'men': 'Muži', 'music': 'Muzika'};
     const otherStatuses = {
-      'maybe': 'Nevím',
+      'maybe': 'Neví',
       'no': 'Nepřijde',
       null: 'Bez odpovědi',
     };

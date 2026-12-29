@@ -264,7 +264,8 @@ else
             if (result.Data is not EventForm.EventFormResult form) return;
             try
             {
-                var stored = await EventService.GetOneAsync(Id);
+                // Bez trackingu: termín mohl mezitím změnit někdo jiný.
+                var stored = await EventService.GetAll().AsNoTracking().SingleAsync(e => e.Id == Id);
                 var before = new EventSpan(stored.DateFrom, stored.DateTo, stored.IsCancelled);
                 var entity = form.Event.ToEntity();
                 await EventService.UpdateAsync(Id, entity);

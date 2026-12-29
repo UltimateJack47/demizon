@@ -18,7 +18,7 @@
                 @* Bez Required šel formulář zavřít bez termínu a ToEntity() pak
                    spadlo na Date.Start!.Value — uživatel viděl jen „Něco se
                    pokazilo.“ *@
-                <MudDateRangePicker @bind-DateRange="EventModel.Date" Label="Kdy"
+                <MudDateRangePicker DateRange="EventModel.Date" DateRangeChanged="ChangeDate" Label="Kdy"
                                     Variant="Variant.Outlined" Margin="Margin.Dense" Editable="true"
                                     Required="true" RequiredError="Termín je povinný!"/>
             </MudItem>
@@ -96,6 +96,7 @@
     [Parameter] public bool IsUpdate { get; set; }
 
     private MudForm _form = null!;
+    private DateTime? _firstDay;
     private TimeSpan? _timeFrom = new(18, 0, 0);
     private TimeSpan? _timeTo = new(20, 0, 0);
     private DateTime? _meetingDate;
@@ -108,11 +109,25 @@
         if (!IsUpdate)
             return;
 
+        _firstDay = EventModel.DateFrom.Date;
         // Akce bez času ho nesmí tiše dostat, uživatel ho musí doplnit.
         _timeFrom = EventModel.HasTime ? EventModel.DateFrom.TimeOfDay : null;
         _timeTo = EventModel.HasTime ? EventModel.DateTo.TimeOfDay : null;
         _meetingDate = EventModel.MeetingAt?.Date;
         _meetingTime = EventModel.MeetingAt?.TimeOfDay;
+    }
+
+    /// <summary>Se začátkem akce posune o stejný počet dní i sraz, jinak by zůstal na původním datu.</summary>
+    private void ChangeDate(DateRange? range)
+    {
+        EventModel.Date = range!;
+        // Smazané datum přeskočit: posun se počítá od posledního vyplněného začátku.
+        if (range?.Start?.Date is not { } firstDay)
+            return;
+
+        if (_firstDay is { } previous)
+            _meetingDate += firstDay - previous;
+        _firstDay = firstDay;
     }
 
     private void Cancel() => MudDialog.Cancel();
