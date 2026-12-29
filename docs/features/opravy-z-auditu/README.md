@@ -112,6 +112,8 @@ Rozhodnuto 2026-12-29 (Jožka). AC-G1 je bez migrace. AC-G2 a G3 přidávají ne
   Do minuty se jen odmítne (401), protože jde nejspíš o ztracenou odpověď.
 - **AC-G3** Použitý token se pozná po celou dobu své platnosti, úklid ho nesmí smazat dřív. Token zrušený
   odhlášením nebo změnou hesla tuhle pojistku nespustí, jinak by staré zařízení odhlásilo ostatní.
+- **AC-G4** Pojistka se spustí nejvýš jednou. Po ní i po změně hesla už žádný dříve vyměněný token člena nic
+  nezruší, jinak by držitel starého ukradeného tokenu mohl člena odhlašovat pořád dokola.
 
 ## Odloženo do plánu
 
