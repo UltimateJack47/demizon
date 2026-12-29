@@ -592,6 +592,47 @@ namespace Demizon.Dal.Migrations
                     b.ToTable("Events");
                 });
 
+            modelBuilder.Entity("Demizon.Dal.Entities.EventProgramItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("DanceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("EventId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Minutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DanceId");
+
+                    b.HasIndex("EventId");
+
+                    b.ToTable("EventProgramItems");
+                });
+
             modelBuilder.Entity("Demizon.Dal.Entities.File", b =>
                 {
                     b.Property<int>("Id")
@@ -1144,6 +1185,22 @@ namespace Demizon.Dal.Migrations
                         .IsRequired();
 
                     b.Navigation("Member");
+                });
+
+            modelBuilder.Entity("Demizon.Dal.Entities.EventProgramItem", b =>
+                {
+                    b.HasOne("Demizon.Dal.Entities.Dance", "Dance")
+                        .WithMany()
+                        .HasForeignKey("DanceId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Demizon.Dal.Entities.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Dance");
                 });
 
             modelBuilder.Entity("Demizon.Dal.Entities.File", b =>
