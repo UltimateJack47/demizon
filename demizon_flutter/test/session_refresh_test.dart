@@ -133,7 +133,7 @@ void main() {
       final state = await start();
 
       expect(state, isA<Authenticated>());
-      expect((state as Authenticated).canCreateEvents, isTrue);
+      expect((state as Authenticated).canManageEvents, isTrue);
       expect(tokens.cleared, isFalse);
     });
 

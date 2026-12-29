@@ -18,7 +18,7 @@ class EventsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final events = ref.watch(eventsProvider);
     final canCreate =
-        ref.watch(authControllerProvider).session?.canCreateEvents ?? false;
+        ref.watch(authControllerProvider).session?.canManageEvents ?? false;
 
     return Scaffold(
       floatingActionButton: canCreate
