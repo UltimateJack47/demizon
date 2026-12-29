@@ -17,9 +17,11 @@ namespace Demizon.Mvc.Controllers.Api;
 public class FilesController(IFileService fileService) : ControllerBase
 {
     [HttpGet("{id:int}/image")]
-    [ResponseCache(Duration = 86400, Location = ResponseCacheLocation.Client)]
     public async Task<IActionResult> GetImage(int id, [FromQuery] string size = "full")
     {
+        // Not [ResponseCache]: it covers 404 and 401 as well, and the browser would keep hiding the photo after login.
+        Response.Headers.CacheControl = "no-store";
+
         try
         {
             var file = await fileService.GetOneAsync(id);
@@ -44,6 +46,7 @@ public class FilesController(IFileService fileService) : ControllerBase
             if (data == null || data.Length == 0)
                 return NotFound();
 
+            Response.Headers.CacheControl = "private,max-age=86400";
             return File(data, file.ContentType);
         }
         catch (Common.Exceptions.EntityNotFoundException)
