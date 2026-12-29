@@ -55,6 +55,15 @@ public class PushSubscriptionRestoreTests(E2EFixture fixture) : E2ETestBase(fixt
         })();
         """;
 
+    /// <summary>The application is shared by the whole collection, others count who a notification reached.</summary>
+    public override async Task DisposeAsync()
+    {
+        await base.DisposeAsync();
+        using var db = Fixture.App.NewContext();
+        db.PushSubscriptions.RemoveRange(db.PushSubscriptions.Where(s => s.Endpoint.StartsWith("https://push.test/")));
+        db.SaveChanges();
+    }
+
     private ILocator Toggle => Page.Locator(".mud-switch input");
 
     private (string Login, int Id) SeedMember()
