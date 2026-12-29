@@ -245,7 +245,8 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
 - [ ] `site.css` se načítá bez verze (`_Layout.cshtml`), prohlížeč tak může po nasazení chvíli držet starý vzhled.
 - [ ] Program vystoupení: pořadí tanců u akce, v mobilu i k tisku.
       Naplánováno 2026-12-29: [`program-vystoupeni`](features/program-vystoupeni/README.md).
-- [ ] Oznámení souboru: zpráva všem, notifikace a seznam. Od 2026-12-29 se plánuje v samostatné session.
+- [ ] Oznámení souboru: zpráva všem, notifikace a seznam. Začít až po sloučení programu vystoupení.
+      Naplánováno 2026-12-29: [`oznameni`](features/oznameni/README.md).
 
 Další nápady bez termínu: odběr kalendáře (.ics), prezenčka, poptávka vystoupení a nábor, kdo co tančí.
 
