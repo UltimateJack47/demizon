@@ -1,0 +1,311 @@
+@page "/Admin/Announcements/{Id:int}"
+@using Demizon.Common
+@using Demizon.Core.Services.Announcement
+@using Demizon.Mvc.Extensions
+@using Demizon.Mvc.Pages.Admin.Announcement.Components
+@using Demizon.Mvc.Services.Announcements
+
+@inject AnnouncementService Announcements
+@inject UnreadAnnouncements Unread
+@inject MemberSessionValidator SessionValidator
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject ILogger<Detail> Logger
+@layout AdminMainLayout
+@attribute [Authorize]
+
+<PageTitle>@PageService.GetTitle()</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2" Wrap="Wrap.Wrap">
+    <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="Admin/Announcements" title="Zpět na oznámení"/>
+    <MudText Typo="Typo.h6">Oznámení</MudText>
+    <MudSpacer/>
+    @if (_announcement is not null)
+    {
+        <AuthorizeView Roles="@RoleNames.AnnouncementManagers">
+            <MudButton StartIcon="@Icons.Material.Filled.Edit" Disabled="_busy" OnClick="EditAsync">Upravit</MudButton>
+            <MudButton StartIcon="@Icons.Material.Filled.Delete" Color="Color.Error" Disabled="_busy"
+                       OnClick="DeleteAsync">Smazat</MudButton>
+        </AuthorizeView>
+    }
+</MudStack>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+}
+
+@if (!_loaded)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary"/>
+}
+else if (_loadFailed)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">Oznámení se nepodařilo načíst.</MudAlert>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Refresh" OnClick="ReloadAsync">Zkusit znovu</MudButton>
+}
+else if (_announcement is null)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-4">Oznámení už neexistuje.</MudAlert>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ArrowBack" Href="Admin/Announcements">Zpět na oznámení</MudButton>
+}
+else
+{
+    <MudPaper Class="pa-4 mb-3" Elevation="1">
+        <MudText Typo="Typo.h5" Class="announcement-heading">@_announcement.Title</MudText>
+        <AnnouncementMeta AuthorName="@_announcement.AuthorName" CreatedAt="_announcement.CreatedAt" UpdatedAt="_announcement.UpdatedAt"/>
+        @if (_announcement.IsPinned)
+        {
+            <MudChip T="string" Size="Size.Small" Icon="@Icons.Material.Filled.PushPin">Připnuté</MudChip>
+        }
+        <AnnouncementBody Text="@_announcement.Body"/>
+    </MudPaper>
+
+    <ReadTrackingNotice/>
+
+    <AuthorizeView Roles="@RoleNames.AnnouncementManagers">
+        <MudPaper Class="pa-4 announcement-readers" Elevation="1">
+            @if (_readersError is not null)
+            {
+                <MudAlert Severity="Severity.Error">@_readersError</MudAlert>
+            }
+            else if (_readers is null)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary"/>
+            }
+            else
+            {
+                <MudText><b>Otevřelo: @_readers.ReadCount</b></MudText>
+                <MudText><b>@(_readers.Unread.Count == 0 ? "Otevřeli všichni." : $"Neotevřelo: {_readers.Unread.Count}")</b></MudText>
+                <ul>
+                    @foreach (var member in _readers.Unread)
+                    {
+                        <li @key="member.MemberId">@member.FullName</li>
+                    }
+                </ul>
+            }
+        </MudPaper>
+    </AuthorizeView>
+}
+
+@code {
+    private const string NoPermission = "Na správu oznámení nemáš oprávnění.";
+    private const string Failed = "Něco se pokazilo, zkus to znovu.";
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [Parameter] public int Id { get; set; }
+
+    /// <summary><c>null</c> = neexistuje.</summary>
+    private AnnouncementDetail? _announcement;
+
+    private AnnouncementReaders? _readers;
+    private string? _readersError;
+    private int _memberId;
+    private int? _loadedId;
+    private bool _loaded;
+    private bool _loadFailed;
+    private bool _busy;
+    private string? _error;
+
+    // Ne OnInitialized: při přechodu na jiné oznámení zůstává stejná instance stránky.
+    protected override async Task OnParametersSetAsync()
+    {
+        // Volá se i při změně přihlášení, ta nic znovu načítat nemá.
+        if (_loadedId == Id)
+            return;
+
+        _loadedId = Id;
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        (_announcement, _readers, _readersError, _error) = (null, null, null, null);
+        (_loaded, _loadFailed, _busy) = (false, false, true);
+        try
+        {
+            _memberId = (await AuthenticationState!).User.GetMemberId();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Announcement {AnnouncementId} was not loaded.", Id);
+            _loadFailed = true;
+        }
+
+        _loaded = true;
+
+        // Předběžné vykreslení na serveru ještě neznamená, že oznámení někdo vidí.
+        if (RendererInfo.IsInteractive && !_loadFailed)
+        {
+            StateHasChanged();
+            await MarkReadAsync();
+            await LoadReadersAsync();
+        }
+
+        _busy = false;
+    }
+
+    private async Task LoadAsync()
+    {
+        _announcement = await Announcements.GetAsync(Id, _memberId);
+        PageService.SetTitle(_announcement?.Title ?? "Oznámení neexistuje");
+    }
+
+    /// <summary>Neúspěch se jen ohlásí, text zůstává.</summary>
+    private async Task MarkReadAsync()
+    {
+        try
+        {
+            if (_announcement is null or { IsRead: true })
+            {
+                await Unread.RefreshAsync(_memberId);
+                return;
+            }
+
+            var marked = await Unread.MarkReadAsync(Id, _memberId);
+            if (!marked.IsSuccess)
+                Snackbar.Add(marked.Error ?? "Oznámení se nepodařilo označit jako přečtené.", Severity.Warning);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Announcement {AnnouncementId} was not marked as read.", Id);
+            Snackbar.Add("Oznámení se nepodařilo označit jako přečtené.", Severity.Warning);
+        }
+    }
+
+    /// <summary>Až po označení, jinak by v seznamu chyběl ten, kdo se dívá.</summary>
+    private async Task LoadReadersAsync()
+    {
+        var user = (await AuthenticationState!).User;
+        if (_announcement is null || !IsInManagerRole(user))
+            return;
+
+        try
+        {
+            if (await SessionValidator.IsCurrentAsync(user))
+                _readers = await Announcements.GetReadersAsync(Id);
+            else
+                _readersError = NoPermission;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Readers of announcement {AnnouncementId} were not loaded.", Id);
+        }
+
+        if (_readers is null)
+            _readersError ??= "Nepodařilo se načíst, kdo oznámení otevřel.";
+    }
+
+    private static bool IsInManagerRole(System.Security.Claims.ClaimsPrincipal user) =>
+        RoleNames.AnnouncementManagers.Split(',').Any(user.IsInRole);
+
+    /// <summary>
+    /// Skrytá tlačítka nestačí: okruh drží role z otevření stránky, proto se ověřují proti databázi.
+    /// </summary>
+    private async Task<bool> IsManagerAsync()
+    {
+        var user = (await AuthenticationState!).User;
+        return IsInManagerRole(user) && await SessionValidator.IsCurrentAsync(user);
+    }
+
+    private async Task RunAsManagerAsync(Func<Task> action)
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (await IsManagerAsync())
+                await action();
+            else
+                _error = NoPermission;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Announcement {AnnouncementId}: the operation failed.", Id);
+            _error = Failed;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task EditAsync() => RunAsManagerAsync(async () =>
+    {
+        // Oznámení mohl mezitím upravit někdo jiný, starý text by jeho úpravu přepsal.
+        await LoadAsync();
+        if (_announcement is null)
+            return;
+
+        var parameters = new DialogParameters
+        {
+            { nameof(AnnouncementFormDialog.Announcement), _announcement },
+            { nameof(AnnouncementFormDialog.Save), new Func<AnnouncementInput, bool, Task<string?>>(SaveAsync) },
+        };
+        // Klepnutí vedle ani Escape nesmí zahodit rozepsaný text.
+        var options = new DialogOptions { BackdropClick = false, CloseOnEscapeKey = false };
+        var dialog = await DialogService.ShowAsync<AnnouncementFormDialog>("Upravit oznámení", parameters, options);
+        if (await dialog.Result is not { Canceled: false })
+            return;
+
+        Snackbar.Add("Oznámení uloženo.", Severity.Success);
+        await LoadAsync();
+    });
+
+    private async Task<string?> SaveAsync(AnnouncementInput input, bool notify)
+    {
+        try
+        {
+            if (!await IsManagerAsync())
+                return NoPermission;
+
+            var updated = await Announcements.UpdateAsync(Id, input);
+            if (updated.ErrorKind == ResultErrorKind.NotFound)
+            {
+                _announcement = null;
+                return "Oznámení mezitím někdo smazal, uložit už nejde. Text si můžeš zkopírovat.";
+            }
+
+            return updated.IsSuccess ? null : updated.Error ?? "Oznámení se nepodařilo uložit.";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Announcement {AnnouncementId} was not updated.", Id);
+            return Failed;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_busy
+            || await DialogService.ShowMessageBoxAsync("Smazat oznámení?",
+                "Zmizí všem členům a nejde obnovit.", "Smazat", cancelText: "Zrušit") != true)
+            return;
+
+        await RunAsManagerAsync(async () =>
+        {
+            var deleted = await Announcements.DeleteAsync(Id);
+            if (deleted.ErrorKind == ResultErrorKind.NotFound)
+            {
+                _announcement = null;
+                await Unread.RefreshAsync(_memberId);
+                return;
+            }
+
+            if (!deleted.IsSuccess)
+            {
+                _error = deleted.Error ?? "Oznámení se nepodařilo smazat.";
+                return;
+            }
+
+            Snackbar.Add("Oznámení smazáno.", Severity.Success);
+            // Seznam si číslo v menu srovná sám.
+            NavigationManager.NavigateTo("Admin/Announcements");
+        });
+    }
+}
