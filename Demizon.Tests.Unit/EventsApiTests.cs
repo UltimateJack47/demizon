@@ -790,13 +790,13 @@ public class EventsApiTests : IAsyncLifetime
         }
     }
 
-    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    internal sealed class FixedTime(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
     }
 
     /// <summary>Podvržená HTTP vrstva pod skutečným Firebase klientem.</summary>
-    private sealed class RecordingFirebaseHttp : Google.Apis.Http.HttpClientFactory
+    internal sealed class RecordingFirebaseHttp : Google.Apis.Http.HttpClientFactory
     {
         public List<string> Bodies { get; } = [];
 
