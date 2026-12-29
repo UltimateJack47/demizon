@@ -34,6 +34,13 @@ void main() {
       expect(target!.location, '/events/0?rehearsalDate=2026-05-15');
     });
 
+    test('announcementId vede na detail oznámení', () {
+      final target = NotificationTarget.parse({'announcementId': '15'})!;
+      expect(target.location, '/announcements/15');
+      expect(NotificationTarget.fromPayload(target.toPayload()), target);
+      expect(NotificationTarget.parse({'announcementId': 'x'}), isNull);
+    });
+
     test('prázdný nebo neznámý payload je null', () {
       expect(NotificationTarget.parse(null), isNull);
       expect(NotificationTarget.parse({}), isNull);

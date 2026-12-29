@@ -6,6 +6,7 @@ import 'package:demizon/core/auth/auth_controller.dart';
 import 'package:demizon/core/formatting.dart';
 import 'package:demizon/core/routes.dart';
 import 'package:demizon/core/theme.dart';
+import 'package:demizon/features/announcements/announcement_bell.dart';
 import 'package:demizon/models/models.dart';
 
 import 'event_program_screen.dart' show SavedProgramLinks;
@@ -30,7 +31,10 @@ class EventsScreen extends ConsumerWidget {
               child: const Icon(Icons.add),
             )
           : null,
-      body: SafeArea(bottom: false, child: RefreshIndicator(
+      body: SafeArea(bottom: false, child: Column(children: [
+        // Mimo seznam, ať je zvonek vidět i nad prázdným stavem a chybou.
+        const _Header(),
+        Expanded(child: RefreshIndicator(
         onRefresh: () => ref.read(eventsProvider.notifier).refresh(),
         child: events.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -49,7 +53,8 @@ class EventsScreen extends ConsumerWidget {
                 )
               : _EventList(events: list),
         ),
-      )),
+        )),
+      ])),
     );
   }
 
@@ -89,6 +94,31 @@ class EventsScreen extends ConsumerWidget {
   }
 }
 
+class _Header extends StatelessWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Nadcházející akce',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: context.palette.textPrimary,
+                  ),
+            ),
+          ),
+          const AnnouncementBell(),
+        ],
+      ),
+    );
+  }
+}
+
 class _EventList extends StatelessWidget {
   const _EventList({required this.events});
 
@@ -98,26 +128,11 @@ class _EventList extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
-      // Hlavička + patka (v MAUI CollectionView.Header / .Footer).
-      itemCount: events.length + 2,
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-            child: Text(
-              'Nadcházející akce',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: context.palette.textPrimary,
-                  ),
-            ),
-          );
-        }
-        if (index == events.length + 1) {
-          return const SizedBox(height: 80);
-        }
-        return _EventCard(event: events[index - 1]);
-      },
+      // Patka, ať poslední akci nezakryje tlačítko.
+      itemCount: events.length + 1,
+      itemBuilder: (context, index) => index == events.length
+          ? const SizedBox(height: 80)
+          : _EventCard(event: events[index]),
     );
   }
 }

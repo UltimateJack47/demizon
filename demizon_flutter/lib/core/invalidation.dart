@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/announcements/announcement_providers.dart';
 import '../features/attendance/all_members_attendance_controller.dart';
 import '../features/attendance/attendance_controller.dart';
 import '../features/attendance/attendance_stats_controller.dart';
@@ -24,6 +25,12 @@ void invalidateAttendanceViews(Invalidate invalidate) {
   invalidate(attendanceStatsProvider);
 }
 
+/// Počet na zvonku a seznam oznámení. Volá se po přečtení, po úpravách i po přijetí upozornění.
+void invalidateAnnouncementViews(Invalidate invalidate) {
+  invalidate(unreadAnnouncementsProvider);
+  invalidate(announcementsProvider);
+}
+
 /// Data vázaná na přihlášeného člena. Volá se při přihlášení, ne při
 /// odhlášení: v tu chvíli jsou obrazovky ještě připojené a invalidace by
 /// spustila requesty bez tokenu. Při přihlášení nic poslouchané není, takže
@@ -33,4 +40,7 @@ void invalidateSessionData(Invalidate invalidate) {
   invalidate(dancesProvider);
   invalidate(galleryProvider);
   invalidate(profileProvider);
+  invalidateAnnouncementViews(invalidate);
+  invalidate(announcementProvider);
+  invalidate(announcementReadersProvider);
 }

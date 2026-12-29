@@ -38,6 +38,13 @@ abstract final class AppRoutes {
   static const costumeHandover = '/costume-handover';
   static const costumeTransfer = '/costume-transfers/:id';
 
+  /// Oznámení jsou mimo taby: vede k nim zvonek na Docházce i Akcích a notifikace.
+  static const announcements = '/announcements';
+  static const announcementCreate = '/announcements/create';
+
+  static String announcementFor(int id) => '/announcements/$id';
+  static String announcementEditFor(int id) => '/announcements/$id/edit';
+
   static String costumeTransferFor(int id) => '/costume-transfers/$id';
   static String costumeHandoverFor(String mode) => '$costumeHandover?mode=$mode';
   static String costumeDraftFor(int transferId) => '$costumeHandover?transfer=$transferId';
