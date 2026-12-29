@@ -1,5 +1,6 @@
 @page "/Admin/MemberAttendance/"
 @using Demizon.Dal.Entities
+@using Demizon.Mvc.Services.Authentication
 
 @attribute [Authorize]
 
@@ -66,7 +67,7 @@
                             {
                                 <span style="font-size: 0.6rem; color: #aaa;">@FormatDayAbbr(col.Date)</span>
                             }
-                            <AuthorizeView Roles="Admin">
+                            <AuthorizeView Roles="@RoleNames.RehearsalManagers">
                                 @if (col.Rehearsal?.IsCancelled == true)
                                 {
                                     <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.EventAvailable"
