@@ -34,6 +34,16 @@ Noty ukládá jen `DanceService.UpdateNotationAsync`. `UpdateAsync` je nemění.
   zápis by jinak překročil 32kB limit zprávy SignalR a opožděná odpověď by přepisovala psaní.
 - Chyby zápisu se vypisují jako čistý text, uložit jde i s nimi.
 
+## Krok 2: mobil (schváleno 2026-12-30 včetně `webview_flutter`)
+
+Appka noty jen ukazuje, upravují se na webu. Kreslí je abcjs přibalená v appce, z internetu se nic nestahuje.
+
+- **M1** Detail tance má „Noty“, jen když tanec noty má. Klepnutí otevře vlastní obrazovku, zpět vede na tanec.
+- **M2** Nakreslí se všechny melodie zápisu, na šířku telefonu se řádky zalomí, po otočení se překreslí. Jdou přiblížit.
+- **M3** Transpozice po půltónech od −12 do +12 jako na webu, neukládá se.
+- **M4** Text zápisu se nikdy nevykoná jako HTML ani skript a z obrazovky se nedá odejít na jinou adresu.
+- **M5** Když se noty nenakreslí, obrazovka to řekne česky. V tmavém režimu jsou noty čitelné.
+
 ## Známá omezení
 
 - Když noty jednoho tance upravují dva lidé najednou, platí poslední uložení. U ostatních údajů tance je to stejné.
