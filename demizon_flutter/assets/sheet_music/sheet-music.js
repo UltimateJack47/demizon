@@ -31,8 +31,6 @@
 
     function draw(staff) {
         drawnStaff = staff;
-        // Prázdná stránka by odskočila na začátek a transpozice by ztratila místo, kde člověk čte.
-        sheet.style.minHeight = sheet.offsetHeight + 'px';
         sheet.textContent = '';
 
         const options = {
@@ -55,7 +53,6 @@
                 paper.textContent = 'Melodii ' + (index + 1) + ' se nepodařilo nakreslit.';
             }
         });
-        sheet.style.minHeight = '';
         return sheet.querySelector('svg path') !== null;
     }
 })();

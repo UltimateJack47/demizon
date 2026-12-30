@@ -150,7 +150,9 @@ public class AppSheetMusicTests(E2EFixture fixture) : E2ETestBase(fixture)
     [InlineData(1440)]
     public async Task Noty_vypadaji_stejne_jako_na_webu(int webWidth)
     {
-        var dance = new Dance { Name = _name, IsVisible = true, Notation = TwoTunes.ReplaceLineEndings("\n") };
+        // Krátké takty: jen u nich o zalomení rozhoduje počet taktů na řádek, ne šířka.
+        var notation = TwoTunes.ReplaceLineEndings("\n") + "\n\nX:3\nM:1/4\nL:1/4\nK:C\nC|D|E|F|G|A|B|c|d|e|f|g|";
+        var dance = new Dance { Name = _name, IsVisible = true, Notation = notation };
         using (var db = Fixture.App.NewContext())
         {
             db.Dances.Add(dance);
@@ -164,7 +166,7 @@ public class AppSheetMusicTests(E2EFixture fixture) : E2ETestBase(fixture)
         await Expect(web.Locator("svg path").First).ToBeVisibleAsync(new() { Timeout = 20_000 });
         var width = await web.EvaluateAsync<int>("sheet => sheet.clientWidth");
         await _app.SetViewportSizeAsync(width + 16, 844);
-        await ShowAsync(TwoTunes);
+        await ShowAsync(notation);
         Assert.Equal(width, await _app.EvaluateAsync<int>("() => document.getElementById('sheet').clientWidth"));
 
         var expected = string.Join('\n', await LinesOf(web));

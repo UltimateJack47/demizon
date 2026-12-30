@@ -489,15 +489,15 @@ void main() {
 
     for (final (isMainFrame, message) in [(true, findsOneWidget), (false, findsNothing)]) {
       testWidgets('chyba načtení, hlavní rámec: $isMainFrame', (tester) async {
-        web.onLoad = (navigation) {
-          if (!isMainFrame) navigation.pageFinished('file:///$_page');
-          navigation.resourceError(WebResourceError(
-            errorCode: -1,
-            description: 'net::ERR_FAILED',
-            isForMainFrame: isMainFrame,
-          ));
-        };
         await open(tester, AppRoutes.danceNotationFor(5));
+        expect(find.text(failed), findsNothing);
+
+        web.opened.single.navigation.resourceError(WebResourceError(
+          errorCode: -1,
+          description: 'net::ERR_FAILED',
+          isForMainFrame: isMainFrame,
+        ));
+        await settle(tester);
 
         expect(find.text(failed), message);
       });
