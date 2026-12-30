@@ -159,7 +159,8 @@ class _AnnouncementCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                item.preview,
+                // Dva řádky náhledu nemá spotřebovat prázdný řádek mezi odstavci.
+                item.preview.replaceAll(RegExp(r'\s+'), ' '),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: palette.textPrimary),

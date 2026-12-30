@@ -383,6 +383,14 @@ void main() {
       });
     }
 
+    testWidgets('když se počet po návratu nenačte, staré číslo zmizí', (tester) async {
+      await start(tester);
+      expect(badge(tester, AttendanceScreen), '2');
+      server.offline = true;
+      await returnFromBackground(tester);
+      expect(badge(tester, AttendanceScreen), isNull);
+    });
+
     testWidgets('vejde se na úzký telefon i s velkým písmem', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.6;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -408,6 +416,7 @@ void main() {
       expect(tester.widget<Text>(find.text('Klíče od zkušebny')).style!.fontWeight, FontWeight.w500);
 
       final created = formatDateTimeLong(DateTime.utc(2027, 1, 3, 17, 5).toLocal());
+      expect(find.text('První odstavec. Přihláška (https://a.cz/x).'), findsOneWidget);
       expect(find.text('Jana Nová · $created'), findsOneWidget);
       expect(find.text('$created · upraveno'), findsOneWidget);
       expect(find.text('Vedení souboru vidí, kdo oznámení otevřel.'), findsOneWidget);
