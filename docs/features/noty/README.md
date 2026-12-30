@@ -1,6 +1,6 @@
 # Noty u tanců
 
-> Založeno 2026-12-29. Stav: 🟡 **ve vývoji** (web). Rozhodnutí 1–5, sloupec, pole v API a knihovnu schválil Jožka 2026-12-29.
+> Založeno 2026-12-29. Stav: ✅ **web hotový** (2026-12-30), mobil nezačal. Rozhodnutí 1–5, sloupec, pole v API a knihovnu schválil Jožka 2026-12-29.
 
 U tance jsou vidět noty. Zapisují se textem v ABC notaci, kreslí je v prohlížeči knihovna abcjs.
 
@@ -21,28 +21,30 @@ U tance jsou vidět noty. Zapisují se textem v ABC notaci, kreslí je v prohlí
 - `Dances.Notation`: text, nejvýš 20 000 znaků, nepovinný. Prázdný text se ukládá jako `null`.
 - `DanceDto` dostane na konec `string? Notation`. Zápis přes API není, mobil ho zatím nepoužívá.
 
-## Krok A: web
+Noty ukládá jen `DanceService.UpdateNotationAsync`. `UpdateAsync` je nemění.
 
-**Vlastněné soubory:** `Demizon.Dal` (entita `Dance`, kontext, jedna migrace), `Demizon.Contracts/Dances/DanceDto.cs`,
-`ContractMappingExtensions.cs`, `DanceService`/`IDanceService`, `Pages/Admin/Dance/**`, `DanceViewModel.cs`, `site.css`,
-`wwwroot/js/sheet-music.js`, `wwwroot/js/vendor/abcjs/`, testy. Závisí na programu vystoupení (migrace jde po
-`AddEventProgramItems`).
+## Jak to funguje
 
-- [ ] **AC-1** Migrace přidá jen sloupec `Notation`, existující tance zůstanou beze změny.
-- [ ] **AC-2** `GET /api/dances` a `/api/dances/{id}` vrací `notation`; bez not `null`. Veřejná stránka tanců noty nikde nevypíše.
-- [ ] **AC-3** Uložení not nezmění ostatní pole tance a uložení formuláře tance nezmění noty, ani když se mezitím změnily.
-  Příliš dlouhý text a neexistující tanec vrátí neúspěch s textem.
-- [ ] **AC-4** V detailu tance je karta „Noty“ s nakreslenými notami a odkazem na stránku not. Bez not ji vidí jen ten,
-  kdo je smí přidat. Knihovna se u tance bez not nestáhne.
-- [ ] **AC-5** Stránka `/Dances/Detail/{id}/Notation` ukáže všechny melodie i s akordy a textem. Na telefonu (390 px) nic nepřetéká.
-- [ ] **AC-6** Transpozice po půltónech nahoru a dolů (−12 až +12) změní noty i akordy, jen na obrazovce a v tisku. Neukládá se.
-- [ ] **AC-7** Tisk je A4 na výšku: název tance a noty, bez menu a tlačítek, notový řádek se nerozdělí mezi stránky.
-- [ ] **AC-8** Úprava: textové pole a náhled, který se překresluje při psaní. Chyby zápisu se ukážou jako text a uložit
-  jde i s nimi. Pod polem je krátká nápověda s příkladem.
-- [ ] **AC-9** Upravovat může jen admin a správce obsahu, právo se při uložení ověří proti databázi. Neuložené změny
-  hlídá odchod ze stránky i zavření záložky.
-- [ ] **AC-10** HTML v zápisu, textu písně ani v hlášce o chybě se neprovede. Kreslení nevolá žádný cizí server.
+- **Karta „Noty“** v detailu tance noty rovnou kreslí. Bez not ji vidí jen admin a správce obsahu.
+- **Stránka** `/Dances/Detail/{id}/Notation` (`DanceNotationPage.razor`): transpozice po půltónech (−12 až +12, neukládá se),
+  tisk na A4 a úpravy s náhledem. Práva se před úpravou a uložením ověřují proti databázi.
+- **Kreslení** je v `wwwroot/js/sheet-music.js`. abcjs (`wwwroot/js/vendor/abcjs`) se stáhne, až když je co kreslit. Do
+  500 px šířky se řádky zalomí, jinak platí řádky autora. Každý řádek je vlastní obrázek, tisk ho proto nerozdělí.
+- **Text při úpravě drží jen prohlížeč**, server se dozví, jestli se změnil, a při uložení si ho přečte po částech. Dlouhý
+  zápis by jinak překročil 32kB limit zprávy SignalR a opožděná odpověď by přepisovala psaní.
+- Chyby zápisu se vypisují jako čistý text, uložit jde i s nimi.
+
+## Známá omezení
+
+- Když noty jednoho tance upravují dva lidé najednou, platí poslední uložení. U ostatních údajů tance je to stejné.
+- Text chyb od abcjs je anglicky, česky je jen „Řádek X, znak Y“.
+- Zápis blízko limitu (stovky řádků not) se kreslí několik sekund a prohlížeč mezitím stojí.
+- Zkoušeno jen v Chromiu, ne ve Firefoxu, Safari ani na telefonu.
 
 ## Mimo rozsah
 
 Mobil, přehrávání, nahrání souboru (MusicXML, PDF; ten jde přiložit jako dokument), noty na veřejném webu.
+
+## Testy
+
+Integrační `DanceNotationTests`, unit `DanceNotationApiTests`, E2E `DanceNotationTests` (tisk do PDF, šířka 390 px, vložené HTML).

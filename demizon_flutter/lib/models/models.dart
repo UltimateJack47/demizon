@@ -7,6 +7,7 @@
 // bude Flutter SDK k dispozici, ověř to na reálné odpovědi /api/events.
 library;
 
+export 'announcement.dart';
 export 'attendance.dart';
 export 'auth.dart';
 export 'costume.dart';

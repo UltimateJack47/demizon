@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import 'package:demizon/core/theme.dart';
+import 'package:demizon/features/announcements/announcement_bell.dart';
 import 'package:demizon/models/models.dart';
 
 import 'attendance_controller.dart';
@@ -141,6 +142,7 @@ class _Header extends StatelessWidget {
                   icon: const Icon(Icons.chevron_right),
                   tooltip: 'Další měsíc',
                 ),
+                const AnnouncementBell(),
               ],
             ),
             // MAUI: IsVisible="{Binding HasEvents}"
