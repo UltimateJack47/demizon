@@ -1,7 +1,7 @@
 # Oznámení souboru
 
-> Založeno 2026-12-29. Stav: 📝 **naplánováno**, kód zatím nevznikl. Rozhodnutí 1–10 schválil Jožka 2026-12-29.
-> Databázi a API níže schválil Jožka 2026-12-29, znovu se na ně neptej. Jiná změna schématu nebo API schválení potřebuje.
+> Založeno 2026-12-29. Stav: ✅ **hotové v kódu** (2026-12-30), telefon a skutečný push neověřené.
+> Rozhodnutí 1–10, databázi a API schválil Jožka 2026-12-29.
 
 Admin nebo vůdce napíše zprávu všem členům. Přijde jako upozornění a zůstane v seznamu na webu i v mobilu.
 Každý vidí, co ještě nečetl, vedení vidí, kdo oznámení neotevřel.
@@ -71,71 +71,43 @@ AnnouncementMemberDto(int MemberId, string FullName)
 `Preview` je začátek textu do 200 znaků. Časy jdou ven označené jako UTC. `AuthorName` je `null`, když autor už
 není člen.
 
-## Krok A: databáze, služba, API
+`POST` vrací 201 a `PUT` 200, oba s `AnnouncementDto`, `DELETE` 204. Chyby pravidel jsou 400 s českým textem.
 
-- **AC-A1** Oznámení jde založit, upravit a smazat. Prázdný nebo příliš dlouhý nadpis či text vrátí 400 s českou hláškou.
-- **AC-A2** Seznam je seřazený podle rozhodnutí 9 a `IsRead` platí pro přihlášeného. Oznámení bývalého člena zůstane vidět.
-- **AC-A3** Autor má své oznámení rovnou přečtené. Dvojí i souběžné označení skončí jedním řádkem a bez chyby.
-- **AC-A4** `readers` počítá současné členy bez externistů, včetně skrytých v docházce.
-- **AC-A5** Zápis a `readers` hlídá nová konstanta `RoleNames.AnnouncementManagers` (admin, vůdce). Ostatní dostanou 403,
-  nepřihlášený 401 na všechno.
-- **AC-A6** Upozornění dostanou všichni kromě autora. Titulek je nadpis, text začátek oznámení. Data nesou
-  `announcementId`, webový push otevře `/Admin/Announcements/{id}` (parametr `url` má `WebPushSender.SendAsync`,
-  `SendToMemberAsync` ho musí předat; možná už to udělal program vystoupení).
-- **AC-A7** **Odpověď na `POST /` nečeká na rozeslání.** Upozornění běží na pozadí ve vlastním scope, selhání se zaloguje a
-  oznámení zůstane. Jinak by mobil po 30 s ohlásil chybu a opakované uložení by založilo druhé oznámení.
-  Restart aplikace během rozesílání zbytek zahodí, to je přijaté omezení.
-- **AC-A8** `AnnouncementRead` je vyloučený z auditu (`ExcludedEntityTypes`), oznámení samotné se audituje.
+## Jak to funguje
 
-## Krok B: web (po A)
+- **Zakládá se jen přes** `AnnouncementWorkflow.CreateAsync` (web i API). Ta oznámení uloží a `AnnouncementNotifier` rozešle
+  upozornění na pozadí ve vlastním scope. Odpověď na rozeslání nečeká: mobil by po 30 s ohlásil chybu a opakované
+  uložení by založilo druhé oznámení. Selhání u jednoho člena se zaloguje a ostatní upozornění dostanou.
+- **Upozornění** dostanou všichni kromě autora, i externisté a členové skrytí v docházce. Data nesou `announcementId`,
+  webový push otevře `/Admin/Announcements/{id}`. Do `SentNotifications` se nezapisuje.
+- **Přečtení** zapisuje jeden příkaz `INSERT … ON CONFLICT DO NOTHING`, takže dvě zařízení najednou neskončí chybou.
+  Autor má své oznámení přečtené rovnou. Přečtení se neaudituje, oznámení ano.
+- **Kdo nečetl** počítá současné členy bez externistů, včetně skrytých v docházce.
+- **„Upraveno“** se ukáže jen po změně nadpisu nebo textu, připnutí ho nevyvolá.
+- **Odkazy v textu:** klikací jsou jen `http` a `https`, web i mobil mají stejné pravidlo (`AnnouncementText.cs` a mobil
+  `core/text_links.dart`, měnit vždy obojí).
+- **Mobil:** `/announcements` je mimo taby, vede k němu zvonek na Docházce a Akcích. Počet se srovná po startu, po návratu
+  do appky, po přijetí upozornění a po každé změně, pravidelně se nenačítá.
+- **Web:** `/Admin/Announcements` a `/Admin/Announcements/{id}`. Počet v menu drží `UnreadAnnouncements`, jeden na okruh, a
+  čte ho ve vlastním scope: menu a stránka se načítají zároveň a `DemizonContext` snese jen jednu operaci. Oznámení se
+  označí až po skutečném zobrazení, ne při předběžném vykreslení. Práva se před zápisem ověřují proti databázi. Formulář
+  ukládá s otevřeným dialogem, takže chyba nezahodí text.
 
-Stránky `/Admin/Announcements` a `/Admin/Announcements/{id}`, obě s `[Authorize]`.
+## Známá omezení
 
-- **AC-B1** Seznam odlišuje nepřečtená a připnutá, otevření detailu oznámení označí. Počet v menu se srovná bez
-  obnovení stránky.
-- **AC-B2** Text drží odstavce. Klikací jsou jen adresy `http` a `https`, HTML v textu se ukáže jako text.
-- **AC-B3** Založit, upravit, smazat a „kdo nečetl“ nabízí jen adminovi a vůdci a kontroluje se to i před zápisem,
-  ne jen skrytím tlačítka. Formulář validuje před zavřením.
-- **AC-B4** Čte se bez trackingu, okruh by jinak ukazoval stará data.
-- **AC-B5** Členové se na stránce dozvědí, že vedení vidí, kdo oznámení otevřel.
-- **AC-B6** Nic z toho není na veřejném webu. Stránka nepřetéká na šířce telefonu.
-
-## Krok C: mobil (po A, souběžně s B)
-
-Obrazovky `/announcements` a `/announcements/{id}`, mimo taby, podle vzoru detailu předávky krojů.
-
-- **AC-C1** Zvonek s počtem je na Docházce i Akcích. Počet se srovná po startu, po návratu do aplikace, po přijetí upozornění a po
-  přečtení. Pravidelné dotazování není. Když se počet nenačte, zvonek zůstane bez čísla a obrazovka funguje.
-- **AC-C2** Seznam a detail odpovídají webu, i v tmavém režimu. Odkazy se otevřou v prohlížeči.
-- **AC-C3** Admin a vůdce oznámení založí, upraví, smažou a vidí, kdo nečetl.
-- **AC-C4** Klepnutí na upozornění otevře detail. Smazané oznámení ukáže srozumitelnou hlášku. Stará verze appky jen
-  otevře aplikaci.
-- **AC-C5** Data jsou vázaná na přihlášeného: přidat do `invalidateSessionData`.
-
-## Krok D: review
-
-Jiný agent než autoři. Hlavní session pak doplní `AGENTS.md`, `notifications.md`, `role-clenu` a `STATUS.md` a tenhle
-soubor přepíše na popis dnešního chování.
-
-## Odhad
-
-| Krok | Tokeny agenta | Závisí na |
-|---|---|---|
-| A databáze, služba, API | 130–180 tisíc | sloučený program vystoupení, krok A |
-| B web | 130–180 tisíc | A |
-| C mobil | 150–200 tisíc | A a sloučený program vystoupení, krok C |
-| D review | 80–120 tisíc | B, C |
-
-Závislost na [programu vystoupení](../program-vystoupeni/README.md): oba přidávají migraci a mění
-`SendToMemberAsync`, `notification_target.dart` a `router.dart`.
+- Restart aplikace během rozesílání zbytek upozornění zahodí.
+- Souběžná úprava: platí poslední uložení. Hlídání konfliktu by měnilo API.
+- „Označit vše jako přečtené“ označí i oznámení, které vyšlo až po načtení seznamu.
+- Po odhlášení nebo převedení na externistu chodí upozornění na zařízení dál, viz `STATUS.md`, sekce H.
+- Když se v mobilu ztratí odpověď na založení, oznámení už může existovat. Hláška proto radí nejdřív zkontrolovat seznam.
+- Stará verze appky po klepnutí na upozornění jen otevře aplikaci.
 
 ## Mimo rozsah
 
 Skupiny příjemců, komentáře a reakce, koncepty, odložené odeslání, e-mail, veřejný web, čtení bez signálu, fronta
 odchozích zpráv v databázi.
 
-## Předání nové session
+## Testy
 
-1. Databáze a API jsou schválené. Ověř, že je program vystoupení sloučený v `origin/master`, a začni krokem A.
-2. Pracuj ve vlastním worktree a nové větvi z `origin/master`.
-3. Postupuj podle [`agenti.md`](../../agenti.md): hlavní session řídí a kontroluje, kód píšou subagenti.
+Integrační `AnnouncementServiceTests`, unit `AnnouncementsApiTests`, `AnnouncementTextTests`, `UnreadAnnouncementsTests`
+a `AnnouncementFormDialogTests`, E2E `AnnouncementsTests`, ve Flutteru `announcements_test.dart` a `text_links_test.dart`.

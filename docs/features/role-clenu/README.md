@@ -16,6 +16,7 @@
   (`RoleNames.RehearsalManagers`), viz [kalendář zkoušek](../zkousky-kalendar/README.md).
   **Změněno 2026-12-29:** vůdce smí akce zakládat, upravovat, rušit a zveřejňovat
   (`RoleNames.EventManagers`), viz [pokyny a obsazení](../pokyny-a-obsazeni/README.md).
+  **Změněno 2026-12-30:** vůdce smí psát oznámení souboru (`RoleNames.AnnouncementManagers`), viz [oznámení](../oznameni/README.md).
 - Aplikace ještě není v produkci, takže přestavba je teď levná.
 
 ## Jak to funguje dnes
@@ -49,6 +50,7 @@ odvozené přes `nameof(UserRole.X)`.
 | Akce: založení, úpravy, rušení, veřejnost (web, `/api/events`, appka) | — | — | ✔ | ✔ |
 | Akce: mazání a ruční připomínka docházky | — | — | — | ✔ |
 | Zkoušky: rušení a obnovení (`/Admin/Rehearsals`, `/api/rehearsals/cancellations`, appka) | — | — | ✔ | ✔ |
+| Oznámení: psaní, úpravy, mazání a kdo nečetl (`/Admin/Announcements`, `/api/announcements`, appka) | — | — | ✔ | ✔ |
 | Docházka za ostatní | — | — | — | ✔ |
 | Krojárka: čtení celé (katalog, kdo co má) | — | — | ✔ | ✔ |
 | Členové a jejich role, `/api/database` | — | — | — | ✔ |

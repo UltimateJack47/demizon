@@ -142,6 +142,14 @@ a 14d. Akce zadaná 20 dní před konáním → přeskočí se 60d i 30d, odejde
 
 ---
 
+### 9. Oznámení souboru (volitelné)
+- **Kdo posílá**: admin nebo vůdce při založení oznámení, volba „Poslat upozornění“ je předem zapnutá. Úprava neposílá nic.
+- **Komu**: všem členům kromě autora, i externistům a skrytým v docházce.
+- **Obsah**: nadpis a prvních 200 znaků textu.
+- **Data**: `announcementId`, webový push otevře `/Admin/Announcements/{id}`.
+- **Odesílání** běží na pozadí (`AnnouncementNotifier`), do `SentNotifications` se nezapisuje. Restart aplikace zbytek
+  zahodí. Podrobnosti: [`features/oznameni`](features/oznameni/README.md).
+
 ## Technická architektura
 
 ### Soubory

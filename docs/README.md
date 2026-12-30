@@ -59,7 +59,7 @@ soubor vypadá jako chybějící práce — což je horší než žádný.
 | [`features/pokyny-a-obsazeni/`](features/pokyny-a-obsazeni/README.md) | ✅ v kódu — sraz a kroj u akce, obsazení po skupinách, vůdce spravuje akce. Flutter čeká na telefon. |
 | [`features/program-vystoupeni/`](features/program-vystoupeni/README.md) | ✅ hotové — pořadí tanců u akce, web s tiskem a mobil i bez signálu. |
 | [`features/noty/`](features/noty/README.md) | ✅ web hotový — noty u tanců v ABC notaci, transpozice a tisk. Mobil nezačal. |
-| [`features/oznameni/`](features/oznameni/README.md) | 📝 naplánováno — zpráva vedení všem členům, upozornění, seznam a přehled, kdo nečetl. |
+| [`features/oznameni/`](features/oznameni/README.md) | ✅ hotové — zpráva vedení všem členům, upozornění, seznam a přehled, kdo nečetl. |
 
 ## Uzavřené featury
 

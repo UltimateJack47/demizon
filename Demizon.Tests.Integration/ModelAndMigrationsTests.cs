@@ -220,6 +220,33 @@ public class ModelAndMigrationsTests : IAsyncDisposable
         Assert.Empty(await db.EventProgramItems.ToListAsync());
     }
 
+    /// <summary>Přibudou jen dvě tabulky oznámení: ostatní mají stejnou definici i stejné řádky.</summary>
+    [Fact]
+    public async Task Migrace_oznameni_prida_jen_svoje_tabulky_a_data_necha()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<DemizonContext>().UseSqlite(connection).Options;
+        await using var db = new DemizonContext(options);
+        var migrator = db.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("AddDanceNotation");
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO Members (Id, Name, Surname, Login, PasswordHash, Gender, IsVisible,
+                                 IsAttendanceVisible, IsDancer, IsMusician, IsExternal)
+            VALUES (1, 'A', 'Clen', 'clen', 'x', 'Male', 0, 1, 0, 0, 0);
+            """);
+        var schemaBefore = await SchemaAsync(db);
+
+        await migrator.MigrateAsync("AddAnnouncements");
+
+        var added = (await SchemaAsync(db)).Except(schemaBefore).ToList();
+        Assert.Equal(5, added.Count); // dvě tabulky a tři indexy
+        Assert.All(added, s => Assert.Matches("\"Announcement(s|Reads)\"", s));
+        Assert.Empty(schemaBefore.Except(await SchemaAsync(db)));
+        Assert.Equal("clen", (await db.Members.SingleAsync()).Login);
+    }
+
     private static Task<List<string>> SchemaAsync(DemizonContext db) =>
         db.Database.SqlQueryRaw<string>("SELECT sql AS Value FROM sqlite_master WHERE sql IS NOT NULL").ToListAsync();
 

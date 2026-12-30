@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../api/api_client.dart';
 import '../../models/models.dart';
+import '../invalidation.dart';
 import '../providers.dart';
 import 'device_registration.dart';
 import 'notification_navigation.dart';
@@ -27,11 +28,16 @@ class PushNotifications {
   PushNotifications({
     required NotificationNavigation navigation,
     required ApiClient Function() apiClient,
+    required void Function(Map<String, dynamic> data) onReceived,
   })  : _navigation = navigation,
-        _apiClient = apiClient;
+        _apiClient = apiClient,
+        _onReceived = onReceived;
 
   final NotificationNavigation _navigation;
   final ApiClient Function() _apiClient;
+
+  /// Zpráva dorazila do otevřené aplikace.
+  final void Function(Map<String, dynamic> data) _onReceived;
   final FlutterLocalNotificationsPlugin _local =
       FlutterLocalNotificationsPlugin();
 
@@ -48,7 +54,7 @@ class PushNotifications {
 
     if (Firebase.apps.isEmpty) return;
 
-    _onMessage = FirebaseMessaging.onMessage.listen(_onForegroundMessage);
+    _onMessage = FirebaseMessaging.onMessage.listen(handleForegroundMessage);
     _onOpened = FirebaseMessaging.onMessageOpenedApp.listen((message) {
       _navigation.handle(message.data);
     });
@@ -95,7 +101,10 @@ class PushNotifications {
     }
   }
 
-  Future<void> _onForegroundMessage(RemoteMessage message) async {
+  @visibleForTesting
+  Future<void> handleForegroundMessage(RemoteMessage message) async {
+    _onReceived(message.data);
+
     final notification = message.notification;
     final title = notification?.title ?? 'Demižón';
     final body = notification?.body ?? '';
@@ -140,6 +149,9 @@ final pushNotificationsProvider = Provider<PushNotifications>((ref) {
   final push = PushNotifications(
     navigation: ref.watch(notificationNavigationProvider),
     apiClient: () => ref.read(apiClientProvider),
+    onReceived: (data) {
+      if (data.containsKey('announcementId')) invalidateAnnouncementViews(ref.invalidate);
+    },
   );
   ref.onDispose(push.dispose);
   return push;

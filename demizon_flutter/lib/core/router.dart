@@ -1,7 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/announcements/announcement_detail_screen.dart';
+import '../features/announcements/announcement_editor_screen.dart';
+import '../features/announcements/announcement_providers.dart';
+import '../features/announcements/announcements_screen.dart';
 import '../features/attendance/all_members_attendance_screen.dart';
 import '../features/attendance/attendance_controller.dart';
 import '../features/attendance/attendance_screen.dart';
@@ -40,6 +46,26 @@ final _rootKey = GlobalKey<NavigatorState>();
 /// registrace v DI (`MauiProgram.cs:45-78`), konstanta v `AppRoutes.cs` a
 /// `Routing.RegisterRoute` v `AppShell.xaml.cs:9-19`. Tady je vše na jednom místě.
 final routerProvider = Provider<GoRouter>((ref) {
+  // Klíč podle záznamu: go_router při přechodu z jednoho detailu na druhý (klepnutí na notifikaci) nechá
+  // stejný stav obrazovky. Potvrzení otevřené nad prvním by pak platilo pro druhý.
+  ValueKey<String> recordKey(GoRouterState state) => ValueKey(state.pathParameters['id']!);
+
+  String? announcementManagersOnly(BuildContext context, GoRouterState state) =>
+      ref.read(authControllerProvider).session?.canManageAnnouncements ?? false
+          ? null
+          : AppRoutes.announcements;
+
+  FutureOr<bool> leaveAnnouncementEditor(BuildContext context, GoRouterState state) {
+    // Odhlášení se ptát nesmí, úpravy už stejně nejde uložit.
+    if (!ref.read(authControllerProvider).isAuthenticated) return true;
+    return switch (ref.read(announcementEditorStatusProvider)) {
+      AnnouncementEditorStatus.unchanged => true,
+      AnnouncementEditorStatus.changed => confirmDiscardAnnouncement(context),
+      // Odeslané oznámení už zahodit nejde.
+      AnnouncementEditorStatus.saving => false,
+    };
+  }
+
   return GoRouter(
     navigatorKey: _rootKey,
     initialLocation: AppRoutes.splash,
@@ -162,6 +188,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                       final rehearsalDate =
                           raw == null ? null : DateTime.tryParse(raw);
                       return EventDetailScreen(
+                        key: ValueKey((state.pathParameters['id'], raw)),
                         eventId: int.parse(state.pathParameters['id']!),
                         rehearsalDate: rehearsalDate,
                       );
@@ -174,6 +201,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                                 ? null
                                 : AppRoutes.events,
                         builder: (context, state) => EditEventScreen(
+                          key: recordKey(state),
                           eventId: int.parse(state.pathParameters['id']!),
                         ),
                       ),
@@ -199,6 +227,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                           });
                         },
                         builder: (context, state) => EventProgramScreen(
+                          key: recordKey(state),
                           eventId: int.parse(state.pathParameters['id']!),
                         ),
                       ),
@@ -263,6 +292,43 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
 
+      // Oznámení přes celou obrazovku: vede k nim zvonek z Docházky i Akcí a notifikace.
+      GoRoute(
+        path: AppRoutes.announcements,
+        parentNavigatorKey: _rootKey,
+        builder: (context, state) => const AnnouncementsScreen(),
+        routes: [
+          // POŘADÍ JE ZÁVAZNÉ: 'create' musí předcházet ':id'.
+          GoRoute(
+            path: 'create',
+            parentNavigatorKey: _rootKey,
+            redirect: announcementManagersOnly,
+            onExit: leaveAnnouncementEditor,
+            builder: (context, state) => const AnnouncementEditorScreen(),
+          ),
+          GoRoute(
+            path: ':id',
+            parentNavigatorKey: _rootKey,
+            builder: (context, state) => AnnouncementDetailScreen(
+              key: recordKey(state),
+              id: int.parse(state.pathParameters['id']!),
+            ),
+            routes: [
+              GoRoute(
+                path: 'edit',
+                parentNavigatorKey: _rootKey,
+                redirect: announcementManagersOnly,
+                onExit: leaveAnnouncementEditor,
+                builder: (context, state) => AnnouncementEditorScreen(
+                  key: recordKey(state),
+                  id: int.parse(state.pathParameters['id']!),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+
       // Předávka a její detail přes celou obrazovku: otevírá je profil člena,
       // tab správce i notifikace, takže nepatří do žádné větve.
       GoRoute(
@@ -277,6 +343,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.costumeTransfer,
         parentNavigatorKey: _rootKey,
         builder: (context, state) => CostumeTransferScreen(
+          key: recordKey(state),
           transferId: int.parse(state.pathParameters['id']!),
         ),
       ),

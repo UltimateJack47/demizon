@@ -8,6 +8,7 @@ import 'core/notifications/notification_navigation.dart';
 import 'core/notifications/push_notifications.dart';
 import 'core/router.dart';
 import 'core/theme.dart';
+import 'features/announcements/announcement_providers.dart';
 import 'features/events/event_program_controller.dart';
 
 class DemizonApp extends ConsumerStatefulWidget {
@@ -32,8 +33,9 @@ class _DemizonAppState extends ConsumerState<DemizonApp> {
     final router = ref.watch(routerProvider);
     ref.read(notificationNavigationProvider).bind(
       (location) {
-        // Program už může být otevřený a `go` na stejnou adresu by ho znovu nenačetlo.
+        // Program nebo oznámení už může být otevřené a `go` na stejnou adresu by ho znovu nenačetlo.
         ref.invalidate(eventProgramProvider);
+        ref.invalidate(announcementProvider);
         router.go(location);
       },
     );

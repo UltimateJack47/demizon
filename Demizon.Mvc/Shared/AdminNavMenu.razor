@@ -1,7 +1,21 @@
+@using Demizon.Mvc.Extensions
+@using Demizon.Mvc.Services.Announcements
+
+@implements IDisposable
+@inject UnreadAnnouncements Unread
+
 <MudNavMenu>
     <MudNavLink Href="@(NavigationManager.BaseUri)" Match="NavLinkMatch.All"
                 Icon="@Icons.Material.Filled.Home">
         Úvod - veřejné
+    </MudNavLink>
+    <MudNavLink Href="@(NavigationManager.BaseUri + "Admin/Announcements")"
+                Icon="@Icons.Material.Filled.Campaign">
+        Oznámení
+        @if (Unread.Count is > 0)
+        {
+            <span class="announcement-count" title="@($"Nepřečtená oznámení: {Unread.Count}")">@Unread.Count</span>
+        }
     </MudNavLink>
     <MudNavLink Href="@(NavigationManager.BaseUri + "Admin/Dances")"
                 Icon="@Icons.Material.Filled.AccessibilityNew">
@@ -48,3 +62,21 @@
         Profil
     </MudNavLink>
 </MudNavMenu>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Při předběžném vykreslení ne: číslo by na stránce oznámení bliklo ještě před označením.
+        if (!RendererInfo.IsInteractive)
+            return;
+
+        Unread.Changed += OnUnreadChanged;
+        await Unread.RefreshAsync((await AuthenticationState!).User.GetMemberId());
+    }
+
+    private void OnUnreadChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Unread.Changed -= OnUnreadChanged;
+}

@@ -7,11 +7,11 @@ import '../routes.dart';
 ///
 /// Payload z FCM nese jeden z klíčů: `eventId` (akce, s `program` = `true` její
 /// program), `rehearsalDate` (zkouška
-/// ve tvaru `yyyy-MM-dd`), `costumeTransferId` (předávka krojů) nebo
-/// `costumes` = `mine` (připomínka vrácení). Klíče posílá `AttendanceReminderService`
-/// a `CostumeNotifications` na serveru.
+/// ve tvaru `yyyy-MM-dd`), `costumeTransferId` (předávka krojů),
+/// `costumes` = `mine` (připomínka vrácení) nebo `announcementId` (oznámení). Klíče posílá
+/// `AttendanceReminderService`, `CostumeNotifications` a `AnnouncementNotifier` na serveru.
 class NotificationTarget {
-  const NotificationTarget._({this.eventId, this.program = false, this.rehearsalDate, this.costumeTransferId, this.myCostumes = false});
+  const NotificationTarget._({this.eventId, this.program = false, this.rehearsalDate, this.costumeTransferId, this.myCostumes = false, this.announcementId});
 
   final int? eventId;
 
@@ -25,12 +25,15 @@ class NotificationTarget {
 
   final bool myCostumes;
 
+  final int? announcementId;
+
   /// Cesta pro go_router. Zkouška nemá id, proto `/events/0?rehearsalDate=…`
   /// — stejný tvar jako `rehearsalDetailPath`.
   String get location {
     if (eventId != null) return program ? AppRoutes.eventProgramFor(eventId!) : AppRoutes.eventDetailFor(eventId!);
     if (rehearsalDate != null) return '${AppRoutes.eventDetailFor(0)}?rehearsalDate=$rehearsalDate';
     if (costumeTransferId != null) return AppRoutes.costumeTransferFor(costumeTransferId!);
+    if (announcementId != null) return AppRoutes.announcementFor(announcementId!);
     return AppRoutes.myCostumes;
   }
 
@@ -38,6 +41,7 @@ class NotificationTarget {
     if (eventId != null) return jsonEncode({'eventId': '$eventId', if (program) 'program': 'true'});
     if (rehearsalDate != null) return jsonEncode({'rehearsalDate': rehearsalDate});
     if (costumeTransferId != null) return jsonEncode({'costumeTransferId': '$costumeTransferId'});
+    if (announcementId != null) return jsonEncode({'announcementId': '$announcementId'});
     return jsonEncode({'costumes': 'mine'});
   }
 
@@ -61,6 +65,9 @@ class NotificationTarget {
     if (transferId != null) return NotificationTarget._(costumeTransferId: transferId);
 
     if (data['costumes']?.toString() == 'mine') return const NotificationTarget._(myCostumes: true);
+
+    final announcementId = _positiveInt(data['announcementId']);
+    if (announcementId != null) return NotificationTarget._(announcementId: announcementId);
 
     return null;
   }
@@ -92,8 +99,9 @@ class NotificationTarget {
       other.program == program &&
       other.rehearsalDate == rehearsalDate &&
       other.costumeTransferId == costumeTransferId &&
-      other.myCostumes == myCostumes;
+      other.myCostumes == myCostumes &&
+      other.announcementId == announcementId;
 
   @override
-  int get hashCode => Object.hash(eventId, program, rehearsalDate, costumeTransferId, myCostumes);
+  int get hashCode => Object.hash(eventId, program, rehearsalDate, costumeTransferId, myCostumes, announcementId);
 }

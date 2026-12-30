@@ -51,6 +51,9 @@ class Authenticated extends AuthState {
 
   /// Protějšek `RoleNames.EventManagers` na serveru. Smazat akci smí jen admin.
   bool get canManageEvents => isAdmin || roles.contains(kLeaderRole);
+
+  /// Protějšek `RoleNames.AnnouncementManagers` na serveru.
+  bool get canManageAnnouncements => isAdmin || roles.contains(kLeaderRole);
 }
 
 /// Chyba přihlášení s hláškou pro uživatele. Texty jsou převzaté doslova

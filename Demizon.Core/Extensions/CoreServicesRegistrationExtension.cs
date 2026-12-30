@@ -1,3 +1,4 @@
+using Demizon.Core.Services.Announcement;
 using Demizon.Core.Services.Attendance;
 using Demizon.Core.Services.Authentication;
 using Demizon.Core.Services.Costume;
@@ -36,6 +37,7 @@ public static class CoreServicesRegistrationExtension
         services.AddTransient<IEventService, EventService>();
         services.AddTransient<EventLineupService>();
         services.AddTransient<EventProgramService>();
+        services.AddTransient<AnnouncementService>();
         services.AddTransient<IMemberService, MemberService>();
         services.AddTransient<IMemberPhotoService, MemberPhotoService>();
         services.AddTransient<IFileService, FileService>();
