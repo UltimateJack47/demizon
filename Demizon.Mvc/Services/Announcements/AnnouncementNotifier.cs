@@ -43,7 +43,7 @@ public sealed class AnnouncementNotifier(IServiceScopeFactory scopes, ILogger<An
                 return;
 
             var recipients = await db.Members
-                .Where(m => m.Id != announcement.CreatedById)
+                .Where(m => m.Id != announcement.CreatedById && !m.IsExternal)
                 .Select(m => m.Id)
                 .ToListAsync();
             var data = new Dictionary<string, string> { ["announcementId"] = announcementId.ToString() };

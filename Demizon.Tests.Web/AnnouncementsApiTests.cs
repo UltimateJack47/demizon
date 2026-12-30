@@ -315,7 +315,7 @@ public class AnnouncementsApiTests : IAsyncLifetime
         messages.Select(m => m.GetProperty("token").GetString()!).Order(StringComparer.Ordinal).ToArray();
 
     [Fact]
-    public async Task Upozorneni_dostanou_vsichni_krome_autora_a_vede_na_oznameni()
+    public async Task Upozorneni_dostanou_vsichni_krome_autora_a_externistu_a_vede_na_oznameni()
     {
         await using var browser = await LocalPushReceiver.StartAsync();
         var keys = WebPush.VapidHelper.GenerateVapidKeys();
@@ -334,7 +334,7 @@ public class AnnouncementsApiTests : IAsyncLifetime
             await WaitForSendAsync(factory);
         });
 
-        Assert.Equal(["mobil-clen", "mobil-externi", "mobil-skryty", "mobil-vudce"], Devices(messages));
+        Assert.Equal(["mobil-clen", "mobil-skryty", "mobil-vudce"], Devices(messages));
         Assert.All(messages, m =>
         {
             Assert.Equal("Zájezd", m.GetProperty("notification").GetProperty("title").GetString());
