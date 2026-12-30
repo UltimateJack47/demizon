@@ -1,0 +1,111 @@
+@using Demizon.Core.Services.Announcement
+@using Demizon.Dal
+
+@inject IDialogService DialogService
+
+<MudDialog Style="min-width: min(640px, calc(100vw - 32px))">
+    <DialogContent>
+        <NavigationLock ConfirmExternalNavigation="@HasUnsavedChanges" OnBeforeInternalNavigation="ConfirmLeaveAsync"/>
+        <MudForm @ref="_form">
+            <MudTextField @bind-Value="_title" Label="Nadpis" Immediate="true"
+                          Counter="DemizonContext.AnnouncementTitleMaxLength" MaxLength="PasteLimit" Disabled="_saving"
+                          Variant="Variant.Outlined" Margin="Margin.Dense"
+                          Required="true" RequiredError="Vyplň nadpis."
+                          Validation="@(new Func<string?, string?>(v => TooLong(v, DemizonContext.AnnouncementTitleMaxLength)))"/>
+            <MudTextField @bind-Value="_body" Label="Text" Lines="10" Immediate="true" Class="mt-2"
+                          Counter="DemizonContext.AnnouncementBodyMaxLength" MaxLength="PasteLimit" Disabled="_saving"
+                          Variant="Variant.Outlined" Margin="Margin.Dense"
+                          Required="true" RequiredError="Vyplň text."
+                          Validation="@(new Func<string?, string?>(v => TooLong(v, DemizonContext.AnnouncementBodyMaxLength)))"/>
+            <MudSwitch @bind-Value="_isPinned" Label="Připnout nahoru" Color="Color.Primary" Disabled="_saving" Class="mt-2"/>
+            @if (Announcement is null)
+            {
+                <MudSwitch @bind-Value="_notify" Label="Poslat upozornění" Color="Color.Primary" Disabled="_saving"/>
+                <MudText Typo="Typo.body2">Všem členům kromě tebe.</MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Class="mt-2">Úprava neposílá upozornění a nemění, kdo oznámení otevřel.</MudText>
+            }
+        </MudForm>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mt-3">@_error</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Disabled="_saving" OnClick="() => MudDialog.Cancel()">Zpět</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving"
+                   OnClick="SaveAsync">@(Announcement is null ? "Zveřejnit" : "Uložit")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    /// <summary>
+    /// Vložený delší text by <c>maxlength</c> potichu ořízl, proto je limit vyšší a skutečnou délku hlídá validace.
+    /// Bez něj by text nad 32 kB (limit zprávy SignalR) shodil okruh i s celým formulářem.
+    /// </summary>
+    private const int PasteLimit = 8000;
+
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = null!;
+
+    /// <summary>Upravované oznámení, <c>null</c> = nové.</summary>
+    [Parameter] public AnnouncementDetail? Announcement { get; set; }
+
+    /// <summary>
+    /// Uloží oznámení (druhý parametr = poslat upozornění) a vrátí chybu, nebo <c>null</c>. Ukládá se s otevřeným
+    /// dialogem, aby chyba nezahodila napsaný text.
+    /// </summary>
+    [Parameter, EditorRequired] public Func<AnnouncementInput, bool, Task<string?>> Save { get; set; } = null!;
+
+    private MudForm _form = null!;
+    private string? _title;
+    private string? _body;
+    private bool _isPinned;
+    private bool _notify = true;
+    private bool _saving;
+    private string? _error;
+
+    private bool HasUnsavedChanges =>
+        (_title ?? "") != (Announcement?.Title ?? "")
+        || (_body ?? "") != (Announcement?.Body ?? "")
+        || _isPinned != (Announcement?.IsPinned ?? false);
+
+    protected override void OnInitialized() =>
+        (_title, _body, _isPinned) = (Announcement?.Title, Announcement?.Body, Announcement?.IsPinned ?? false);
+
+    /// <summary>Délka jako na serveru (UTF-16), emoji zabere víc než jeden znak.</summary>
+    private static string? TooLong(string? value, int max) =>
+        value?.Trim().Length > max ? $"Nejvýš {max} znaků, emoji se počítá za víc." : null;
+
+    private async Task SaveAsync()
+    {
+        // Druhé klepnutí dorazí dřív, než se vypnuté tlačítko vykreslí.
+        if (_saving)
+            return;
+
+        _saving = true;
+        _error = null;
+        await _form.ValidateAsync();
+        if (_form.IsValid)
+        {
+            _error = await Save(new AnnouncementInput(_title!.Trim(), _body!.Trim(), _isPinned), _notify);
+            if (_error is null)
+            {
+                MudDialog.Close();
+                return;
+            }
+        }
+
+        _saving = false;
+    }
+
+    /// <summary>Tlačítko Zpět v prohlížeči by dialog zavřelo i s textem.</summary>
+    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    {
+        if (HasUnsavedChanges
+            && await DialogService.ShowMessageBoxAsync("Zahodit neuložené změny?",
+                "Oznámení ještě není uložené.", "Zahodit", cancelText: "Zpět k úpravám") != true)
+            context.PreventNavigation();
+    }
+}

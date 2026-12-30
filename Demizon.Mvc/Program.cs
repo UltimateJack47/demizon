@@ -126,6 +126,7 @@ builder.Services.AddScoped<Demizon.Mvc.Services.Events.EventWorkflow>();
 builder.Services.AddScoped<Demizon.Mvc.Services.Costume.CostumeWorkflow>();
 builder.Services.AddSingleton<Demizon.Mvc.Services.Announcements.AnnouncementNotifier>();
 builder.Services.AddScoped<Demizon.Mvc.Services.Announcements.AnnouncementWorkflow>();
+builder.Services.AddScoped<Demizon.Mvc.Services.Announcements.UnreadAnnouncements>();
 
 // Health check – ověří dostupnost DB
 builder.Services.AddHealthChecks()

@@ -1,0 +1,28 @@
+@using Demizon.Common.Configuration
+@using Demizon.Mvc.Pages.Admin.Costume
+@using Microsoft.Extensions.Options
+
+@inject IOptions<GoogleCalendarSettings> CalendarOptions
+
+<MudText Typo="Typo.body2" Class="announcement-meta">
+    @if (AuthorName is not null)
+    {
+        @($"{AuthorName} · ")
+    }
+    @Local(CreatedAt)
+    @if (UpdatedAt is { } updated)
+    {
+        <span title="@Local(updated)"> · upraveno</span>
+    }
+</MudText>
+
+@code {
+    /// <summary><c>null</c> = autor už není člen.</summary>
+    [Parameter, EditorRequired] public string? AuthorName { get; set; }
+
+    [Parameter, EditorRequired] public DateTime CreatedAt { get; set; }
+
+    [Parameter, EditorRequired] public DateTime? UpdatedAt { get; set; }
+
+    private string Local(DateTime utc) => CostumeUi.Local(utc, CalendarOptions.Value.TimeZone);
+}

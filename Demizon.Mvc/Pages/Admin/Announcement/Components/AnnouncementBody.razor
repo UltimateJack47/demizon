@@ -1,0 +1,8 @@
+@using Demizon.Mvc.Services.Announcements
+
+@* Na jednom řádku: obal má white-space: pre-wrap a odsazení v kódu by bylo vidět. Nikdy MarkupString, text píšou lidé. *@
+<div class="announcement-body">@foreach (var part in AnnouncementText.Split(Text)) { if (part.IsLink) { <a href="@part.Text" target="_blank" rel="noopener noreferrer">@part.Text</a> } else { <text>@part.Text</text> } }</div>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+}
