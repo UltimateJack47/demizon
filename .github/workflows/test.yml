@@ -8,7 +8,7 @@ on:
 
 jobs:
   # Runner je připnutý: Playwright 1.56 nezná Ubuntu 26.04, na které přešlo ubuntu-latest.
-  # Rychlá brána: unit + integrační testy, žádná externí závislost.
+  # Rychlá brána: unit, webové a integrační testy, žádná externí závislost.
   backend:
     runs-on: ubuntu-24.04
     steps:

@@ -14,7 +14,7 @@
 
 | | Stav |
 |---|---|
-| Testy | **1089** — 507 unit + 364 integration + 218 E2E; Flutter 285 (2026-12-30 zelené) |
+| Testy | **1089** — 72 unit + 435 web + 364 integration + 218 E2E; Flutter 285 (2026-12-30 zelené) |
 | CI | [`test.yml`](../.github/workflows/test.yml) — tři úlohy: `Demizon.Backend.slnf`, `Demizon.E2E.slnf` a Flutter |
 | Docker image | 30 MB publish payload, 190 MB image (`aspnet:10.0-alpine` + ICU + tzdata, stejný base jako mru.sk) |
 
@@ -177,11 +177,7 @@ krátký:
 
 Podrobnosti, konvence a co která sada hlídá: [`testing-plan.md`](testing-plan.md).
 
-- [ ] **Oddělit HTTP testy do `Demizon.Tests.Web`.** `Demizon.Tests.Unit` dnes
-      referencuje `Demizon.Mvc` kvůli `WebApplicationFactory` a tahá celý web
-      host do outputu. Přibyly `SeedEndpointTests`, `ApiLimitTests`,
-      `HttpLocalizationTests` a `GoogleCalendarCompensationTests`, takže je toho
-      dost na vlastní projekt.
+- [x] **Oddělit HTTP testy do `Demizon.Tests.Web`** (2026-12-30). Čistá logika v `Demizon.Tests.Unit` běží 5 s.
 - [ ] **Zátěžový test paměti** obrazového pipeline proti stropu 128 MB. Chce
       vlastní proces, v testovacím hostu se RSS neizoluje.
 - [ ] **bUnit** — nízká priorita, E2E pokrývá, proč byl na seznamu. Zbývá pro

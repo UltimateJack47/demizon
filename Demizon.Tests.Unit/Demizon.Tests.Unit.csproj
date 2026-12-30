@@ -9,10 +9,6 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.11" />
-    <!-- Transitive via MudBlazor; pinned for GHSA-rqwp-67g9-2w53. Only the test projects restore it,
-         the web host takes it from the shared framework. -->
-    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
@@ -27,7 +23,6 @@
     <ProjectReference Include="..\Demizon.Contracts\Demizon.Contracts.csproj" />
     <ProjectReference Include="..\Demizon.Core\Demizon.Core.csproj" />
     <ProjectReference Include="..\Demizon.Dal\Demizon.Dal.csproj" />
-    <ProjectReference Include="..\Demizon.Mvc\Demizon.Mvc.csproj" />
   </ItemGroup>
 
 </Project>

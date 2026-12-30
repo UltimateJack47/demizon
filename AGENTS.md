@@ -21,7 +21,7 @@
 - Work primarily in `Demizon.Mvc` (Blazor Server + API in one host); this is the only web host. Flutter talks to it. There is no `Demizon.Api` project any more (removed in `71d9916`).
 - Shared layers: `Demizon.Contracts` (DTOs), `Demizon.Core` (business services), `Demizon.Dal` (EF Core + SQLite), `Demizon.Common` (settings/exceptions/helpers).
 - Mobile client: `demizon_flutter/` is the only maintained one. `Demizon.Maui` is **no longer maintained** (decided 2026-10-26): it is out of `Demizon.slnx`, does not compile against the current contracts, and API changes do not keep it working. The folder stays only as a historical reference. See `docs/features/flutter-prepis/`.
-- Tests: `Demizon.Tests.Unit` (fast logic + HTTP via `WebApplicationFactory`), `Demizon.Tests.Integration` (real SQLite), `Demizon.Tests.E2E` (Playwright against the running app).
+- Tests: `Demizon.Tests.Unit` (fast logic, must not reference `Demizon.Mvc`), `Demizon.Tests.Web` (anything that needs the web host project, HTTP via `WebApplicationFactory`), `Demizon.Tests.Integration` (real SQLite), `Demizon.Tests.E2E` (Playwright against the running app).
 
 ## Architecture map (how data flows)
 - UI/API entrypoint: `Demizon.Mvc/Program.cs` wires Razor, Blazor, JWT+cookie auth, hosted services, DB, migrations, WAL mode.
@@ -99,7 +99,7 @@
 - The solution is the **XML `.slnx` format** (migrated 2026-09-02); there is no `Demizon.sln` any more.
   Keeping both would make every solution-discovering tool ambiguous (`MSB1011`).
 - `dotnet build Demizon.slnx` builds everything (no MAUI since 2026-10-26). For tests use the filters:
-  - `dotnet test Demizon.Backend.slnf` — unit + integration. The fast gate; no external dependency.
+  - `dotnet test Demizon.Backend.slnf` — unit + web + integration. The fast gate; no external dependency.
   - `dotnet test Demizon.E2E.slnf` — Playwright in a real browser. Needs Chromium once:
     `pwsh Demizon.Tests.E2E/bin/Release/net10.0/playwright.ps1 install chromium`.
   E2E is a separate filter on purpose, so the fast gate does not pull a 150 MB browser. CI runs them

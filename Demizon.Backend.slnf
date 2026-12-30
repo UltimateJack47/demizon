@@ -8,6 +8,7 @@
       "Demizon.Dal\\Demizon.Dal.csproj",
       "Demizon.Mvc\\Demizon.Mvc.csproj",
       "Demizon.Tests.Unit\\Demizon.Tests.Unit.csproj",
+      "Demizon.Tests.Web\\Demizon.Tests.Web.csproj",
       "Demizon.Tests.Integration\\Demizon.Tests.Integration.csproj"
     ]
   }

@@ -24,7 +24,8 @@ neprosakování hashů do auditu a jednorázovost refresh tokenů.
 
 | Projekt | Co testuje | Rychlost |
 |---|---|---|
-| `Demizon.Tests.Unit` | Čistá logika bez I/O — mapování na DTO, kontrakt docházky, obrazový pipeline, `Result`, JWT; a přes `WebApplicationFactory` i HTTP auth, bootstrap, limity, lokalizace a kompenzace kalendáře | ~10 s / 126 testů |
+| `Demizon.Tests.Unit` | Čistá logika bez webového hostu — obrazový pipeline, `Result`, JWT, rozvrh zkoušek, registrace služeb | ~5 s / 72 testů |
+| `Demizon.Tests.Web` | Vše, co potřebuje `Demizon.Mvc`: HTTP přes `WebApplicationFactory` (přihlášení, práva, limity, kalendář, upozornění), mapování na DTO, kontrakt docházky a logika stránek | ~2 min / 435 testů |
 | `Demizon.Tests.Integration` | Chování nad **skutečnou SQLite** — služby, interceptory, EF model, migrace, soft delete napříč relacemi, kontrakt „služba nevyhodí výjimku“ | ~3 s / 169 testů |
 | `Demizon.Tests.E2E` | Skutečný prohlížeč nad **běžící aplikací** — cookie přihlášení, Blazor okruh, layout MudBlazoru, validace dialogových formulářů | ~85 s / 53 testů |
 | `demizon_flutter/test` | Kontrakt mobilního klienta s API (statusy, data, deep-link z notifikace). Není v `Demizon.Backend.slnf` — spouští se `flutter test` v `demizon_flutter/` | ~1 s / 26 testů |
@@ -46,7 +47,7 @@ v in-memory chová jinak.
 ### Jak spouštět
 
 ```bash
-dotnet test Demizon.Backend.slnf          # unit + integrační (rychlá brána)
+dotnet test Demizon.Backend.slnf          # unit + web + integrační (brána bez prohlížeče)
 dotnet test Demizon.Tests.Unit            # jen rychlá logika
 dotnet test Demizon.E2E.slnf              # E2E v prohlížeči (chce Chromium)
 ```
@@ -337,7 +338,9 @@ Zbylé tři nálezy kola 6:
 
 ## Pokrytí
 
-### `Demizon.Tests.Unit` (96)
+### `Demizon.Tests.Unit` a `Demizon.Tests.Web`
+
+Do 2026-12-30 jeden projekt. Test, který potřebuje `Demizon.Mvc`, patří do `Web`.
 
 | Soubor | Co hlídá |
 |---|---|
@@ -468,10 +471,7 @@ i všemi ostatními testy a rozbije se až při nasazení. Tenhle test ji zachyt
       > To, že `AddCoreServices` strop **vůbec nastaví**, už pokryté je
       > (`CoreRegistrationTests`). Chybí jen měření skutečného RSS, které chce
       > vlastní proces — v testovacím hostu se neizoluje.
-- [ ] **Oddělit HTTP testy od čisté logiky.** `Demizon.Tests.Unit` teď referencuje
-      `Demizon.Mvc` kvůli `ParseStatus`, mapování *a* `WebApplicationFactory`.
-      Táhne to web host do outputu. Až bude `Demizon.Tests.Web`, `AuthApiTests`
-      sem patří; zbytek unitů by Mvc tahat nemusel.
+- [x] **Oddělit HTTP testy od čisté logiky** (2026-12-30): `Demizon.Tests.Web`.
 
 ## Kontrakt `Result` a co z něj plyne pro testy
 
