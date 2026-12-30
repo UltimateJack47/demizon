@@ -17,8 +17,10 @@
             <Authorized>
                 <MudIconButton Icon="@Icons.Material.Filled.AdminPanelSettings" Color="Color.Inherit"
                                Href="@(NavigationManager.BaseUri + "Admin/Dances")" title="Administrace"/>
-                <MudIconButton Href="@(NavigationManager.BaseUri + "Logout")" Color="Color.Inherit"
-                               Icon="@Icons.Material.Filled.Logout" title="Odhlásit"/>
+                <SignOutLink>
+                    <MudIconButton Href="@(NavigationManager.BaseUri + "Logout")" Color="Color.Inherit" ClickPropagation="true"
+                                   Icon="@Icons.Material.Filled.Logout" title="Odhlásit"/>
+                </SignOutLink>
             </Authorized>
             <NotAuthorized>
                 <MudIconButton Icon="@Icons.Material.Filled.Login" Color="Color.Inherit"

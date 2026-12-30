@@ -1,0 +1,61 @@
+@using Demizon.Core.Services.Notification
+@using Demizon.Mvc.Extensions
+@using Demizon.Mvc.Services.Notification
+
+@inject IJSRuntime JS
+@inject IServiceScopeFactory ScopeFactory
+@inject ILogger<SignOutLink> Logger
+
+@* Wraps a link to /Logout. The endpoint does not know the browser, so its push subscription is deleted before the
+   member leaves. The link itself stays: until the circuit connects, a click opens /Logout directly.
+   A MudBlazor button inside needs ClickPropagation="true". *@
+
+<span style="display: contents" @onclick="SignOutAsync" @onclick:preventDefault="true">@ChildContent</span>
+
+@code {
+    /// <summary>How long signing out may wait for the browser and the database.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(3);
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private async Task SignOutAsync()
+    {
+        await Task.WhenAny(ForgetSubscriptionAsync(), Task.Delay(Patience));
+        NavigationManager.NavigateTo("/Logout", forceLoad: true);
+    }
+
+    private async Task ForgetSubscriptionAsync()
+    {
+        try
+        {
+            var memberId = (await AuthenticationState!).User.GetMemberId();
+            var json = await JS.InvokeAsync<string?>("demizonPush.getSubscription");
+            if (json is null) return;
+
+            // SQLite waits for a locked database synchronously, which would block the circuit.
+            var endpoint = BrowserPushSubscription.Parse(json).Endpoint;
+            var removed = await Task.Run(() => RemoveAsync(memberId, endpoint));
+
+            // Without a password fingerprint PushSubscriptionRestore adds it back once the same member signs in here.
+            if (removed)
+                await JS.InvokeVoidAsync("demizonPush.setOwner", memberId, null);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Failed to forget the push subscription of the browser on sign-out.");
+        }
+    }
+
+    /// <returns><c>false</c> when the member does not get notifications in this browser.</returns>
+    private async Task<bool> RemoveAsync(int memberId, string endpoint)
+    {
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var subscriptions = scope.ServiceProvider.GetRequiredService<IPushSubscriptionService>();
+        if (await subscriptions.FindAsync(memberId, endpoint) is null) return false;
+
+        await subscriptions.RemoveAsync(memberId, endpoint);
+        return true;
+    }
+}

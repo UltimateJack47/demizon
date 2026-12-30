@@ -46,7 +46,8 @@ window.demizonPush = {
         return subscription ? JSON.stringify(subscription) : null;
     },
 
-    // Komu a s jakým heslem se upozornění v tomhle prohlížeči zapnula, viz PushSubscriptionRestore.razor
+    // Komu a s jakým heslem se upozornění v tomhle prohlížeči zapnula, viz PushSubscriptionRestore.razor.
+    // Po odhlášení je otisk null, viz SignOutLink.razor
     getOwner() {
         return JSON.parse(localStorage.getItem(this._ownerKey));
     },

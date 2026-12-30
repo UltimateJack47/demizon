@@ -5,10 +5,12 @@
 <AuthorizeView>
     <Authorized>
         <MudText Typo="Typo.body1">Hello, @context.User.Identity?.Name!</MudText>
-        <MudButton ButtonType="ButtonType.Submit" Size="Size.Medium" Variant="Variant.Outlined"
-                   Href="/Logout">
-            @Localizer[nameof(DemizonLocales.Logout)]
-        </MudButton>
+        <SignOutLink>
+            <MudButton ButtonType="ButtonType.Submit" Size="Size.Medium" Variant="Variant.Outlined"
+                       Href="/Logout" ClickPropagation="true">
+                @Localizer[nameof(DemizonLocales.Logout)]
+            </MudButton>
+        </SignOutLink>
     </Authorized>
 
     <NotAuthorized>

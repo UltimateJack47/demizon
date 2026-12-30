@@ -26,7 +26,7 @@ public sealed record BrowserPushSubscription(
 }
 
 /// <summary>
-/// Who turned notifications on in this browser and with which password (<c>PasswordFingerprint</c>).
-/// Kept in <c>localStorage</c>, see <c>PushSubscriptionRestore.razor</c>.
+/// Who turned notifications on in this browser and with which password (<c>PasswordFingerprint</c>), <c>null</c> once
+/// the member signed out here. Kept in <c>localStorage</c>, see <c>PushSubscriptionRestore.razor</c>.
 /// </summary>
-public sealed record PushOwner(int MemberId, string Fingerprint);
+public sealed record PushOwner(int MemberId, string? Fingerprint);

@@ -2,14 +2,15 @@ using CryptoHelper;
 using Demizon.Core.Services.Authentication;
 using Demizon.Dal.Entities;
 using Demizon.Tests.E2E.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
 namespace Demizon.Tests.E2E;
 
 /// <summary>
-/// A password change deletes the push subscriptions on the server. A browser gets its own back after the member signs
-/// in with the new password, but not when the member removed it on purpose. Headless Chromium has no push service, so
+/// A password change deletes the push subscriptions on the server, signing out deletes the one of the browser. The
+/// browser gets it back after the same member signs in, but not when the member removed it on purpose. Headless Chromium has no push service, so
 /// the subscription itself is faked; everything that decides about it is the real code.
 /// </summary>
 public class PushSubscriptionRestoreTests(E2EFixture fixture) : E2ETestBase(fixture)
@@ -36,6 +37,7 @@ public class PushSubscriptionRestoreTests(E2EFixture fixture) : E2ETestBase(fixt
                     getSubscription: async () => {
                         window.pushReads++;
                         if (localStorage.getItem('e2ePushBroken')) throw new Error('E2E push failure');
+                        if (window.pushHangs) return new Promise(() => {});
                         const endpoint = localStorage.getItem(key);
                         return endpoint ? subscription(endpoint) : null;
                     },
@@ -199,6 +201,158 @@ public class PushSubscriptionRestoreTests(E2EFixture fixture) : E2ETestBase(fixt
         Assert.Empty(StoredEndpoints(second.Id));
         Assert.Single(StoredEndpoints(first.Id));
         Assert.Equal(Owner(first.Id, Fingerprint(first.Id)), await OwnerAsync());
+    }
+
+    private const string AppBarSignOut = "a[title='Odhlásit']";
+
+    private async Task SignOutAsync(string link = AppBarSignOut)
+    {
+        await Page.Locator(link).ClickAsync();
+        await Expect(Page.Locator("a[title='Přihlásit']")).ToBeVisibleAsync(new() { Timeout = 10_000 });
+        Assert.DoesNotContain(await Context.CookiesAsync(), c => c.Name.Contains("Cookies"));
+    }
+
+    [Theory]
+    [InlineData("/Admin/Profile", AppBarSignOut)]
+    [InlineData("/", AppBarSignOut)]
+    [InlineData("/Login", "a[href='/Logout']")]
+    public async Task Odhlaseni_smaze_odber_a_prihlaseni_stejneho_clena_ho_vrati(string page, string link)
+    {
+        await Context.AddInitScriptAsync(FakePush);
+        var (login, id) = SeedMember();
+        await LoginAsync(login, OldPassword);
+        var endpoint = await TurnOnAsync(id);
+        await Page.GotoAsync(page, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+
+        await SignOutAsync(link);
+
+        Assert.Empty(StoredEndpoints(id));
+        Assert.Equal($$"""{"memberId":{{id}},"fingerprint":null}""", await OwnerAsync());
+
+        await LoginAsync(login, OldPassword);
+        await OpenProfileAsync();
+
+        await ExpectToggleAsync(true);
+        Assert.Equal(endpoint, Assert.Single(StoredEndpoints(id)));
+        Assert.Equal(Owner(id, Fingerprint(id)), await OwnerAsync());
+        Assert.Equal(0, await Page.EvaluateAsync<int>("window.permissionRequests"));
+        Assert.Empty(RelevantConsoleErrors);
+    }
+
+    [Fact]
+    public async Task Po_odhlaseni_jiny_clen_odber_nedostane()
+    {
+        await Context.AddInitScriptAsync(FakePush);
+        var first = SeedMember();
+        var second = SeedMember();
+        await LoginAsync(first.Login, OldPassword);
+        await TurnOnAsync(first.Id);
+        await SignOutAsync();
+        await LoginAsync(second.Login, OldPassword);
+
+        await OpenProfileAsync();
+
+        await ExpectToggleAsync(false);
+        Assert.Empty(StoredEndpoints(first.Id));
+        Assert.Empty(StoredEndpoints(second.Id));
+
+        // Neither does signing out the second member take the mark of the first one.
+        await SignOutAsync();
+        await LoginAsync(first.Login, OldPassword);
+        await OpenProfileAsync();
+        await ExpectToggleAsync(true);
+    }
+
+    public enum Off { Never, TurnedOff, RemovedElsewhere }
+
+    [Theory]
+    [InlineData(Off.Never)]
+    [InlineData(Off.TurnedOff)]
+    [InlineData(Off.RemovedElsewhere)]
+    public async Task Vypnuta_upozorneni_se_po_odhlaseni_a_prihlaseni_nezapnou(Off reason)
+    {
+        await Context.AddInitScriptAsync(FakePush);
+        var (login, id) = SeedMember();
+        await LoginAsync(login, OldPassword);
+        if (reason != Off.Never)
+            await TurnOnAsync(id);
+        if (reason == Off.TurnedOff)
+        {
+            await Toggle.UncheckAsync();
+            await ExpectToggleAsync(false);
+        }
+        if (reason == Off.RemovedElsewhere)
+            ForgetOnServer(id);
+
+        await SignOutAsync();
+        await LoginAsync(login, OldPassword);
+        await OpenProfileAsync();
+
+        await ExpectToggleAsync(false);
+        Assert.Empty(StoredEndpoints(id));
+    }
+
+    [Theory]
+    [InlineData("localStorage.setItem('e2ePushBroken', '1')")]
+    [InlineData("window.pushHangs = true")]
+    public async Task Selhani_skriptu_odhlaseni_nezastavi(string failure)
+    {
+        await Context.AddInitScriptAsync(FakePush);
+        var (login, id) = SeedMember();
+        await LoginAsync(login, OldPassword);
+        await TurnOnAsync(id);
+        await Page.EvaluateAsync($"() => {{ {failure}; }}");
+
+        await SignOutAsync();
+    }
+
+    [Fact]
+    public async Task Chyba_databaze_odhlaseni_nezastavi()
+    {
+        await Context.AddInitScriptAsync(FakePush);
+        var (login, id) = SeedMember();
+        await LoginAsync(login, OldPassword);
+        await TurnOnAsync(id);
+        await using var db = Fixture.App.NewContext();
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE PushSubscriptions RENAME TO PushSubscriptionsAway");
+
+        try
+        {
+            await SignOutAsync();
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("ALTER TABLE PushSubscriptionsAway RENAME TO PushSubscriptions");
+        }
+    }
+
+    /// <summary>
+    /// The application itself waits up to 30 seconds for the lock. Only the way to <c>/Logout</c> is measured: the
+    /// endpoint reads the member from the same database.
+    /// </summary>
+    [Fact]
+    public async Task Zamcena_databaze_odhlaseni_nezdrzi()
+    {
+        await Context.AddInitScriptAsync(FakePush);
+        var (login, id) = SeedMember();
+        await LoginAsync(login, OldPassword);
+        await TurnOnAsync(id);
+        await using var db = Fixture.App.NewContext();
+        await db.Database.OpenConnectionAsync();
+        await db.Database.ExecuteSqlRawAsync("BEGIN IMMEDIATE");
+
+        try
+        {
+            await Page.RunAndWaitForRequestAsync(
+                () => Page.Locator(AppBarSignOut).ClickAsync(new() { NoWaitAfter = true }),
+                "**/Logout", new() { Timeout = 10_000 });
+        }
+        finally
+        {
+            await db.Database.ExecuteSqlRawAsync("ROLLBACK");
+        }
+
+        await Expect(Page.Locator("a[title='Přihlásit']")).ToBeVisibleAsync(new() { Timeout = 30_000 });
     }
 
     /// <summary>Subscriptions from before the mark existed: only one the server knows is this member's.</summary>

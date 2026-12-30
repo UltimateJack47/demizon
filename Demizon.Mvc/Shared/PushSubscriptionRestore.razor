@@ -8,8 +8,9 @@
 @inject IServiceScopeFactory ScopeFactory
 @inject ILogger<PushSubscriptionRestore> Logger
 
-@* A password change deletes the member's push subscriptions on the server, but the browser keeps its own.
-   Once the member signs in here with the new password, the server learns about it again. *@
+@* A password change deletes the member's push subscriptions on the server and signing out deletes the one of this
+   browser (SignOutLink), but the browser keeps its own. Once the same member signs in here again, the server learns
+   about it. *@
 
 <CascadingValue Value="_finished.Task" Name="@FinishedName" IsFixed="true">
     @ChildContent
