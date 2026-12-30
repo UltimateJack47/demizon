@@ -68,7 +68,7 @@ public class PushSubscriptionRestoreTests(E2EFixture fixture) : E2ETestBase(fixt
 
     private ILocator Toggle => Page.Locator(".mud-switch input");
 
-    private (string Login, int Id) SeedMember()
+    private (string Login, int Id) SeedMember(params UserRole[] roles)
     {
         var login = $"e2e-{Guid.NewGuid():N}"[..16];
         using var db = Fixture.App.NewContext();
@@ -76,6 +76,7 @@ public class PushSubscriptionRestoreTests(E2EFixture fixture) : E2ETestBase(fixt
         {
             Name = login, Surname = "Test", Login = login, Email = $"{login}@demizon.test",
             PasswordHash = PasswordHasher.HashPassword(OldPassword), Gender = Gender.Male,
+            Roles = roles.Select(r => new MemberRole { Role = r }).ToList(),
         };
         db.Members.Add(member);
         db.SaveChanges();
@@ -215,7 +216,7 @@ public class PushSubscriptionRestoreTests(E2EFixture fixture) : E2ETestBase(fixt
     [Theory]
     [InlineData("/Admin/Profile", AppBarSignOut)]
     [InlineData("/", AppBarSignOut)]
-    [InlineData("/Login", "a[href='/Logout']")]
+    [InlineData("/Login", "a[href='/SignOut']")]
     public async Task Odhlaseni_smaze_odber_a_prihlaseni_stejneho_clena_ho_vrati(string page, string link)
     {
         await Context.AddInitScriptAsync(FakePush);
@@ -237,6 +238,67 @@ public class PushSubscriptionRestoreTests(E2EFixture fixture) : E2ETestBase(fixt
         Assert.Equal(Owner(id, Fingerprint(id)), await OwnerAsync());
         Assert.Equal(0, await Page.EvaluateAsync<int>("window.permissionRequests"));
         Assert.Empty(RelevantConsoleErrors);
+    }
+
+    /// <summary>Loaded as a whole page: that is what a click does before the circuit connects.</summary>
+    [Fact]
+    public async Task Prime_otevreni_stranky_odhlaseni_odber_smaze_a_neprihlaseneho_jen_presmeruje()
+    {
+        await Context.AddInitScriptAsync(FakePush);
+        var (login, id) = SeedMember();
+        await LoginAsync(login, OldPassword);
+        await TurnOnAsync(id);
+
+        for (var i = 0; i < 2; i++)
+        {
+            await Page.GotoAsync("/SignOut", new PageGotoOptions { WaitUntil = WaitUntilState.Commit });
+            await Page.WaitForURLAsync($"{Fixture.App.BaseUrl}/");
+            await Expect(Page.Locator("a[title='Přihlásit']")).ToBeVisibleAsync();
+        }
+
+        Assert.Empty(StoredEndpoints(id));
+        Assert.Empty(RelevantConsoleErrors);
+    }
+
+    [Fact]
+    public async Task Navrat_k_neulozenym_zmenam_misto_odhlaseni_odber_necha()
+    {
+        await Context.AddInitScriptAsync(FakePush);
+        var (login, id) = SeedMember(UserRole.Leader);
+        var ev = new Event { Name = login, DateFrom = DateTime.Today.AddDays(30), DateTo = DateTime.Today.AddDays(30).AddHours(2) };
+        using (var db = Fixture.App.NewContext())
+        {
+            db.Events.Add(ev);
+            db.SaveChanges();
+        }
+
+        try
+        {
+            await LoginAsync(login, OldPassword);
+            await TurnOnAsync(id);
+            await Page.GotoAsync($"/Events/Detail/{ev.Id}/Program", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+            ILocator Button(string name) => Page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
+            var dialog = Page.Locator(".mud-dialog");
+            await Button("Upravit").ClickAsync();
+            await Button("Text").ClickAsync();
+            await dialog.GetByLabel("Text", new() { Exact = true }).FillAsync("Příchod");
+            await Button("Použít").ClickAsync();
+            await Expect(dialog).ToHaveCountAsync(0);
+
+            await Page.Locator(AppBarSignOut).ClickAsync();
+            await Expect(dialog).ToContainTextAsync("Zahodit neuložené změny?");
+            await Button("Zpět k úpravám").ClickAsync();
+            await Expect(dialog).ToHaveCountAsync(0);
+
+            Assert.Single(StoredEndpoints(id));
+            Assert.Equal(Owner(id, Fingerprint(id)), await OwnerAsync());
+        }
+        finally
+        {
+            using var db = Fixture.App.NewContext();
+            db.Events.Remove(db.Events.Single(e => e.Id == ev.Id));
+            db.SaveChanges();
+        }
     }
 
     [Fact]

@@ -10,10 +10,8 @@
                 <MudSpacer/>
                 <MudIconButton Icon="@Icons.Material.Filled.Public" Color="Color.Inherit"
                                Href="@NavigationManager.BaseUri" title="Zpět na web"/>
-                <SignOutLink>
-                    <MudIconButton Href="@(NavigationManager.BaseUri + "Logout")" Color="Color.Inherit" ClickPropagation="true"
-                                   Icon="@Icons.Material.Filled.Logout" title="Odhlásit"/>
-                </SignOutLink>
+                <MudIconButton Href="@(NavigationManager.BaseUri + "SignOut")" Color="Color.Inherit"
+                               Icon="@Icons.Material.Filled.Logout" title="Odhlásit"/>
             </MudAppBar>
             <MudDrawer @bind-Open="_drawerOpen" Elevation="1" Variant="DrawerVariant.Responsive" ClipMode="DrawerClipMode.Always" Class="demi-admin-drawer">
                 <div style="background: linear-gradient(135deg, var(--demi-primary) 0%, var(--demi-primary-light) 100%); padding: 16px; flex-shrink: 0;">

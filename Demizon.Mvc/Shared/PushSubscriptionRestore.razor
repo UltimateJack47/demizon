@@ -9,7 +9,7 @@
 @inject ILogger<PushSubscriptionRestore> Logger
 
 @* A password change deletes the member's push subscriptions on the server and signing out deletes the one of this
-   browser (SignOutLink), but the browser keeps its own. Once the same member signs in here again, the server learns
+   browser (SignOut), but the browser keeps its own. Once the same member signs in here again, the server learns
    about it. *@
 
 <CascadingValue Value="_finished.Task" Name="@FinishedName" IsFixed="true">

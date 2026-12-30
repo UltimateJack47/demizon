@@ -1,16 +1,16 @@
+@page "/SignOut"
 @using Demizon.Core.Services.Notification
 @using Demizon.Mvc.Extensions
 @using Demizon.Mvc.Services.Notification
 
 @inject IJSRuntime JS
 @inject IServiceScopeFactory ScopeFactory
-@inject ILogger<SignOutLink> Logger
+@inject ILogger<SignOut> Logger
 
-@* Wraps a link to /Logout. The endpoint does not know the browser, so its push subscription is deleted before the
-   member leaves. The link itself stays: until the circuit connects, a click opens /Logout directly.
-   A MudBlazor button inside needs ClickPropagation="true". *@
+@* The /Logout endpoint does not know the browser, so its push subscription is deleted here first. A page and not
+   a click handler: the member gets here only after confirming that unsaved changes may be lost. *@
 
-<span style="display: contents" @onclick="SignOutAsync" @onclick:preventDefault="true">@ChildContent</span>
+<MudLink Href="/Logout">@Localizer[nameof(DemizonLocales.Logout)]</MudLink>
 
 @code {
     /// <summary>How long signing out may wait for the browser and the database.</summary>
@@ -18,23 +18,27 @@
 
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
-    [Parameter] public RenderFragment? ChildContent { get; set; }
-
-    private async Task SignOutAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender) return;
+
         await Task.WhenAny(ForgetSubscriptionAsync(), Task.Delay(Patience));
-        NavigationManager.NavigateTo("/Logout", forceLoad: true);
+        // Replaced, so that the Back button does not sign the member out again.
+        NavigationManager.NavigateTo("/Logout", forceLoad: true, replace: true);
     }
 
     private async Task ForgetSubscriptionAsync()
     {
         try
         {
-            var memberId = (await AuthenticationState!).User.GetMemberId();
+            var user = (await AuthenticationState!).User;
+            if (user.Identity?.IsAuthenticated != true) return;
+
             var json = await JS.InvokeAsync<string?>("demizonPush.getSubscription");
             if (json is null) return;
 
             // SQLite waits for a locked database synchronously, which would block the circuit.
+            var memberId = user.GetMemberId();
             var endpoint = BrowserPushSubscription.Parse(json).Endpoint;
             var removed = await Task.Run(() => RemoveAsync(memberId, endpoint));
 
