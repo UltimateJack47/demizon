@@ -115,13 +115,17 @@ class AuthController extends AsyncNotifier<AuthState> {
     final subscription = ref.watch(sessionExpiredProvider).stream.listen((_) {
       ref.read(notificationNavigationProvider).reset();
       unawaited(ref.read(savedProgramsProvider).clear());
+      unawaited(_revokeDeviceToken());
       state = const AsyncData(Unauthenticated());
     });
     ref.onDispose(subscription.cancel);
 
     final restored = await _restoreSession();
     // I zbytek po odhlášení, které systém ukončil v půlce.
-    if (restored is Unauthenticated) await ref.read(savedProgramsProvider).clear();
+    if (restored is Unauthenticated) {
+      unawaited(revokeMarkedDeviceToken());
+      await ref.read(savedProgramsProvider).clear();
+    }
     return restored;
   }
 
@@ -150,6 +154,7 @@ class AuthController extends AsyncNotifier<AuthState> {
       return await _authenticatedFromStorage();
     } catch (_) {
       // MAUI zde rovněž jen vyčistilo úložiště a zůstalo na přihlášení.
+      await markDeviceTokenForRevocation();
       await _tokens.clear();
       return const Unauthenticated();
     }
@@ -208,21 +213,30 @@ class AuthController extends AsyncNotifier<AuthState> {
   /// Navigaci na přihlášení řeší router podle stavu, ne tato metoda.
   ///
   /// Zařízení se odhlásí hned, token na serveru se ruší až potom. Člen tak nečeká na síť
-  /// a odhlásí se i bez ní.
+  /// a odhlásí se i bez ní. Stejně tak se nečeká na zrušení tokenu zařízení u Firebase.
   Future<void> logout() async {
     // MAUI volalo `NotificationNavigationService.Reset()` tady, ať se po
     // dalším přihlášení neotevře deep-link z předchozí session.
     ref.read(notificationNavigationProvider).reset();
+    // Už tady: když systém aplikaci po smazání tokenů ukončí, zrušení dokončí další start.
+    await markDeviceTokenForRevocation();
     final interceptor = ref.read(authInterceptorProvider);
     final refreshToken = await interceptor.withStoredTokens(() async {
       final stored = await _tokens.readRefreshToken();
       await _tokens.clear();
       return stored;
     });
+    unawaited(_revokeDeviceToken());
     await ref.read(savedProgramsProvider).clear();
     state = const AsyncData(Unauthenticated());
 
     if (refreshToken != null) await interceptor.revokeRefreshToken(refreshToken);
+  }
+
+  /// Poznamená zrušení i po odhlášení znovu: registrace rozběhlá před ním mohla značku spotřebovat.
+  Future<void> _revokeDeviceToken() async {
+    await markDeviceTokenForRevocation();
+    await revokeMarkedDeviceToken();
   }
 
   Future<Authenticated> _authenticatedFromStorage() async {

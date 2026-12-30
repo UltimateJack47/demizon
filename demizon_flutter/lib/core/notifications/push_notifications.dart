@@ -5,11 +5,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../api/api_client.dart';
-import '../../models/models.dart';
 import '../invalidation.dart';
 import '../providers.dart';
 import 'device_registration.dart';
@@ -58,8 +55,9 @@ class PushNotifications {
     _onOpened = FirebaseMessaging.onMessageOpenedApp.listen((message) {
       _navigation.handle(message.data);
     });
-    _onTokenRefresh =
-        FirebaseMessaging.instance.onTokenRefresh.listen(_reregisterToken);
+    // Token z události se nepoužívá: než na něj přijde řada, mohlo ho odhlášení zrušit.
+    _onTokenRefresh = FirebaseMessaging.instance.onTokenRefresh
+        .listen((_) => syncDeviceRegistration(_apiClient()));
 
     final initial = await FirebaseMessaging.instance.getInitialMessage();
     if (initial != null) {
@@ -129,19 +127,6 @@ class PushNotifications {
       details,
       payload: target?.toPayload(),
     );
-  }
-
-  Future<void> _reregisterToken(String token) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (prefs.getBool(kNotificationsPrefKey) != true) return;
-      if (!await Permission.notification.isGranted) return;
-      await _apiClient().registerDevice(
-        RegisterDeviceRequest(token: token, platform: kDevicePlatform),
-      );
-    } catch (_) {
-      // Obnova tokenu je best-effort.
-    }
   }
 }
 

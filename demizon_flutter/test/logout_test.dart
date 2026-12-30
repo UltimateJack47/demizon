@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:demizon/core/auth/auth_controller.dart';
 import 'package:demizon/core/auth/token_storage.dart';
+import 'package:demizon/core/notifications/device_registration.dart';
 import 'package:demizon/core/providers.dart';
 import 'package:demizon/models/models.dart';
 import 'package:dio/dio.dart';
@@ -182,6 +183,15 @@ void main() {
 
     expectSignedOut();
     expect(logged.single, contains('nepodařilo zrušit'));
+  });
+
+  test('bez Firebase si odhlášení nic nepoznamená', () async {
+    await logout();
+    await pumpEventQueue();
+
+    expectSignedOut();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(kRevokeDeviceTokenPrefKey), isNull);
   });
 
   test('na odpověď serveru se nečeká', () async {
