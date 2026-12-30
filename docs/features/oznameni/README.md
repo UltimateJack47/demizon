@@ -78,7 +78,7 @@ není člen.
 - **Zakládá se jen přes** `AnnouncementWorkflow.CreateAsync` (web i API). Ta oznámení uloží a `AnnouncementNotifier` rozešle
   upozornění na pozadí ve vlastním scope. Odpověď na rozeslání nečeká: mobil by po 30 s ohlásil chybu a opakované
   uložení by založilo druhé oznámení. Selhání u jednoho člena se zaloguje a ostatní upozornění dostanou.
-- **Upozornění** dostanou všichni kromě autora, i externisté a členové skrytí v docházce. Data nesou `announcementId`,
+- **Upozornění** dostanou všichni kromě autora a externistů, i členové skrytí v docházce. Data nesou `announcementId`,
   webový push otevře `/Admin/Announcements/{id}`. Do `SentNotifications` se nezapisuje.
 - **Přečtení** zapisuje jeden příkaz `INSERT … ON CONFLICT DO NOTHING`, takže dvě zařízení najednou neskončí chybou.
   Autor má své oznámení přečtené rovnou. Přečtení se neaudituje, oznámení ano.
@@ -98,7 +98,6 @@ není člen.
 - Restart aplikace během rozesílání zbytek upozornění zahodí.
 - Souběžná úprava: platí poslední uložení. Hlídání konfliktu by měnilo API.
 - „Označit vše jako přečtené“ označí i oznámení, které vyšlo až po načtení seznamu.
-- Po odhlášení nebo převedení na externistu chodí upozornění na zařízení dál, viz `STATUS.md`, sekce H.
 - Když se v mobilu ztratí odpověď na založení, oznámení už může existovat. Hláška proto radí nejdřív zkontrolovat seznam.
 - Stará verze appky po klepnutí na upozornění jen otevře aplikaci.
 

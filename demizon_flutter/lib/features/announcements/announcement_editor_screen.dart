@@ -213,7 +213,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Poslat upozornění'),
-                subtitle: Text('Všem členům kromě vás.', style: secondary),
+                subtitle: Text('Všem kromě vás a externistů.', style: secondary),
                 value: _notify,
                 onChanged: isSaving ? null : (value) => setState(() => _notify = value),
               )

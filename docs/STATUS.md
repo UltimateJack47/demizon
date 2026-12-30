@@ -249,8 +249,11 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
       [`oznameni`](features/oznameni/README.md). Na telefonu ověřit spolu s B.
 - [ ] Mobil: detail předávky krojů otevřený z notifikace nemá šipku zpět ani taby. Zjištěno čtením kódu, ověřit na telefonu.
 - [ ] E2E `MemberPhotoTests.Admin_nastavi_fotku_jinemu_clenovi` jednou spadl při souběhu tří sad, příčina neznámá. Další běhy prošly.
-- [ ] Odhlášení neruší upozornění: mobil nevolá `unregisterDevice` a web neruší odběr. Odhlášenému zařízení chodí
-      dál, i s textem oznámení. Opravit před nasazením (rozhodnuto 2026-12-30). Oznámení externistům neposílat.
+- [x] Po odhlášení už na zařízení nic nechodí, web i mobil, a oznámení nechodí externistům (2026-12-30):
+      [`notifications.md`](notifications.md).
+- [ ] Upozornění na iPhonu: web přidaný na plochu. Před pilotem (rozhodnuto 2026-12-30).
+- [ ] `PRAGMA auto_vacuum` v `SqliteBusyTimeoutInterceptor` si při otevření spojení bere zápisový zámek, takže při dlouhém
+      zápisu čekají i čtení. Ověřeno v čistém SQLite, v aplikaci ne.
 
 Další nápady bez termínu: odběr kalendáře (.ics), prezenčka, poptávka vystoupení a nábor, kdo co tančí.
 

@@ -144,7 +144,7 @@ a 14d. Akce zadaná 20 dní před konáním → přeskočí se 60d i 30d, odejde
 
 ### 9. Oznámení souboru (volitelné)
 - **Kdo posílá**: admin nebo vůdce při založení oznámení, volba „Poslat upozornění“ je předem zapnutá. Úprava neposílá nic.
-- **Komu**: všem členům kromě autora, i externistům a skrytým v docházce.
+- **Komu**: všem kromě autora a externistů, i skrytým v docházce.
 - **Obsah**: nadpis a prvních 200 znaků textu.
 - **Data**: `announcementId`, webový push otevře `/Admin/Announcements/{id}`.
 - **Odesílání** běží na pozadí (`AnnouncementNotifier`), do `SentNotifications` se nezapisuje. Restart aplikace zbytek
@@ -231,8 +231,13 @@ Push notifikace jsou dva zcela samostatné systémy:
 - **Změna hesla** smaže zařízení i odběry člena. Mobil se znovu zaregistruje po změně nebo po přihlášení, prohlížeč
   při prvním otevření administrace s novým heslem. Prohlížeč si k tomu v `localStorage` (`demizonPushOwner`) pamatuje
   člena a otisk hesla, se kterým se upozornění zapnula. Se stejným otiskem nebo jiným členem se nic neobnoví.
-  Známé omezení: odběr zrušený přes „odregistrovat všechna zařízení“ se po pozdější změně hesla může v jiném
-  prohlížeči vrátit.
+  Známé omezení: odběr zrušený přes „odregistrovat všechna zařízení“ se po pozdější změně hesla nebo novém přihlášení
+  může v jiném prohlížeči vrátit.
+- **Odhlášení v mobilu** (i když session ukončí server) zruší token u Firebase a server ho smaže při dalším odeslání.
+  Bez signálu se to dokončí při dalším startu (`revoke_device_token`). Token se registruje a ruší jen přes
+  `device_registration.dart`, kde to jde jednou frontou.
+- **Odhlášení na webu** vede přes stránku `/SignOut`, která smaže odběr tohoto prohlížeče a v `demizonPushOwner` nechá
+  člena bez otisku. Stejnému členovi se po přihlášení odběr obnoví. Přímé otevření `/Logout` odběr nesmaže.
 
 Uživatel může mít aktivní oba, jen jeden, nebo žádný. Nemají vliv na sebe navzájem.
 Admin může v profilu vidět stav web push subscriptions. Mobilní device tokeny
