@@ -14,7 +14,7 @@
 
 | | Stav |
 |---|---|
-| Testy | **990** — 466 unit + 338 integration + 186 E2E; Flutter 226 (2026-12-30 zelené) |
+| Testy | **1089** — 507 unit + 364 integration + 218 E2E; Flutter 285 (2026-12-30 zelené) |
 | CI | [`test.yml`](../.github/workflows/test.yml) — tři úlohy: `Demizon.Backend.slnf`, `Demizon.E2E.slnf` a Flutter |
 | Docker image | 30 MB publish payload, 190 MB image (`aspnet:10.0-alpine` + ICU + tzdata, stejný base jako mru.sk) |
 
@@ -249,8 +249,12 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
       [`program-vystoupeni`](features/program-vystoupeni/README.md). Na telefonu ověřit spolu s B.
 - [x] Noty u tanců na webu: ABC notace, transpozice a tisk (2026-12-30): [`noty`](features/noty/README.md).
 - [ ] Noty v mobilu. Potřebují závislost `webview_flutter`, čeká na schválení.
-- [ ] Oznámení souboru: zpráva všem, notifikace a seznam. Program vystoupení už je sloučený, jde začít.
-      Naplánováno 2026-12-29: [`oznameni`](features/oznameni/README.md).
+- [x] Oznámení souboru: zpráva všem, upozornění, seznam a kdo nečetl, web i mobil (2026-12-30):
+      [`oznameni`](features/oznameni/README.md). Na telefonu ověřit spolu s B.
+- [ ] Mobil: detail předávky krojů otevřený z notifikace nemá šipku zpět ani taby. Zjištěno čtením kódu, ověřit na telefonu.
+- [ ] E2E `MemberPhotoTests.Admin_nastavi_fotku_jinemu_clenovi` jednou spadl při souběhu tří sad, příčina neznámá. Další běhy prošly.
+- [ ] Odhlášení neruší upozornění: mobil nevolá `unregisterDevice` a web neruší odběr. Odhlášenému zařízení chodí
+      dál, i s textem oznámení. Totéž platí pro člena převedeného na externistu.
 
 Další nápady bez termínu: odběr kalendáře (.ics), prezenčka, poptávka vystoupení a nábor, kdo co tančí.
 
