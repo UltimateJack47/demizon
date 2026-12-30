@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -178,6 +179,8 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               controller: _title,
               enabled: !isSaving,
               maxLength: _maxTitle,
+              // Oříznutí by potichu zahodilo konec textu, délku hlídá validátor.
+              maxLengthEnforcement: MaxLengthEnforcement.none,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(labelText: 'Nadpis'),
               validator: (value) => _validate(value, _maxTitle, 'Vyplňte nadpis.'),
@@ -187,6 +190,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               controller: _body,
               enabled: !isSaving,
               maxLength: _maxBody,
+              maxLengthEnforcement: MaxLengthEnforcement.none,
               minLines: 8,
               maxLines: null,
               keyboardType: TextInputType.multiline,

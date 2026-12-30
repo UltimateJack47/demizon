@@ -19,6 +19,9 @@ import 'package:demizon/features/announcements/announcement_providers.dart';
 import 'package:demizon/features/announcements/announcements_screen.dart';
 import 'package:demizon/features/attendance/attendance_screen.dart';
 import 'package:demizon/features/auth/login_screen.dart';
+import 'package:demizon/features/costumes/costume_transfer_screen.dart';
+import 'package:demizon/features/events/event_detail_screen.dart';
+import 'package:demizon/features/events/event_program_screen.dart';
 import 'package:demizon/features/events/events_screen.dart';
 import 'package:demizon/models/models.dart';
 import 'package:dio/dio.dart';
@@ -627,6 +630,19 @@ void main() {
       expect(server.count(create), 0);
     });
 
+    testWidgets('delší text se neořízne, ale ohlásí', (tester) async {
+      tokens.memberRoles = [kLeaderRole];
+      await start(tester, location: AppRoutes.announcementCreate);
+      final body = '${'a' * 4100} konec';
+      await fill(tester, 'Nadpis', body);
+      expect(tester.widget<TextFormField>(field('Text')).controller!.text, body);
+
+      await tester.ensureVisible(find.text('Zveřejnit'));
+      await tap(tester, find.text('Zveřejnit'));
+      expect(find.textContaining('Nejvýš 4000 znaků'), findsOneWidget);
+      expect(server.count(create), 0);
+    });
+
     testWidgets('během ukládání nejde odeslat podruhé ani odejít', (tester) async {
       tokens.memberRoles = [kLeaderRole];
       final hold = server.holds[create] = Completer<void>();
@@ -761,6 +777,33 @@ void main() {
       expect(find.text('Oznámení už neexistuje.'), findsOneWidget);
       expect(find.byTooltip('Upravit oznámení'), findsNothing);
     });
+
+    testWidgets('potvrzení mazání neplatí pro oznámení otevřené z dalšího upozornění', (tester) async {
+      tokens.memberRoles = [kLeaderRole];
+      final container = await start(tester);
+      await tapPush(tester, container, {'announcementId': '5'});
+      await tap(tester, find.byTooltip('Smazat oznámení'));
+      await tapPush(tester, container, {'announcementId': '4'});
+      if (find.text('Smazat').evaluate().isNotEmpty) await tap(tester, find.text('Smazat'));
+
+      expect(server.requests.where((r) => r.startsWith('DELETE')), isEmpty);
+      expect(find.text('Jsou na webu.'), findsOneWidget);
+    });
+
+    for (final (screen, first, second) in [
+      (EventDetailScreen, {'eventId': '5'}, {'eventId': '6'}),
+      (EventProgramScreen, {'eventId': '5', 'program': 'true'}, {'eventId': '6', 'program': 'true'}),
+      (CostumeTransferScreen, {'costumeTransferId': '5'}, {'costumeTransferId': '6'}),
+    ]) {
+      testWidgets('$screen: další upozornění otevře nový stav, ne předchozí záznam', (tester) async {
+        final container = await start(tester);
+        await tapPush(tester, container, first);
+        final previous = tester.state(find.byType(screen));
+        await tapPush(tester, container, second);
+        expect(tester.state(find.byType(screen)), isNot(same(previous)));
+        expect(previous.mounted, isFalse);
+      });
+    }
 
     testWidgets('už otevřený detail se načte znovu', (tester) async {
       final container = await start(tester);
