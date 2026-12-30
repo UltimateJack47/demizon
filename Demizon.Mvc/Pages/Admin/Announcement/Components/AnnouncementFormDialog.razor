@@ -34,7 +34,7 @@
         }
     </DialogContent>
     <DialogActions>
-        <MudButton Disabled="_saving" OnClick="() => MudDialog.Cancel()">Zpět</MudButton>
+        <MudButton Disabled="_saving" OnClick="CancelAsync">Zpět</MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving"
                    OnClick="SaveAsync">@(Announcement is null ? "Zveřejnit" : "Uložit")</MudButton>
     </DialogActions>
@@ -100,12 +100,21 @@
         _saving = false;
     }
 
+    private async Task CancelAsync()
+    {
+        if (await ConfirmDiscardAsync())
+            MudDialog.Cancel();
+    }
+
     /// <summary>Tlačítko Zpět v prohlížeči by dialog zavřelo i s textem.</summary>
     private async Task ConfirmLeaveAsync(LocationChangingContext context)
     {
-        if (HasUnsavedChanges
-            && await DialogService.ShowMessageBoxAsync("Zahodit neuložené změny?",
-                "Oznámení ještě není uložené.", "Zahodit", cancelText: "Zpět k úpravám") != true)
+        if (!await ConfirmDiscardAsync())
             context.PreventNavigation();
     }
+
+    private async Task<bool> ConfirmDiscardAsync() =>
+        !HasUnsavedChanges
+        || await DialogService.ShowMessageBoxAsync("Zahodit neuložené změny?",
+            "Oznámení ještě není uložené.", "Zahodit", cancelText: "Zpět k úpravám") == true;
 }

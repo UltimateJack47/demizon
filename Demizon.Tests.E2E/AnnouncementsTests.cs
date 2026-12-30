@@ -495,6 +495,27 @@ public class AnnouncementsTests(E2EFixture fixture) : E2ETestBase(fixture)
     }
 
     [Fact]
+    public async Task Zpet_ve_formulari_se_na_rozepsany_text_zepta()
+    {
+        await LoginAsync(AppHost.LeaderLogin, AppHost.LeaderPassword);
+        await Page.GotoAsync("/Admin/Announcements", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await Button("Nové oznámení").ClickAsync();
+        await DialogButton("Zpět").ClickAsync();
+        await ExpectNoDialogAsync();
+
+        await Button("Nové oznámení").ClickAsync();
+        await Text.FillAsync("Rozepsaný text");
+        await DialogButton("Zpět").ClickAsync();
+        await DialogButton("Zpět k úpravám").ClickAsync();
+        await Expect(Text).ToHaveValueAsync("Rozepsaný text");
+
+        await DialogButton("Zpět").ClickAsync();
+        await DialogButton("Zahodit").ClickAsync();
+        await ExpectNoDialogAsync();
+        Assert.Empty(RelevantConsoleErrors);
+    }
+
+    [Fact]
     public async Task Uprava_ukaze_upraveno_a_precteni_necha()
     {
         var (memberId, _) = SeedMember();
@@ -562,6 +583,8 @@ public class AnnouncementsTests(E2EFixture fixture) : E2ETestBase(fixture)
         await ExpectErrorAsync(Dialog, "Oznámení mezitím někdo smazal");
         await Expect(Text).ToHaveValueAsync("Rozepsaná oprava");
         await DialogButton("Zpět").ClickAsync();
+        await DialogButton("Zahodit").ClickAsync();
+        await ExpectNoDialogAsync();
         await Expect(Page.GetByText("Oznámení už neexistuje.")).ToBeVisibleAsync();
 
         await Page.GotoAsync($"{ListUrl}/{id}", new() { WaitUntil = WaitUntilState.NetworkIdle });

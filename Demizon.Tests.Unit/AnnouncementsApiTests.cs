@@ -353,7 +353,8 @@ public class AnnouncementsApiTests : IAsyncLifetime
         var messages = await CaptureFirebaseAsync(async () =>
         {
             var created = await CreateAsync(_leader, NewRequest(notify: false));
-            await _leader.PutAsJsonAsync($"{Url}/{created.Id}", new UpdateAnnouncementRequest("Jiný", "Text", true));
+            var updated = await _leader.PutAsJsonAsync($"{Url}/{created.Id}", new UpdateAnnouncementRequest("Jiný", "Text", true));
+            updated.EnsureSuccessStatusCode();
             await WaitForSendAsync(_factory);
         });
 
