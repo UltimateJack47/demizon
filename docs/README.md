@@ -58,7 +58,7 @@ soubor vypadá jako chybějící práce — což je horší než žádný.
 | [`features/profilovky/`](features/profilovky/README.md) | ✅ v kódu — interní a veřejná fotka člena, správa v profilu a ve formuláři člena. Jen web. |
 | [`features/pokyny-a-obsazeni/`](features/pokyny-a-obsazeni/README.md) | ✅ v kódu — sraz a kroj u akce, obsazení po skupinách, vůdce spravuje akce. Flutter čeká na telefon. |
 | [`features/program-vystoupeni/`](features/program-vystoupeni/README.md) | ✅ hotové — pořadí tanců u akce, web s tiskem a mobil i bez signálu. |
-| [`features/noty/`](features/noty/README.md) | ✅ web hotový — noty u tanců v ABC notaci, transpozice a tisk. Mobil nezačal. |
+| [`features/noty/`](features/noty/README.md) | ✅ web i mobil v kódu — noty u tanců v ABC notaci, transpozice, na webu úpravy a tisk. |
 | [`features/oznameni/`](features/oznameni/README.md) | ✅ hotové — zpráva vedení všem členům, upozornění, seznam a přehled, kdo nečetl. |
 
 ## Uzavřené featury

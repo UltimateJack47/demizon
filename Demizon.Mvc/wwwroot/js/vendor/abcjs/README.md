@@ -4,4 +4,4 @@ Je to UMD skript, ne modul: `../../sheet-music.js` ho načte, až když je co kr
 i `?v=` v jeho adrese. Přehrávání se nepoužívá, stahovalo by zvuky z cizího serveru.
 Schváleno pro noty u tanců (docs/features/noty).
 
-The mobile app has its own copy in `demizon_flutter/assets/sheet_music/abcjs`, replace both.
+Appka má vlastní kopii v `demizon_flutter/assets/sheet_music/abcjs`, měnit se musí obě.
