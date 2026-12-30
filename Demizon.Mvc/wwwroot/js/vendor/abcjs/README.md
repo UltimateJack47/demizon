@@ -3,3 +3,5 @@ abcjs 6.7.3 (Paul Rosen a Gregory Dyke, MIT — viz LICENSE), z npm balíčku `a
 Je to UMD skript, ne modul: `../../sheet-music.js` ho načte, až když je co kreslit. Při výměně verze změň
 i `?v=` v jeho adrese. Přehrávání se nepoužívá, stahovalo by zvuky z cizího serveru.
 Schváleno pro noty u tanců (docs/features/noty).
+
+Appka má vlastní kopii v `demizon_flutter/assets/sheet_music/abcjs`, měnit se musí obě.

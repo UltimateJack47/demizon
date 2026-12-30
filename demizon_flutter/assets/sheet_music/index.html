@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <!-- Schéma místo 'self': adresa file:// nemá původ, se kterým by se dalo porovnávat. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src file:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="only light">
+  <title>Noty</title>
+  <style>
+    body { margin: 0; padding: 8px 8px 24px; color: black; background: white; }
+
+    /* Stejná pravidla jako .sheet-music v Demizon.Mvc/wwwroot/css/site.css. */
+    #sheet { max-width: 800px; margin: 0 auto; }
+    #sheet > div { display: block !important; overflow: visible !important; overflow-wrap: anywhere; }
+    #sheet > div + div { margin-top: 24px; }
+    #sheet svg { display: block !important; width: 100%; }
+  </style>
+</head>
+<body>
+  <div id="sheet"></div>
+  <script src="abcjs/abcjs-basic-min.js"></script>
+  <script src="sheet-music.js"></script>
+</body>
+</html>

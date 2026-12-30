@@ -1,6 +1,6 @@
 # Noty u tanců
 
-> Založeno 2026-12-29. Stav: ✅ **web hotový** (2026-12-30), mobil nezačal. Rozhodnutí 1–5, sloupec, pole v API a knihovnu schválil Jožka 2026-12-29.
+> Založeno 2026-12-29. Stav: ✅ **web i mobil hotové v kódu** (2026-12-30), na telefonu neověřené. Rozhodnutí 1–5, sloupec, pole v API a knihovnu schválil Jožka 2026-12-29.
 
 U tance jsou vidět noty. Zapisují se textem v ABC notaci, kreslí je v prohlížeči knihovna abcjs.
 
@@ -19,7 +19,7 @@ U tance jsou vidět noty. Zapisují se textem v ABC notaci, kreslí je v prohlí
 ## Databáze a API
 
 - `Dances.Notation`: text, nejvýš 20 000 znaků, nepovinný. Prázdný text se ukládá jako `null`.
-- `DanceDto` dostane na konec `string? Notation`. Zápis přes API není, mobil ho zatím nepoužívá.
+- `DanceDto` dostane na konec `string? Notation`. Zápis přes API není, mobil noty jen ukazuje.
 
 Noty ukládá jen `DanceService.UpdateNotationAsync`. `UpdateAsync` je nemění.
 
@@ -33,28 +33,23 @@ Noty ukládá jen `DanceService.UpdateNotationAsync`. `UpdateAsync` je nemění.
 - **Text při úpravě drží jen prohlížeč**, server se dozví, jestli se změnil, a při uložení si ho přečte po částech. Dlouhý
   zápis by jinak překročil 32kB limit zprávy SignalR a opožděná odpověď by přepisovala psaní.
 - Chyby zápisu se vypisují jako čistý text, uložit jde i s nimi.
-
-## Krok 2: mobil (schváleno 2026-12-30 včetně `webview_flutter`)
-
-Appka noty jen ukazuje, upravují se na webu. Kreslí je abcjs přibalená v appce, z internetu se nic nestahuje.
-
-- **M1** Detail tance má „Noty“, jen když tanec noty má. Klepnutí otevře vlastní obrazovku, zpět vede na tanec.
-- **M2** Nakreslí se všechny melodie zápisu, na šířku telefonu se řádky zalomí, po otočení se překreslí. Jdou přiblížit.
-- **M3** Transpozice po půltónech od −12 do +12 jako na webu, neukládá se.
-- **M4** Text zápisu se nikdy nevykoná jako HTML ani skript a z obrazovky se nedá odejít na jinou adresu.
-- **M5** Když se noty nenakreslí, obrazovka to řekne česky. V tmavém režimu jsou noty čitelné.
+- **Mobil:** karta „Noty“ v detailu tance otevře `/dances/:id/notation` přes celou obrazovku, s transpozicí a přiblížením.
+  Kreslí stránka přibalená v appce (`demizon_flutter/assets/sheet_music`) ve `webview_flutter`, bez internetu. Text dostává
+  jako data, ne jako HTML, a odejít z ní jinam nejde.
+- **Volby kreslení a abcjs jsou dvakrát**, na webu a v assetech appky. Měnit vždy obojí, shodu hlídají testy.
 
 ## Známá omezení
 
 - Když noty jednoho tance upravují dva lidé najednou, platí poslední uložení. U ostatních údajů tance je to stejné.
 - Text chyb od abcjs je anglicky, česky je jen „Řádek X, znak Y“.
 - Zápis blízko limitu (stovky řádků not) se kreslí několik sekund a prohlížeč mezitím stojí.
-- Zkoušeno jen v Chromiu, ne ve Firefoxu, Safari ani na telefonu.
+- Zkoušeno jen v Chromiu, ne ve Firefoxu, Safari, na telefonu ani na iOS.
 
 ## Mimo rozsah
 
-Mobil, přehrávání, nahrání souboru (MusicXML, PDF; ten jde přiložit jako dokument), noty na veřejném webu.
+Úpravy v mobilu, přehrávání, nahrání souboru (MusicXML, PDF; ten jde přiložit jako dokument), noty na veřejném webu.
 
 ## Testy
 
-Integrační `DanceNotationTests`, unit `DanceNotationApiTests`, E2E `DanceNotationTests` (tisk do PDF, šířka 390 px, vložené HTML).
+Integrační `DanceNotationTests`, unit `DanceNotationApiTests`, E2E `DanceNotationTests` (tisk do PDF, šířka 390 px, vložené HTML)
+a `AppSheetMusicTests` (stránka z appky), ve Flutteru `dance_notation_test.dart`.

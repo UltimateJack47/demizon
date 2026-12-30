@@ -244,7 +244,7 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
 - [x] Program vystoupení: pořadí tanců u akce na webu, v mobilu i bez signálu a k tisku (2026-12-29):
       [`program-vystoupeni`](features/program-vystoupeni/README.md). Na telefonu ověřit spolu s B.
 - [x] Noty u tanců na webu: ABC notace, transpozice a tisk (2026-12-30): [`noty`](features/noty/README.md).
-- [ ] Noty v mobilu, `webview_flutter` schválená 2026-12-30: [`noty`](features/noty/README.md), krok 2.
+- [x] Noty v mobilu (2026-12-30): [`noty`](features/noty/README.md). Na telefonu ověřit spolu s B.
 - [x] Oznámení souboru: zpráva všem, upozornění, seznam a kdo nečetl, web i mobil (2026-12-30):
       [`oznameni`](features/oznameni/README.md). Na telefonu ověřit spolu s B.
 - [ ] Mobil: detail předávky krojů otevřený z notifikace nemá šipku zpět ani taby. Zjištěno čtením kódu, ověřit na telefonu.
