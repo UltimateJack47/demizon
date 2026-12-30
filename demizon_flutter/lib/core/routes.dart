@@ -21,6 +21,7 @@ abstract final class AppRoutes {
 
   static const dances = '/dances';
   static const danceDetail = '/dances/:id';
+  static const danceNotation = '/dances/:id/notation';
 
   static const gallery = '/gallery';
   static const photoViewer = '/gallery/viewer';
@@ -53,4 +54,5 @@ abstract final class AppRoutes {
   static String eventEditFor(int id) => '/events/$id/edit';
   static String eventProgramFor(int id) => '/events/$id/program';
   static String danceDetailFor(int id) => '/dances/$id';
+  static String danceNotationFor(int id) => '/dances/$id/notation';
 }
