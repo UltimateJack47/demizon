@@ -23,6 +23,27 @@ nekopírují se sem, aby nezastaraly na dvou místech.
 
 ---
 
+## Kde se skončilo (2026-12-30)
+
+Smazat, až to bude vyřízené.
+
+1. **Lokální `master` není pushnutý:** noty v mobilu a konec upozornění po odhlášení. Push je schválený po zelených testech.
+   Na spojeném stavu prošly Unit 72 a Integration 364, sady Web, E2E a Flutter se nedoběhly. Každá část zvlášť prošla celá.
+2. **Upozornění na iPhonu** (schváleno, nezačato): manifest s `display: standalone` a ikony, dotaz na povolení přímo
+   z klepnutí (dnes jde přes SignalR, takže ho iPhone neukáže), návod v profilu, použitelnost webu z plochy (cesta zpět,
+   výřez). `service-worker.js` ukazuje na neexistující `/favicon.png`. Jen Demizon.Mvc a testy, bez změny API a databáze.
+3. **Složku `Demizon.Maui` smazat**, nikdo ji nepoužívá. Nejdřív z ní převzít ikonu pro Flutter a web.
+4. **Čeká na Jožku:**
+   - adresa `app.demizon.cz` (správce domény přidá jeden DNS záznam), záložně `demizon.obrtlik.cz`;
+   - souhlas změřit přes SSH volnou paměť a disk na `jacks-stardust`, kde by appka běžela vedle mru.sk (1 GB RAM, 9 GB disk);
+   - souhlas s vlastním podpisovým klíčem místo debug, se stažením APK na webu po přihlášení a s hláškou „je nová verze“
+     (přidá do API verzi a stažení).
+5. **Návrh provozu:** zálohy stejným rclone na OneDrive jako mru.sk, jen přidat šifrování. Google bude během roku 2027
+   vyžadovat ověřeného vývojáře i u APK mimo Play: účet zdarma do 50 zařízení, neomezený 25 dolarů.
+6. Na počítači chybí Android SDK, APK tu nejde sestavit.
+
+---
+
 ## Uzavřené featury
 
 Podrobnosti, zdůvodnění a naměřená čísla jsou v záznamech; tady jen co to
