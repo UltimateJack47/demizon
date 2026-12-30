@@ -21,6 +21,7 @@ import '../features/costumes/costume_store_screen.dart';
 import '../features/costumes/costume_transfer_screen.dart';
 import '../features/costumes/my_costumes_screen.dart';
 import '../features/dances/dance_detail_screen.dart';
+import '../features/dances/dance_notation_screen.dart';
 import '../features/dances/dances_screen.dart';
 import '../features/events/create_event_screen.dart';
 import '../features/events/edit_event_screen.dart';
@@ -250,6 +251,17 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (context, state) => DanceDetailScreen(
                       danceId: int.parse(state.pathParameters['id']!),
                     ),
+                    routes: [
+                      // Přes celou obrazovku: na šířku by spodní lišta nechala notám málo místa.
+                      GoRoute(
+                        path: 'notation',
+                        parentNavigatorKey: _rootKey,
+                        builder: (context, state) => DanceNotationScreen(
+                          key: recordKey(state),
+                          danceId: int.parse(state.pathParameters['id']!),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

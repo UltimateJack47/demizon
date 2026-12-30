@@ -17,6 +17,7 @@ class Dance {
     this.internalDescription,
     this.lyrics,
     required this.videos,
+    this.notation,
   });
 
   final int id;
@@ -26,6 +27,9 @@ class Dance {
   final String? internalDescription;
   final String? lyrics;
   final List<VideoLink> videos;
+
+  /// Noty v ABC notaci, upravují se jen na webu.
+  final String? notation;
 
   factory Dance.fromJson(Map<String, dynamic> json) => _$DanceFromJson(json);
 

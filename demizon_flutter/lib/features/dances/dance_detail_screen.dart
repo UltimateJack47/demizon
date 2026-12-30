@@ -1,10 +1,12 @@
 import 'package:demizon/core/api_image.dart';
 import 'package:demizon/core/providers.dart';
+import 'package:demizon/core/routes.dart';
 import 'package:demizon/core/theme.dart';
 import 'package:demizon/features/gallery/photo_viewer_screen.dart';
 import 'package:demizon/models/models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'dance_detail_controller.dart';
 
@@ -183,6 +185,20 @@ class _DanceDetailBody extends ConsumerWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ],
+
+          // ----------------------------------------------------------- Noty
+          if (_has(dance.notation)) ...[
+            const _SectionDivider(),
+            Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                leading: Icon(Icons.music_note, color: context.palette.accentText),
+                title: Text('Noty', style: TextStyle(color: context.palette.textPrimary)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push(AppRoutes.danceNotationFor(danceId)),
               ),
             ),
           ],
