@@ -28,11 +28,11 @@ nekopírují se sem, aby nezastaraly na dvou místech.
 Smazat, až to bude vyřízené.
 
 1. **Čeká na Jožku:**
-   - u `demizon.duckdns.org` nastavit IP serveru `51.15.119.199`. Adresa pro pilot je založená (2027-01-02), na `demizon.cz`
-     se přejde až po ověření v souboru na testovacích datech;
    - souhlas s vlastním podpisovým klíčem místo debug, se stažením APK na webu po přihlášení a s hláškou „je nová verze“
      (přidá do API verzi a stažení).
-2. **Změřeno na `jacks-stardust` 2027-01-02:** volná paměť 491 z 950 MB, swap 225 z 511 MB, volný disk 4,1 z 8,9 GB, OOM žádné.
+2. **Adresa pro pilot:** `demizon.duckdns.org`, míří na server (ověřeno 2027-01-02). Na `demizon.cz` až po ověření v souboru
+   na testovacích datech.
+   **Změřeno na `jacks-stardust` 2027-01-02:** volná paměť 491 z 950 MB, swap 225 z 511 MB, volný disk 4,1 z 8,9 GB, OOM žádné.
    Pilot se vejde, ale `--memory=768m` z `nasazeni.md` je moc, návrh 448 MB. Na hostiteli chybí `sqlite3` pro zálohy, rclone tam je.
    **Návrh provozu:** zálohy stejným rclone na OneDrive jako mru.sk, jen přidat šifrování. Google bude během roku 2027
    vyžadovat ověřeného vývojáře i u APK mimo Play: účet zdarma do 50 zařízení, neomezený 25 dolarů.
