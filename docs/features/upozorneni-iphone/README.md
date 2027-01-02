@@ -1,9 +1,47 @@
 # Upozornění na iPhonu
 
-> Založeno 2027-01-02. Stav: 🔨 probíhá. Schválil Jožka 2026-12-30, bez změny API a databáze.
+> Založeno 2027-01-02. Stav: naprogramováno, čeká na review a ověření na iPhonu. Schválil Jožka 2026-12-30, bez změny API a databáze.
 
 iPhone umí webová upozornění jen ze stránky přidané na plochu (iOS 16.4+) a na povolení se zeptá jen přímo z klepnutí.
-Web zatím nejde na plochu přidat jako aplikace a dotaz na povolení jde oklikou přes server, takže ho iPhone neukáže.
+Před touhle feature web na plochu přidat nešel a dotaz na povolení šel oklikou přes server, takže ho iPhone neukázal.
+
+## Jak to funguje
+
+| Co | Kde |
+|---|---|
+| Manifest, začíná se na docházce | `wwwroot/site.webmanifest`, odkaz v `_Layout.cshtml` |
+| Ikony z `appicon.svg` na bílém pozadí, odznak pro Android je jen srdce | `wwwroot/icons/` |
+| Poznání iPhonu a spuštění z plochy | `wwwroot/js/installed-app.js` (`demizonApp`), načítá se v `<head>` |
+| Odstupy od výřezu a spodního okraje | konec `site.css`, třída `.demi-installed` na `<html>` |
+| Dotaz na povolení a návod | konec `push-notifications.js`, `Profile.razor` |
+| Klepnutí na upozornění | `service-worker.js` (`openPage`) a `onmessage` v `push-notifications.js` |
+
+- **Povolení:** přepínač v profilu je v prvku s `data-push-toggle`. Klepnutí i klávesy na něm odchytí posluchač přímo
+  v prohlížeči a hned zavolá `Notification.requestPermission()`. Blazor pak přes `demizonPush.subscribe` jen počká na
+  odpověď a odběr uloží jako dřív. Service worker se registruje až po povolení. Než se zjistí stav, je přepínač vypnutý.
+- **Návod** se ukáže na iPhonu a iPadu, když prohlížeč upozornění neumí a web neběží z plochy. iPad se pozná podle
+  dotykové obrazovky, protože se hlásí jako Mac.
+- **Z plochy:** `viewport-fit=cover` a odstupy se zapnou jen tam, v prohlížeči se stránka nemění. Cestu zpět dávají
+  šipky, které vnořené stránky měly už dřív, a menu. Aplikace z plochy má vlastní cookies, takže se člen musí
+  přihlásit znovu. Bez „Zapamatovat mě“ ho telefon po zavření odhlásí.
+- **Klepnutí na upozornění:** service worker se otevřených oken zeptá, jestli běží z plochy. Takové okno přejde na
+  stránku samo, celým načtením, protože po chvíli na pozadí už spojení Blazoru nebývá. Když se do 0,5 s nikdo neozve,
+  otevře se nové okno; uspaná stránka zprávu dostane po probuzení. V běžném prohlížeči se dál otevírá nová karta.
+  Rozepsané neuložené změny se tím na iPhonu ztratí, Safari varování před odchodem neumí.
+
+## Testy
+
+| AC | Test |
+|---|---|
+| 1, 2 | `Demizon.Tests.Web/InstallableWebTests` |
+| 3 | `InstalledAppTests`: pořadí volání, klepnutí i klávesy, odmítnutí; dosavadní chování `PushSubscriptionRestoreTests` |
+| 4 | `InstalledAppTests.Profil_ukaze_navod_nebo_prepinac` (iPhone, iPad, Mac, z plochy, starý iOS) |
+| 5 | `InstalledAppTests`: výřez na výšku i na šířku, spodní lišta, šipky zpět, přihlášení, beze změny v prohlížeči |
+| 6 | `InstalledAppTests.Klepnuti_na_upozorneni_*` nad skutečným service workerem |
+
+Testy běží v Chromiu, které iPhone jen předstírá. **Neověřeno na zařízení:** dotaz na povolení a doručení, přechod na
+stránku z uspané aplikace, skutečné odstupy, propojení Google Kalendáře a otevření dokumentu u tance z plochy.
+Zavírací křížek fotogalerie má odstup od výřezu, ale test na něj není.
 
 ## Zadání
 

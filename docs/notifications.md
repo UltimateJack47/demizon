@@ -1,6 +1,6 @@
 # Notifikační systém – Demizon
 
-> Poslední aktualizace: 2026-12-29 (automatické připomínky docházky až od 17:00
+> Poslední aktualizace: 2027-01-02 (upozornění na iPhonu). 2026-12-29 (automatické připomínky docházky až od 17:00
 > pražského času, viz [`features/opravy-z-auditu`](features/opravy-z-auditu/README.md)).
 > Mobilní kanál je Flutter, ne MAUI.
 
@@ -226,6 +226,9 @@ cyklu (i v prvním) se zaloguje a další cyklus běží dál; host kvůli ní n
 
 Push notifikace jsou dva zcela samostatné systémy:
 - **Web Push**: subscription je uložena v `PushSubscriptions` tabulce (koncový bod prohlížeče)
+- **iPhone a iPad** umí Web Push jen z webu přidaného na plochu (iOS 16.4+). Profil tam místo přepínače ukáže návod.
+  O povolení se žádá přímo v klepnutí na přepínač, ne z Blazoru. Podrobnosti i to, jak se otevírá stránka po klepnutí na
+  upozornění: [`features/upozorneni-iphone`](features/upozorneni-iphone/README.md).
 - **FCM**: device token je uložen v `DeviceTokens` tabulce (zařízení s Flutter
   appkou; dřív MAUI)
 - **Změna hesla** smaže zařízení i odběry člena. Mobil se znovu zaregistruje po změně nebo po přihlášení, prohlížeč
