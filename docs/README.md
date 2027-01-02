@@ -1,6 +1,6 @@
 # Rozcestník dokumentace
 
-> Poslední aktualizace: 2026-12-29.
+> Poslední aktualizace: 2027-01-02.
 
 ## Kde začít
 
@@ -57,6 +57,7 @@ soubor vypadá jako chybějící práce — což je horší než žádný.
 | [`features/krojarka/`](features/krojarka/README.md) | ✅ v kódu — inventář krojů, QR štítky, předávky s fotkou a potvrzením příjemce, údržba, inventura. Flutter čeká na telefon. |
 | [`features/profilovky/`](features/profilovky/README.md) | ✅ v kódu — interní a veřejná fotka člena, správa v profilu a ve formuláři člena. Jen web. |
 | [`features/pokyny-a-obsazeni/`](features/pokyny-a-obsazeni/README.md) | ✅ v kódu — sraz a kroj u akce, obsazení po skupinách, vůdce spravuje akce. Flutter čeká na telefon. |
+| [`features/upozorneni-iphone/`](features/upozorneni-iphone/README.md) | ✅ v kódu — web na ploše iPhonu, povolení upozornění z klepnutí, návod v profilu. Čeká na skutečný iPhone. |
 | [`features/program-vystoupeni/`](features/program-vystoupeni/README.md) | ✅ hotové — pořadí tanců u akce, web s tiskem a mobil i bez signálu. |
 | [`features/noty/`](features/noty/README.md) | ✅ web i mobil v kódu — noty u tanců v ABC notaci, transpozice, na webu úpravy a tisk. |
 | [`features/oznameni/`](features/oznameni/README.md) | ✅ hotové — zpráva vedení všem členům, upozornění, seznam a přehled, kdo nečetl. |

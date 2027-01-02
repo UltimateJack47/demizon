@@ -8,6 +8,7 @@ using Demizon.Core.Services.Rehearsal;
 using Demizon.Dal;
 using Demizon.Dal.Entities;
 using Demizon.Dal.Extensions;
+using Demizon.Mvc.Extensions;
 using Demizon.Mvc.Services.Notification;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -109,7 +110,7 @@ public sealed class RehearsalWorkflow(
     /// Push členům, kteří na akci nemají „ne“. U akce, místo které teď je
     /// zkouška, to text řekne.
     /// </summary>
-    /// <returns>Kolik členů push opravdu dostalo (měli zařízení).</returns>
+    /// <returns>Kolika členům push odešel aspoň na jedno zařízení.</returns>
     public async Task<int> NotifyEventCancelledAsync(int eventId, CancellationToken ct = default)
     {
         var ev = await db.Events.AsNoTracking().FirstOrDefaultAsync(e => e.Id == eventId, ct);
@@ -130,7 +131,7 @@ public sealed class RehearsalWorkflow(
     /// <summary>
     /// Push o změně akce členům, kteří na ni nemají „ne“. Zrušená nebo už zahájená akce nic neposílá.
     /// </summary>
-    /// <returns>Kolik členů push opravdu dostalo (měli zařízení).</returns>
+    /// <returns>Kolika členům push odešel aspoň na jedno zařízení.</returns>
     public async Task<int> NotifyEventChangedAsync(int eventId, CancellationToken ct = default)
     {
         var ev = await db.Events.AsNoTracking().FirstOrDefaultAsync(e => e.Id == eventId, ct);
@@ -150,7 +151,7 @@ public sealed class RehearsalWorkflow(
     /// Ruční push „podívej se na program“ členům, kteří na akci nemají „ne“. Na rozdíl od
     /// <see cref="NotifyEventChangedAsync"/> jde poslat i během akce, program se mění na místě.
     /// </summary>
-    /// <returns>Kolik členů push opravdu dostalo (měli zařízení).</returns>
+    /// <returns>Kolika členům push odešel aspoň na jedno zařízení.</returns>
     public async Task<Result<int>> NotifyEventProgramAsync(int eventId, CancellationToken ct = default)
     {
         var ev = await db.Events.AsNoTracking().FirstOrDefaultAsync(e => e.Id == eventId, ct);
@@ -160,8 +161,7 @@ public sealed class RehearsalWorkflow(
             return Result<int>.Rejected("Akce je zrušená.");
 
         // Časy akce jsou místní. Akce bez času má začátek i konec v 0:00 a trvá do konce posledního dne.
-        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(calendarOptions.Value.TimeZone);
-        var now = TimeZoneInfo.ConvertTimeFromUtc(timeProvider.GetUtcNow().UtcDateTime, timeZone);
+        var now = timeProvider.GetEnsembleNow(calendarOptions.Value);
         var hasTime = ev.DateFrom.TimeOfDay != TimeSpan.Zero || ev.DateTo.TimeOfDay != TimeSpan.Zero;
         if ((hasTime ? ev.DateTo : ev.DateTo.AddDays(1)) <= now)
             return Result<int>.Rejected("Akce už proběhla.");
@@ -401,5 +401,5 @@ public sealed class RehearsalWorkflow(
     }
 }
 
-/// <param name="NotifiedCount">Kolik členů push opravdu dostalo (měli zařízení).</param>
+/// <param name="NotifiedCount">Kolika členům push odešel aspoň na jedno zařízení.</param>
 public sealed record RehearsalCancelOutcome(int CancellationId, int NotifiedCount);

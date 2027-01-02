@@ -377,7 +377,7 @@ class EventDetailController
     }
     if (result.skippedWithoutNotifications > 0) {
       parts.add(
-        '${result.skippedWithoutNotifications} nemá povolené notifikace.',
+        '${result.skippedWithoutNotifications} se upozornit nepodařilo: nemá zapnuté notifikace, nebo odeslání selhalo.',
       );
     }
 

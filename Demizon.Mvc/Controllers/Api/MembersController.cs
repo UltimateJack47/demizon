@@ -54,8 +54,10 @@ public class MembersController(IMemberService memberService, TokenIssuer tokenIs
         if (ValidationHelpers.ValidateNewPassword(request.NewPassword) is { } passwordError)
             return BadRequest(new { error = passwordError });
 
-        member.PasswordHash = PasswordHasher.HashPassword(request.NewPassword);
-        await memberService.UpdateAsync(memberId, member);
+        var changed = await memberService.ChangePasswordAsync(
+            memberId, member.PasswordHash, PasswordHasher.HashPassword(request.NewPassword));
+        if (!changed.IsSuccess)
+            return changed.ToErrorResponse();
 
         var tokens = await tokenIssuer.IssueAsync(member);
         return tokens is null ? Unauthorized(new { error = "Invalid credentials." }) : Ok(tokens);

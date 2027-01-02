@@ -181,6 +181,25 @@ public class PasswordChangeApiTests(AuthApiFactory factory)
         Assert.False(await IsSignedInAsync(browser));
     }
 
+    /// <summary>Several requests at once, so that they verify the current password before the first one stores the new one.</summary>
+    [Fact]
+    public async Task Ze_soubeznych_zmen_se_stejnym_starym_heslem_projde_jen_jedna()
+    {
+        var login = SeedMember();
+        var phone = await LoginAsync(login);
+        var passwords = Enumerable.Range(1, 4).Select(i => $"{NewPassword}-{i}").ToArray();
+
+        var responses = await Task.WhenAll(passwords.Select(p => ChangePasswordAsync(phone.Token, p)));
+
+        // 401 for a request that came in only after the change had ended the session.
+        var winner = Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
+        Assert.All(responses.Where(r => r != winner),
+            r => Assert.Contains(r.StatusCode, new[] { HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized }));
+        Assert.Equal(HttpStatusCode.OK, (await TryLoginAsync(login, passwords[Array.IndexOf(responses, winner)])).StatusCode);
+        var renewed = await winner.Content.ReadFromJsonAsync<TokenResponse>();
+        Assert.Equal(HttpStatusCode.OK, await JwtStatusAsync(renewed!.Token));
+    }
+
     [Fact]
     public async Task Admin_zmenou_hesla_jineho_clena_odhlasi_jeho_a_ne_sebe()
     {

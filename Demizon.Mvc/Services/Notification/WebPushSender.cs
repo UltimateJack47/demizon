@@ -17,7 +17,8 @@ public sealed class WebPushSender(
     private readonly VapidSettings _vapid = vapidOptions.Value;
     private readonly WebPushClient _client = new();
 
-    public async Task SendAsync(
+    /// <returns><c>false</c> when the push service did not accept it, the error is logged.</returns>
+    public async Task<bool> SendAsync(
         Dal.Entities.PushSubscription sub, string title, string body, string? url = null)
     {
         try
@@ -32,16 +33,19 @@ public sealed class WebPushSender(
             var subscription = new WebPush.PushSubscription(sub.Endpoint, sub.P256dh, sub.Auth);
             var vapidDetails = new VapidDetails(_vapid.Subject, _vapid.PublicKey, _vapid.PrivateKey);
             await _client.SendNotificationAsync(subscription, payload, vapidDetails);
+            return true;
         }
         catch (WebPushException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Gone
                                            || ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
             logger.LogWarning("Subscription {Endpoint} expired, removing.", sub.Endpoint);
             await subscriptionService.RemoveAsync(sub.MemberId, sub.Endpoint);
+            return false;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Error sending web push to {Endpoint}.", sub.Endpoint);
+            return false;
         }
     }
 }

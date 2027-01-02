@@ -118,23 +118,19 @@ Rozhodnuto 2026-12-29 (Jožka). AC-G1 je bez migrace. AC-G2 a G3 přidávají ne
 ## Odloženo do plánu
 
 - Profilovky členů: samostatná feature, viz `docs/features/profilovky/`.
-- Dvě změny hesla současně se stejným starým heslem projdou obě, platí poslední.
 - Limit 10 přihlášení za minutu platí i pro nové přihlášení po změně hesla na webu. Při překročení je heslo
   změněné, ale člen vidí chybu bez vysvětlení.
 - Odhlášení v mobilu ani pojistka proti krádeži tokenu registraci zařízení pro push neruší, odhlášený telefon tak
   upozornění dál dostává. Změna hesla ji od 2026-12-29 ruší.
-- „Upozornění dostalo N členů“ počítá i webový odběr, kterému se odeslání nepovedlo (`WebPushSender` chybu jen loguje).
 - Admin nemá na webu pole pro heslo jiného člena, AC-E2 je pro tenhle případ splněné jen ve službě.
 
 - Role v mobilu se čtou při přihlášení a startu, nový vůdce uvidí „+“ až po restartu appky.
 - Úprava akce na webu přepíše `Recurrence` a `RecurrenceEndDate`, protože je formulář nenese. Pole jsou
   kandidáti na odstranění.
 - Přechod Flutteru z `package:flutter/material.dart` na `material_ui` (nová závislost).
-- „Dnešek“ podle serveru (UTC) místo Prahy zůstal v `RehearsalsController`, `Rehearsals.razor`, `Public/Events.razor`
-  a `MemberAttendance.razor.cs` (`DateTime.Today`). Vadí jen první hodinu nebo dvě po půlnoci.
 - Když Google jednou selže při mazání akce, událost v kalendáři člena zůstane, `EventWorkflow` ji podruhé nezkouší.
 
-## Kroky H a I (2027-01-02, probíhá)
+## Kroky H a I (2027-01-02, hotovo)
 
 Bez změny schématu, API a závislostí.
 
@@ -146,6 +142,17 @@ stránky `Rehearsals.razor`, `Public/Events.razor`, `MemberAttendance.razor.cs`,
 - **AC-H2** „Dnešek“ se na těchto stránkách a v `RehearsalsController` počítá podle Prahy, ne podle serveru.
 - **AC-H3** Počet členů, kterým upozornění odešlo, nezahrnuje ty, u nichž odeslání do prohlížeče selhalo.
 - **AC-H4** Ze dvou souběžných změn hesla se stejným starým heslem projde jen jedna.
+
+Výsledek H (hotovo 2027-01-02):
+
+- **H1** potvrzeno testem: čtení na novém spojení čekalo 34 s na cizí zápis. `PRAGMA auto_vacuum` se teď posílá jen do
+  prázdné databáze (`page_count` = 0). Databáze s `NONE` potřebuje dál jednorázový `VACUUM` podle `docs/nasazeni.md`.
+- **H2** společný výpočet je `TimeProviderExtensions.GetEnsembleNow`, používá ho i `EventsController` a `RehearsalWorkflow`.
+- **H3** člen se počítá, když push přijala služba aspoň jednoho jeho prohlížeče nebo telefonu. Záznam v `SentNotifications`
+  vzniká dál i po neúspěchu, takže se připomínka neopakuje. Mobil u nich píše, že notifikace
+  nemají zapnuté, nebo odeslání selhalo.
+- **H4** nová `MemberService.ChangePasswordAsync` porovná ověřený hash s uloženým až pod zápisovým zámkem. Druhá změna
+  dostane 400 „Aktuální heslo je nesprávné.“ Web se na současné heslo neptá, jeho změna projde vždy jako dřív.
 
 **I, testy.** Soubory: `Demizon.Tests.E2E/MemberPhotoTests.cs`, infrastruktura E2E, nový zátěžový test, `testing-plan.md`.
 

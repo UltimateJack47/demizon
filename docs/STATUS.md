@@ -1,7 +1,7 @@
 # Stav projektu a plán další práce
 
 > **Živý dokument a vstupní bod.** Průběžně aktualizovat při každé dokončené položce.
-> Založeno: 2026-09-08. Poslední aktualizace: 2026-12-29 (audit proti kódu, sekce H).
+> Založeno: 2026-09-08. Poslední aktualizace: 2027-01-02.
 >
 > Účel: předat kontext další session (Claude / kdokoli) — co je hotové, na co
 > nesahat, co zbývá a v jakém pořadí.
@@ -23,24 +23,18 @@ nekopírují se sem, aby nezastaraly na dvou místech.
 
 ---
 
-## Kde se skončilo (2026-12-30)
+## Kde se skončilo (2027-01-02)
 
 Smazat, až to bude vyřízené.
 
-1. **Lokální `master` není pushnutý:** noty v mobilu a konec upozornění po odhlášení. Push je schválený po zelených testech.
-   Na spojeném stavu prošly Unit 72 a Integration 364, sady Web, E2E a Flutter se nedoběhly. Každá část zvlášť prošla celá.
-2. **Upozornění na iPhonu** (schváleno, nezačato): manifest s `display: standalone` a ikony, dotaz na povolení přímo
-   z klepnutí (dnes jde přes SignalR, takže ho iPhone neukáže), návod v profilu, použitelnost webu z plochy (cesta zpět,
-   výřez). `service-worker.js` ukazuje na neexistující `/favicon.png`. Jen Demizon.Mvc a testy, bez změny API a databáze.
-3. **Složku `Demizon.Maui` smazat**, nikdo ji nepoužívá. Nejdřív z ní převzít ikonu pro Flutter a web.
-4. **Čeká na Jožku:**
+1. **Čeká na Jožku:**
    - adresa `app.demizon.cz` (správce domény přidá jeden DNS záznam), záložně `demizon.obrtlik.cz`;
    - souhlas změřit přes SSH volnou paměť a disk na `jacks-stardust`, kde by appka běžela vedle mru.sk (1 GB RAM, 9 GB disk);
    - souhlas s vlastním podpisovým klíčem místo debug, se stažením APK na webu po přihlášení a s hláškou „je nová verze“
      (přidá do API verzi a stažení).
-5. **Návrh provozu:** zálohy stejným rclone na OneDrive jako mru.sk, jen přidat šifrování. Google bude během roku 2027
+2. **Návrh provozu:** zálohy stejným rclone na OneDrive jako mru.sk, jen přidat šifrování. Google bude během roku 2027
    vyžadovat ověřeného vývojáře i u APK mimo Play: účet zdarma do 50 zařízení, neomezený 25 dolarů.
-6. Na počítači chybí Android SDK, APK tu nejde sestavit.
+3. Na počítači chybí Android SDK, APK tu nejde sestavit.
 
 ---
 
@@ -125,8 +119,7 @@ Podrobný seznam je v [`flutter-prepis/`](features/flutter-prepis/README.md).
 ### Čeká na člověka (Firebase konzole + telefon)
 
 - [x] `flutterfire configure` (Android, 2026-10-29) — iOS až s Macem
-- [ ] Ikony a splash (`flutter_launcher_icons`, `flutter_native_splash`)
-      ze `Demizon.Maui/Resources/AppIcon/` + `demizon_flutter/assets/images/demizon_logo.jpg`
+- [x] Ikona a úvodní obrazovka (2027-01-02), zdroj a skript v `demizon_flutter/tool/app_icon/`. Na telefonu neprohlédnuté.
 - [ ] **Release keystore** — Flutter release se zatím podepisuje debug klíčem;
       pro update přes rozdanou MAUI appku musí být stejný keystore jako MAUI.
       Kde je, není známo.
@@ -138,8 +131,7 @@ Podrobný seznam je v [`flutter-prepis/`](features/flutter-prepis/README.md).
 
 Až tohle pojede:
 
-- [x] `Demizon.Maui` vyřazená z `Demizon.slnx` (2026-10-26). **MAUI se neudržuje**,
-      kontrakty na ni neberou ohled, složka zůstává jen jako historie.
+- [x] `Demizon.Maui` je z repa pryč (2027-01-02), poslední commit se složkou je `c7486aa`.
 - [ ] Offline cache — MAUI ji neměla, není regrese, jen vylepšení k zvážení.
 
 ---
@@ -199,8 +191,7 @@ krátký:
 Podrobnosti, konvence a co která sada hlídá: [`testing-plan.md`](testing-plan.md).
 
 - [x] **Oddělit HTTP testy do `Demizon.Tests.Web`** (2026-12-30). Čistá logika v `Demizon.Tests.Unit` běží 5 s.
-- [ ] **Zátěžový test paměti** obrazového pipeline proti stropu 128 MB. Chce
-      vlastní proces, v testovacím hostu se RSS neizoluje.
+- [x] **Zátěžový test paměti** obrazového pipeline (2027-01-02), `Demizon.Tests.Memory`.
 - [ ] **bUnit** — nízká priorita, E2E pokrývá, proč byl na seznamu. Zbývá pro
       případ izolované komponenty s vnucenými parametry.
 
@@ -268,13 +259,18 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
 - [x] Noty v mobilu (2026-12-30): [`noty`](features/noty/README.md). Na telefonu ověřit spolu s B.
 - [x] Oznámení souboru: zpráva všem, upozornění, seznam a kdo nečetl, web i mobil (2026-12-30):
       [`oznameni`](features/oznameni/README.md). Na telefonu ověřit spolu s B.
-- [ ] Mobil: detail předávky krojů otevřený z notifikace nemá šipku zpět ani taby. Zjištěno čtením kódu, ověřit na telefonu.
-- [ ] E2E `MemberPhotoTests.Admin_nastavi_fotku_jinemu_clenovi` jednou spadl při souběhu tří sad, příčina neznámá. Další běhy prošly.
+- [x] Mobil: z předávky krojů otevřené z notifikace vede cesta zpět (2027-01-02). Na telefonu ověřit spolu s B.
+- [x] Náhodný pád `MemberPhotoTests.Admin_nastavi_fotku_jinemu_clenovi` (2027-01-02): test nečekal na okruh Blazoru.
+- [ ] Ostatní E2E testy převést ze samotného `NetworkIdle` na `OpenAsync`, viz [`testing-plan.md`](testing-plan.md),
+      *Otevírání stránek v E2E*. Zbývá asi 13 tříd.
 - [x] Po odhlášení už na zařízení nic nechodí, web i mobil, a oznámení nechodí externistům (2026-12-30):
       [`notifications.md`](notifications.md).
-- [ ] Upozornění na iPhonu: web přidaný na plochu. Před pilotem (rozhodnuto 2026-12-30).
-- [ ] `PRAGMA auto_vacuum` v `SqliteBusyTimeoutInterceptor` si při otevření spojení bere zápisový zámek, takže při dlouhém
-      zápisu čekají i čtení. Ověřeno v čistém SQLite, v aplikaci ne.
+- [x] Upozornění na iPhonu (2027-01-02): [`upozorneni-iphone`](features/upozorneni-iphone/README.md). Na skutečném iPhonu
+      ověřit po nasazení na HTTPS s platnými VAPID klíči, před pilotem.
+- [x] Serverové opravy (2027-01-02): čtení nečeká na cizí zápis, „dnešek“ podle Prahy, počet doručených upozornění,
+      souběžná změna hesla. [Kroky H a I](features/opravy-z-auditu/README.md#kroky-h-a-i-2027-01-02-hotovo).
+- [ ] Souběžné nahrání velkých obrázků může vyčerpat paměť kontejneru: čtyři PNG po 42 Mpx přidají asi 500 MB, limit je
+      768 MB. Návrh: zpracovávat je po jednom. Před pilotem.
 
 Další nápady bez termínu: odběr kalendáře (.ics), prezenčka, poptávka vystoupení a nábor, kdo co tančí.
 
@@ -288,8 +284,7 @@ Další nápady bez termínu: odběr kalendáře (.ics), prezenčka, poptávka v
    [`nasazeni.md`](nasazeni.md) → *Až budeš nasazovat*. nginx vhost, secrets, seed,
    VAPID, `VACUUM`, cron záloh + vyzkoušená obnova, CI.
 
-Bez telefonu a bez domény je na řadě **H**. Položky v E (oddělit HTTP testy, zátěž paměti,
-bUnit) jsou úklid s nízkou prioritou.
+Bez telefonu a bez domény zbývají otevřené body v **H**. bUnit v E je úklid s nízkou prioritou.
 
 Nezačínej další diskovou optimalizaci ani per-page render mode.
 

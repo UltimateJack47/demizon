@@ -3,6 +3,9 @@
 > **Závazný kontrakt.** Tento soubor si přečti dřív, než napíšeš jakýkoli kód.
 > Cílem je **1:1 přepis** `Demizon.Maui` — stejné obrazovky, stejné chování,
 > stejné texty. Ne redesign.
+>
+> Složka `Demizon.Maui` v repu od 2027-01-02 není. Kde na ni tenhle soubor nebo komentáře v kódu odkazují,
+> najdeš ji v commitu `c7486aa`, třeba `git show c7486aa:Demizon.Maui/AppRoutes.cs`.
 
 ## Zásady
 
