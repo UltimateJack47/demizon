@@ -1,7 +1,10 @@
 ﻿@page "/Events"
+@using Demizon.Common.Configuration
 @using Demizon.Core.Services.Event
+@using Demizon.Mvc.Extensions
 @using Demizon.Mvc.ViewModels
 @using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Options
 
 <PageTitle>@PageService.GetTitle()</PageTitle>
 
@@ -76,14 +79,18 @@ else
 @code {
 
     [Inject] private IEventService EventService { get; set; } = null!;
+    [Inject] private IOptions<GoogleCalendarSettings> CalendarOptions { get; set; } = null!;
+    [Inject] private TimeProvider TimeProvider { get; set; } = null!;
 
     private List<EventViewModel> UpcomingEvents { get; set; } = new();
 
     protected override async Task OnInitializedAsync()
     {
         PageService.SetTitle(Localizer[nameof(DemizonLocales.UpcomingEvents)]);
+        // Event.DateTo is local time.
+        var today = TimeProvider.GetEnsembleNow(CalendarOptions.Value).Date;
         var events = await EventService.GetAll()
-            .Where(x => x.DateTo >= DateTime.Today && x.IsPublic && !x.IsCancelled)
+            .Where(x => x.DateTo >= today && x.IsPublic && !x.IsCancelled)
             .OrderBy(x => x.DateTo)
             .ToListAsync();
         UpcomingEvents = events.Select(x => x.ToViewModel()).ToList();

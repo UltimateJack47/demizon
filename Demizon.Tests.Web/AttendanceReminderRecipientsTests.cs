@@ -1,9 +1,13 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Demizon.Common.Configuration;
 using Demizon.Contracts.Notifications;
 using Demizon.Dal.Entities;
 using Demizon.Mvc.Services.Notification;
+using Demizon.Tests.Web.Fakes;
 using Demizon.Tests.Web.Infrastructure;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -72,9 +76,10 @@ public class AttendanceReminderRecipientsTests : IAsyncLifetime
         await db.SaveChangesAsync();
     }
 
-    private async Task<NotifyMissingAttendanceResponse> NotifyAsync(string url)
+    private async Task<NotifyMissingAttendanceResponse> NotifyAsync(
+        string url, WebApplicationFactory<Program>? factory = null)
     {
-        using var client = _factory.CreateClient();
+        using var client = (factory ?? _factory).CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _factory.MemberToken());
         var response = await client.PostAsync(url, null);
         response.EnsureSuccessStatusCode();
@@ -112,8 +117,8 @@ public class AttendanceReminderRecipientsTests : IAsyncLifetime
         var response = await NotifyAsync($"/api/events/{eventId}/notify-missing-attendance");
 
         Assert.Equal([_factory.MemberId, _memberId], await RemindedAsync(NotificationType.EventManualReminder));
-        // Bez zařízení je jen člen z továrny, vynechaní se nepočítají nikam.
-        Assert.Equal(new NotifyMissingAttendanceResponse(1, 0, 1), response);
+        // Člen z továrny nemá zařízení a druhému odeslání selže, vynechaní se nepočítají nikam.
+        Assert.Equal(new NotifyMissingAttendanceResponse(0, 0, 2), response);
     }
 
     [Fact]
@@ -124,7 +129,7 @@ public class AttendanceReminderRecipientsTests : IAsyncLifetime
         var response = await NotifyAsync($"/api/events/rehearsals/notify-missing-attendance?date={friday:yyyy-MM-dd}");
 
         Assert.Equal([_factory.MemberId, _memberId], await RemindedAsync(NotificationType.EventManualReminder));
-        Assert.Equal(new NotifyMissingAttendanceResponse(1, 0, 1), response);
+        Assert.Equal(new NotifyMissingAttendanceResponse(0, 0, 2), response);
     }
 
     [Fact]
@@ -136,7 +141,34 @@ public class AttendanceReminderRecipientsTests : IAsyncLifetime
 
         var response = await NotifyAsync($"/api/events/{eventId}/notify-missing-attendance");
 
-        Assert.Equal(new NotifyMissingAttendanceResponse(1, 2, 1), response);
+        Assert.Equal(new NotifyMissingAttendanceResponse(0, 2, 2), response);
+    }
+
+    /// <summary>
+    /// Záznam o odeslání vznikne i členovi, kterému odeslání selhalo: plánovač by mu jinak poslal další připomínku.
+    /// </summary>
+    [Fact]
+    public async Task Pocet_upozornenych_nezahrnuje_clena_kteremu_odeslani_selhalo()
+    {
+        await using var browser = await LocalPushReceiver.StartAsync();
+        var keys = WebPush.VapidHelper.GenerateVapidKeys();
+        await using var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.PostConfigure<VapidSettings>(o => (o.PublicKey, o.PrivateKey) = (keys.PublicKey, keys.PrivateKey))));
+        var reached = NewMember("prip-dosazeny");
+        // Jeden funkční odběr stačí, nezáleží na pořadí.
+        reached.PushSubscriptions.Insert(0, browser.NewSubscription("prvni"));
+        await using (var db = _factory.NewContext())
+        {
+            db.Members.Add(reached);
+            await db.SaveChangesAsync();
+        }
+        var eventId = await AddEventAsync(DateTime.Today.AddDays(20).AddHours(18), DateTime.UtcNow);
+
+        var response = await NotifyAsync($"/api/events/{eventId}/notify-missing-attendance", factory);
+
+        Assert.Equal(new NotifyMissingAttendanceResponse(1, 0, 2), response);
+        Assert.Single(browser.Payloads);
+        Assert.Equal([_factory.MemberId, _memberId, reached.Id], await RemindedAsync(NotificationType.EventManualReminder));
     }
 
     // ------------------------------------------------ automatické

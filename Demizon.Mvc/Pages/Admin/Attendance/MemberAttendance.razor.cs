@@ -1,5 +1,6 @@
 using System.Globalization;
 using Demizon.Common;
+using Demizon.Common.Configuration;
 using Demizon.Common.Exceptions;
 using System.Security.Claims;
 using Demizon.Core.Services.Attendance;
@@ -8,6 +9,7 @@ using Demizon.Core.Services.GoogleCalendar;
 using Demizon.Core.Services.Member;
 using Demizon.Core.Services.Rehearsal;
 using Demizon.Dal.Entities;
+using Demizon.Mvc.Extensions;
 using Demizon.Mvc.Pages.Admin.Attendance.Components;
 using Demizon.Mvc.Services.Authentication;
 using Demizon.Mvc.Services.Rehearsal;
@@ -15,6 +17,7 @@ using Demizon.Mvc.ViewModels;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using MudBlazor;
 
 namespace Demizon.Mvc.Pages.Admin.Attendance;
@@ -31,6 +34,8 @@ public partial class MemberAttendance : ComponentBase
     [Inject] private IGoogleCalendarService GoogleCalendarService { get; set; } = null!;
     [Inject] private IRehearsalService RehearsalService { get; set; } = null!;
     [Inject] private RehearsalWorkflow RehearsalWorkflow { get; set; } = null!;
+    [Inject] private IOptions<GoogleCalendarSettings> CalendarOptions { get; set; } = null!;
+    [Inject] private TimeProvider TimeProvider { get; set; } = null!;
     [Inject] private ILogger<MemberAttendance> Logger { get; set; } = null!;
 
     // Aktuálně zobrazený měsíc
@@ -78,7 +83,8 @@ public partial class MemberAttendance : ComponentBase
 
     protected override async Task OnInitializedAsync()
     {
-        CurrentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        var today = TimeProvider.GetEnsembleNow(CalendarOptions.Value);
+        CurrentMonth = new DateTime(today.Year, today.Month, 1);
 
         var authState = await AuthenticationState!;
         var loggedUserLogin = authState.User.Claims.First(x => x.Type == ClaimTypes.Name).Value;

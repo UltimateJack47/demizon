@@ -45,7 +45,7 @@ public class MemberService(DemizonContext demizonContext, ILogger<MemberService>
 
         // The only place that changes a password, so the refresh tokens are revoked and the push registrations
         // removed here, together with it. The cookie and JWT end by themselves, see PasswordFingerprint.
-        await using var transaction = passwordChanged
+        await using var transaction = passwordChanged && DemizonContext.Database.CurrentTransaction is null
             ? await DemizonContext.Database.BeginTransactionAsync()
             : null;
         if (passwordChanged)
@@ -76,6 +76,34 @@ public class MemberService(DemizonContext demizonContext, ILogger<MemberService>
         await DemizonContext.SaveChangesWithRecoveryAsync();
         if (transaction is not null)
             await transaction.CommitAsync();
+    }
+
+    public async Task<Common.Result> ChangePasswordAsync(int id, string verifiedHash, string newHash)
+    {
+        try
+        {
+            // In SQLite the transaction holds the write lock from the start, so nobody changes the hash after the check.
+            await using var transaction = await DemizonContext.Database.BeginTransactionAsync();
+            // Compared here, not in the query: query parameters end up in the log of a Debug build.
+            var storedHash = await DemizonContext.Members.Where(m => m.Id == id).Select(m => m.PasswordHash)
+                .SingleOrDefaultAsync();
+            if (storedHash is null)
+                return Common.Result.NotFound("Člen nebyl nalezen.");
+            if (storedHash != verifiedHash)
+                return Common.Result.Rejected("Aktuální heslo je nesprávné.");
+
+            var member = await GetOneAsync(id);
+            member.PasswordHash = newHash;
+            await UpdateAsync(id, member);
+            await transaction.CommitAsync();
+            return Common.Result.Ok();
+        }
+        catch (Exception ex)
+        {
+            DemizonContext.DiscardPendingChanges();
+            logger.LogError(ex, "Failed to change the password of member {MemberId}.", id);
+            return Common.Result.Fail("Heslo se nepodařilo změnit.");
+        }
     }
 
     public async Task<Common.Result<int>> CreateAsync(Dal.Entities.Member member)

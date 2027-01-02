@@ -78,9 +78,9 @@ public sealed class AttendanceReminderService(
 
         await db.SaveChangesAsync(ct);
 
-        var skippedNoDevices = membersToNotify.Count - actualNotifiedCount;
+        var skippedNotReached = membersToNotify.Count - actualNotifiedCount;
         return NotifyMissingAttendanceResult.Ok(
-            new NotifyMissingAttendanceResponse(actualNotifiedCount, membersWithAttendance.Count, skippedNoDevices));
+            new NotifyMissingAttendanceResponse(actualNotifiedCount, membersWithAttendance.Count, skippedNotReached));
     }
 
     /// <summary>
@@ -141,14 +141,14 @@ public sealed class AttendanceReminderService(
 
         await db.SaveChangesAsync(ct);
 
-        var skippedNoDevices = membersToNotify.Count - actualNotifiedCount;
+        var skippedNotReached = membersToNotify.Count - actualNotifiedCount;
         return NotifyMissingAttendanceResult.Ok(
-            new NotifyMissingAttendanceResponse(actualNotifiedCount, membersWithAttendance.Count, skippedNoDevices));
+            new NotifyMissingAttendanceResponse(actualNotifiedCount, membersWithAttendance.Count, skippedNotReached));
     }
 
     /// <summary>
     /// Web Push + FCM fan-out to a single member.
-    /// Returns <c>true</c> if the member had at least one notification channel (subscription or device token).
+    /// Returns <c>true</c> if at least one browser or device accepted it.
     /// </summary>
     /// <param name="url">Page the web push opens, <c>null</c> = attendance. Mobile navigates by <paramref name="data"/>.</param>
     public async Task<bool> SendToMemberAsync(
@@ -159,8 +159,8 @@ public sealed class AttendanceReminderService(
         var reachedByAny = false;
         foreach (var sub in memberSubs)
         {
-            await webPush.SendAsync(sub, title, body, url);
-            reachedByAny = true;
+            if (await webPush.SendAsync(sub, title, body, url))
+                reachedByAny = true;
         }
 
         var deviceTokens = await db.DeviceTokens
