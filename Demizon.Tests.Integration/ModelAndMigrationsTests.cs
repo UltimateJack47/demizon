@@ -222,6 +222,44 @@ public class ModelAndMigrationsTests : IAsyncDisposable
         Assert.Empty(await db.Database.SqlQueryRaw<string>("SELECT \"table\" AS Value FROM pragma_foreign_key_check").ToListAsync());
     }
 
+    /// <summary>
+    /// Bez přejmenování by duplicitní login shodil start aplikace. Tabulka členů se staví znovu a visí na ní skoro
+    /// všechno, takže se hlídá i to, že docházka a role zůstanou.
+    /// </summary>
+    [Fact]
+    public async Task Migrace_loginu_duplicity_prejmenuje_a_data_clenu_necha()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<DemizonContext>().UseSqlite(connection).Options;
+        await using var db = new DemizonContext(options);
+        var migrator = db.GetService<IMigrator>();
+
+        await migrator.MigrateAsync("RemoveEventRecurrence");
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO Members (Id, Name, Surname, Login, PasswordHash, Gender, IsVisible,
+                                 IsAttendanceVisible, IsDancer, IsMusician, IsExternal, DeletedAt, CostumeQrToken)
+            VALUES (1, 'A', 'Smazana', 'jana', 'x', 'Female', 0, 1, 0, 0, 0, '2026-01-01 00:00:00', NULL),
+                   (2, 'B', 'Aktivni', 'Jana', 'x', 'Female', 0, 1, 1, 0, 0, NULL, 'qr'),
+                   (3, 'C', 'Druha', 'jana', 'x', 'Female', 0, 1, 0, 0, 0, NULL, NULL),
+                   (4, 'D', 'Jiny', 'petr', 'x', 'Male', 0, 1, 0, 0, 0, NULL, NULL);
+            INSERT INTO MemberRoles (MemberId, Role) VALUES (2, 'Admin');
+            INSERT INTO Attendances (Id, Status, Date, MemberId, LastUpdated)
+            VALUES (1, 'Yes', '2026-06-05 00:00:00', 2, '2026-05-01 00:00:00');
+            """);
+
+        await migrator.MigrateAsync();
+
+        var logins = await db.Members.IgnoreQueryFilters().OrderBy(m => m.Id).Select(m => m.Login).ToListAsync();
+        Assert.Equal(["jana-1", "Jana", "jana-3", "petr"], logins);
+        var kept = await db.Members.Include(m => m.Roles).SingleAsync(m => m.Login == "JANA");
+        Assert.Equal(("Aktivni", "qr", true), (kept.Surname, kept.CostumeQrToken, kept.IsDancer));
+        Assert.Equal(UserRole.Admin, Assert.Single(kept.Roles).Role);
+        Assert.Equal(2, (await db.Attendances.SingleAsync()).MemberId);
+        Assert.Empty(await db.Database.SqlQueryRaw<string>("SELECT \"table\" AS Value FROM pragma_foreign_key_check").ToListAsync());
+        await Assert.ThrowsAsync<SqliteException>(() => db.Database.ExecuteSqlRawAsync("UPDATE Members SET Login = 'PETR' WHERE Id = 3"));
+    }
+
     /// <summary>Přibude jen tabulka programu: ostatní tabulky mají stejnou definici i stejné řádky.</summary>
     [Fact]
     public async Task Migrace_programu_prida_jen_svoji_tabulku_a_data_necha()

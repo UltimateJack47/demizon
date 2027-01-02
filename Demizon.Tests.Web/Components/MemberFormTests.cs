@@ -141,6 +141,37 @@ public class MemberFormTests : DialogTestBase
         Assert.Equal(2, await MemberCountAsync());
     }
 
+    [Fact]
+    public async Task Obsazeny_login_noveho_clena_nezalozi()
+    {
+        var dialog = await OpenAsync(null);
+        await FillNewMemberAsync(NewPassword, NewPassword);
+        await TypeAsync("Login", "Jana");
+
+        await ClickAsync("Vytvořit");
+
+        AssertStaysOpen(dialog);
+        Assert.Contains("už je obsazený", Assert.Single(Snackbars));
+        Assert.Equal(2, await MemberCountAsync());
+    }
+
+    [Fact]
+    public async Task Obsazeny_login_pri_uprave_neulozi_role_ani_nic_jineho()
+    {
+        var dialog = await OpenAsync(_memberId);
+        await TypeAsync("Příjmení", "Změněná");
+        await TypeAsync("Login", "ADMIN");
+        await CheckAsync("Vůdce souboru", true);
+
+        await ClickAsync("Upravit");
+
+        AssertStaysOpen(dialog);
+        Assert.Contains("už je obsazený", Assert.Single(Snackbars));
+        var stored = await StoredAsync("jana");
+        Assert.Equal("Testová", stored.Surname);
+        Assert.Empty(stored.Roles);
+    }
+
     // ------------------------------------------------------ externista
 
     [Fact]

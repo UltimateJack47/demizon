@@ -14,7 +14,7 @@
 
 | | Stav |
 |---|---|
-| Testy | **1296** — 72 unit + 570 web + 378 integration + 276 E2E; paměť 5, Flutter 356 (2027-01-02 zelené) |
+| Testy | **1305** — 72 unit + 572 web + 385 integration + 276 E2E; paměť 5, Flutter 356 (2027-01-02 zelené) |
 | CI | [`test.yml`](../.github/workflows/test.yml) — čtyři úlohy: `Demizon.Backend.slnf`, `Demizon.Tests.Memory`, `Demizon.E2E.slnf` a Flutter |
 | Docker image | 30 MB publish payload, 190 MB image (`aspnet:10.0-alpine` + ICU + tzdata, stejný base jako mru.sk) |
 
@@ -262,8 +262,8 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
 - [x] Náhodný pád `MemberPhotoTests.Admin_nastavi_fotku_jinemu_clenovi` (2027-01-02): test nečekal na okruh Blazoru.
 - [x] Všechny E2E testy čekají na okruh Blazoru a poznají nepovedené přihlášení (2027-01-02):
       [`testing-plan.md`](testing-plan.md), *Otevírání stránek v E2E*.
-- [ ] Dva členové můžou mít stejný login a druhý se pak nepřihlásí. Chce to odmítnutí ve službě a unikátní index
-      (migrace). Před pilotem.
+- [x] Login je jedinečný bez ohledu na velikost písmen, i proti smazaným členům (2027-01-02). Přihlášení velikost
+      písmen taky nerozlišuje. Migrace `UniqueMemberLogin` duplicitám připojí číslo člena (`jana-3`).
 - [x] Po odhlášení už na zařízení nic nechodí, web i mobil, a oznámení nechodí externistům (2026-12-30):
       [`notifications.md`](notifications.md).
 - [x] Upozornění na iPhonu (2027-01-02): [`upozorneni-iphone`](features/upozorneni-iphone/README.md). Na skutečném iPhonu

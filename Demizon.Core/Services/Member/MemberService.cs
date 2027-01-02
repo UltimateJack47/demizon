@@ -106,10 +106,23 @@ public class MemberService(DemizonContext demizonContext, ILogger<MemberService>
         }
     }
 
+    public async Task<Common.Result> CheckLoginAsync(string login, int? memberId = null)
+    {
+        var taken = await DemizonContext.Members.IgnoreQueryFilters()
+            .AnyAsync(m => m.Login == login && m.Id != memberId);
+        return taken
+            ? Common.Result.Rejected($"Login „{login}“ už je obsazený, třeba i bývalým členem. Zvol jiný.")
+            : Common.Result.Ok();
+    }
+
     public async Task<Common.Result<int>> CreateAsync(Dal.Entities.Member member)
     {
         try
         {
+            var login = await CheckLoginAsync(member.Login);
+            if (!login.IsSuccess)
+                return Common.Result<int>.Fail(login.Error!, login.ErrorKind);
+
             await DemizonContext.AddAsync(member);
             await DemizonContext.SaveChangesAsync();
             return Common.Result<int>.Ok(member.Id);

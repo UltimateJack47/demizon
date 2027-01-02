@@ -101,6 +101,55 @@ public class MemberServiceTests : IAsyncDisposable
         await Assert.ThrowsAsync<EntityNotFoundException>(() => CreateService(db).GetOneAsync(12345));
     }
 
+    [Theory]
+    [InlineData("jana", false)]
+    [InlineData("JANA", false)]
+    [InlineData("jana", true)]
+    public async Task Obsazeny_login_noveho_clena_odmitne_i_kdyz_patri_smazanemu(string login, bool deleted)
+    {
+        await using var db = _fixture.NewContext();
+        var service = CreateService(db);
+        var jana = await TestData.SeedMemberAsync(db, "jana");
+        if (deleted)
+            ResultAssert.Ok(await service.DeleteAsync(jana.Id));
+
+        ResultAssert.Failed(await service.CreateAsync(TestData.Member(login: login)), ResultErrorKind.Rejected);
+
+        await using var verify = _fixture.NewContext();
+        Assert.Equal(1, await verify.Members.IgnoreQueryFilters().CountAsync());
+    }
+
+    [Fact]
+    public async Task Vlastni_login_pri_uprave_nevadi_cizi_ano()
+    {
+        await using var db = _fixture.NewContext();
+        var jana = await TestData.SeedMemberAsync(db, "jana");
+        await TestData.SeedMemberAsync(db, "petr");
+
+        ResultAssert.Ok(await CreateService(db).CheckLoginAsync("Jana", jana.Id));
+        ResultAssert.Failed(await CreateService(db).CheckLoginAsync("Petr", jana.Id), ResultErrorKind.Rejected);
+    }
+
+    /// <summary>Dva formuláře odeslané naráz projdou kontrolou oba, rozhodne index.</summary>
+    [Fact]
+    public async Task Stejny_login_neulozi_ani_databaze()
+    {
+        await using var db = _fixture.NewContext();
+        await TestData.SeedMemberAsync(db, "jana");
+        db.Members.Add(TestData.Member(login: "Jana"));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task GetOneByLogin_nerozlisuje_velikost_pismen()
+    {
+        await using var db = _fixture.NewContext();
+        await TestData.SeedMemberAsync(db, "jana");
+
+        Assert.Equal("jana", CreateService(db).GetOneByLogin("Jana")?.Login);
+    }
+
     [Fact]
     public async Task GetOneByLogin_najde_clena_podle_loginu()
     {

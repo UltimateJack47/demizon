@@ -53,7 +53,9 @@ public class DemizonContext(DbContextOptions options) : DbContext(options)
             b.HasKey(x => x.Id);
             b.Property(s => s.Name).HasMaxLength(100).IsRequired();
             b.Property(m => m.Surname).HasMaxLength(100).IsRequired();
-            b.Property(s => s.Login).HasMaxLength(100).IsRequired();
+            // Letter case does not matter, neither for the index nor when signing in. NOCASE knows only ASCII letters.
+            b.Property(s => s.Login).HasMaxLength(100).UseCollation("NOCASE").IsRequired();
+            b.HasIndex(s => s.Login).IsUnique();
             b.Property(s => s.Email).HasMaxLength(100);
             b.Property(s => s.PasswordHash).HasMaxLength(150);
             b.Property(m => m.IsVisible).IsRequired();

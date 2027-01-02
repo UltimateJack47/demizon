@@ -803,7 +803,8 @@ namespace Demizon.Dal.Migrations
                     b.Property<string>("Login")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<DateTime?>("MemberSince")
                         .HasColumnType("TEXT");
@@ -826,6 +827,9 @@ namespace Demizon.Dal.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CostumeQrToken")
+                        .IsUnique();
+
+                    b.HasIndex("Login")
                         .IsUnique();
 
                     b.ToTable("Members");

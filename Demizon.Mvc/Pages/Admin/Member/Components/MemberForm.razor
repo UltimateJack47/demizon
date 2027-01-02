@@ -208,6 +208,14 @@
 
             if (IsUpdate)
             {
+                // Před rolemi i ostatními poli, odmítnutí nesmí nechat nic uložené.
+                var login = await MemberService.CheckLoginAsync(Model.Login, Model.Id);
+                if (!login.IsSuccess)
+                {
+                    Snackbar.Add(login.Error ?? "Login je obsazený.", Severity.Error);
+                    return;
+                }
+
                 // Role napřed: odmítnutí (poslední admin) je běžný stav a nesmí nechat
                 // ostatní pole uložená, zatímco formulář hlásí, že se úprava nepovedla.
                 if (LoggedUser.IsAdmin)
