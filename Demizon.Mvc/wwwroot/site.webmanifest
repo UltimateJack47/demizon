@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Demižón",
+  "short_name": "Demižón",
+  "lang": "cs",
+  "start_url": "/Admin/MemberAttendance/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FEFBF5",
+  "theme_color": "#9A7450",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
