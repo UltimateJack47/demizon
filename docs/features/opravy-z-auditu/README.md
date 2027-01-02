@@ -164,7 +164,7 @@ Výsledek H (hotovo 2027-01-02):
   všechny třídy E2E. Viz [`testing-plan.md`](../../testing-plan.md), *Otevírání stránek v E2E*.
 - **AC-I2** Zátěžový test zpracování obrázků ve vlastním procesu změří paměť proti stropu 128 MB. V rychlé bráně neběží.
   **Hotovo:** `Demizon.Tests.Memory`, v CI vlastní úloha. Strop platí pro jeden buffer, ne pro proces: jedna fotka
-  24 Mpx 82 MB, čtyři naráz 152 MB, čtyři PNG po 42 Mpx 554 MB. Souběh nahrání aplikace neomezuje, viz
+  24 Mpx 82 MB, čtyři naráz 152 MB, čtyři PNG po 42 Mpx 554 MB. Od téhož dne se obrázky zpracovávají po jednom, viz
   [`testing-plan.md`](../../testing-plan.md), *Paměť zpracování fotek*.
 
 ## Výsledek

@@ -74,7 +74,7 @@ else
         <RowTemplate>
             <MudTd DataLabel="Člen">@context.FullName</MudTd>
             <MudTd DataLabel="Zkoušky" Style="text-align:center">@context.AttendedRehearsals / @context.TotalRehearsals</MudTd>
-            <MudTd>
+            <MudTd DataLabel="Docházka ze zkoušek">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     <MudProgressLinear Value="@context.RehearsalRate" Color="@GetColor(context.RehearsalRate)"
                                        Style="width:100px; height:8px; border-radius:4px;"/>
@@ -82,7 +82,7 @@ else
                 </MudStack>
             </MudTd>
             <MudTd DataLabel="Akce" Style="text-align:center">@context.AttendedActions / @context.TotalActions</MudTd>
-            <MudTd>
+            <MudTd DataLabel="Docházka z akcí">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     <MudProgressLinear Value="@context.ActionRate" Color="@GetColor(context.ActionRate)"
                                        Style="width:100px; height:8px; border-radius:4px;"/>

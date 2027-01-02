@@ -260,8 +260,10 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
       [`oznameni`](features/oznameni/README.md). Na telefonu ověřit spolu s B.
 - [x] Mobil: z předávky krojů otevřené z notifikace vede cesta zpět (2027-01-02). Na telefonu ověřit spolu s B.
 - [x] Náhodný pád `MemberPhotoTests.Admin_nastavi_fotku_jinemu_clenovi` (2027-01-02): test nečekal na okruh Blazoru.
-- [ ] Ostatní E2E testy převést ze samotného `NetworkIdle` na `OpenAsync`, viz [`testing-plan.md`](testing-plan.md),
-      *Otevírání stránek v E2E*. Zbývá asi 13 tříd.
+- [x] Všechny E2E testy čekají na okruh Blazoru a poznají nepovedené přihlášení (2027-01-02):
+      [`testing-plan.md`](testing-plan.md), *Otevírání stránek v E2E*.
+- [ ] Dva členové můžou mít stejný login a druhý se pak nepřihlásí. Chce to odmítnutí ve službě a unikátní index
+      (migrace). Před pilotem.
 - [x] Po odhlášení už na zařízení nic nechodí, web i mobil, a oznámení nechodí externistům (2026-12-30):
       [`notifications.md`](notifications.md).
 - [x] Upozornění na iPhonu (2027-01-02): [`upozorneni-iphone`](features/upozorneni-iphone/README.md). Na skutečném iPhonu
