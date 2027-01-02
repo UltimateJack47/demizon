@@ -5,7 +5,7 @@
     <PageTitle>Zásady ochrany osobních údajů – FS Demižón</PageTitle>
 
     <MudText Typo="Typo.h4" Class="mb-1">Zásady ochrany osobních údajů</MudText>
-    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-6">Naposledy aktualizováno: 28. dubna 2026</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-6">Naposledy aktualizováno: 2. ledna 2027</MudText>
 
     <MudStack Spacing="4">
         <MudCard Elevation="1"><MudCardContent>
@@ -24,10 +24,14 @@
             <MudList T="string" Dense="true">
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Jméno a příjmení</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">E-mailová adresa</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Pohlaví a datum narození (datum volitelně)</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Profilová fotografie (volitelně)</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Záznamy o docházce na zkoušky a akce</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Půjčené kroje a jejich předávání</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Token zařízení pro push notifikace (volitelně)</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">OAuth token pro Google Calendar (volitelně, pouze při aktivním propojení)</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Historie změn v aplikaci (kdo, kdy a co změnil)</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Záznam činnosti ve zkušebním provozu (viz bod 4)</MudListItem>
             </MudList>
         </MudCardContent></MudCard>
 
@@ -39,11 +43,38 @@
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight"><strong>Docházka</strong> – evidování přítomnosti na zkouškách a akcích.</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight"><strong>Notifikace</strong> – zasílání upozornění na akce a zkoušky (pouze se souhlasem).</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight"><strong>Google Calendar</strong> – synchronizace akcí do osobního kalendáře (pouze při aktivním propojení).</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight"><strong>Hledání chyb</strong> – záznam činnosti ve zkušebním provozu (viz bod 4).</MudListItem>
             </MudList>
         </MudCardContent></MudCard>
 
         <MudCard Elevation="1"><MudCardContent>
-            <MudText Typo="Typo.h6" Class="mb-2">4. Integrace s Google Calendar</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">4. Záznam činnosti ve zkušebním provozu</MudText>
+            <MudText Typo="Typo.body1" Class="mb-2">
+                Aplikaci teď zkoušíme v užším kruhu členů. Abychom dokázali dohledat a opravit chyby, zaznamenáváme
+                u přihlášených členů:
+            </MudText>
+            <MudList T="string" Dense="true">
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">které stránky a obrazovky otevřeli a na co na webu klikli</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">jaké hlášky a chyby se jim zobrazily</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">jaké požadavky aplikace poslala na server a jak dopadly</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">čas, typ prohlížeče nebo telefonu a verzi aplikace</MudListItem>
+            </MudList>
+            <MudText Typo="Typo.body1" Class="mt-2">
+                Hesla, obsah vyplněných polí ani IP adresu do záznamu cíleně neukládáme. U nepřihlášených návštěvníků
+                zaznamenáváme jen chyby, bez jména.
+            </MudText>
+            <MudText Typo="Typo.body1" Class="mt-2">
+                Záznam vidí jen správci aplikace a slouží pouze k hledání chyb a zlepšování aplikace. Nehodnotíme podle něj členy.
+                Právním základem je náš oprávněný zájem na funkční a bezpečné aplikaci. Proti záznamu můžete vznést námitku na
+                <MudLink Href="mailto:fs.demizon@gmail.com" Color="Color.Primary">fs.demizon@gmail.com</MudLink>.
+            </MudText>
+            <MudText Typo="Typo.body1" Class="mt-2">
+                Po 30 dnech se záznamy z aplikace automaticky mažou. V šifrovaných zálohách mohou zůstat nejdéle 15 měsíců.
+            </MudText>
+        </MudCardContent></MudCard>
+
+        <MudCard Elevation="1"><MudCardContent>
+            <MudText Typo="Typo.h6" Class="mb-2">5. Integrace s Google Calendar</MudText>
             <MudText Typo="Typo.body1" Class="mb-2">Pokud propojíte svůj účet s Google Calendar, naše aplikace:</MudText>
             <MudList T="string" Dense="true">
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Uloží OAuth refresh token potřebný pro přístup ke kalendáři.</MudListItem>
@@ -57,7 +88,7 @@
         </MudCardContent></MudCard>
 
         <MudCard Elevation="1"><MudCardContent>
-            <MudText Typo="Typo.h6" Class="mb-2">5. Sdílení údajů s třetími stranami</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">6. Sdílení údajů s třetími stranami</MudText>
             <MudText Typo="Typo.body1" Class="mb-2">Vaše údaje neprodáváme ani neposkytujeme třetím stranám za komerčním účelem. Sdílíme je pouze v rozsahu nezbytném pro provoz:</MudText>
             <MudList T="string" Dense="true">
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">
@@ -67,11 +98,13 @@
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">
                     <strong>Google Firebase (FCM)</strong> – pro doručování push notifikací (pouze token zařízení).
                 </MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight"><strong>Scaleway</strong> – server, na kterém aplikace běží.</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight"><strong>Microsoft OneDrive</strong> – šifrované zálohy.</MudListItem>
             </MudList>
         </MudCardContent></MudCard>
 
         <MudCard Elevation="1"><MudCardContent>
-            <MudText Typo="Typo.h6" Class="mb-2">6. Zabezpečení</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">7. Zabezpečení</MudText>
             <MudText Typo="Typo.body1">
                 Data jsou uložena v zabezpečené databázi. Přístup k aplikaci je chráněn přihlášením.
                 Přístup do administrátorské části mají pouze oprávnění členové. Přenos probíhá šifrovaně přes HTTPS.
@@ -79,7 +112,7 @@
         </MudCardContent></MudCard>
 
         <MudCard Elevation="1"><MudCardContent>
-            <MudText Typo="Typo.h6" Class="mb-2">7. Vaše práva (GDPR)</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">8. Vaše práva (GDPR)</MudText>
             <MudText Typo="Typo.body1" Class="mb-2">Máte právo:</MudText>
             <MudList T="string" Dense="true">
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">na přístup ke svým osobním údajům</MudListItem>
@@ -94,15 +127,16 @@
         </MudCardContent></MudCard>
 
         <MudCard Elevation="1"><MudCardContent>
-            <MudText Typo="Typo.h6" Class="mb-2">8. Doba uchování údajů</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">9. Doba uchování údajů</MudText>
             <MudText Typo="Typo.body1">
                 Údaje uchováváme po dobu aktivního členství. Po ukončení členství jsou na žádost anonymizovány nebo smazány.
                 OAuth tokeny pro Google Calendar jsou smazány ihned po odpojení integrace.
+                Záznam činnosti mažeme po 30 dnech a historii změn po 90 dnech. V zálohách mohou údaje zůstat nejdéle 15 měsíců.
             </MudText>
         </MudCardContent></MudCard>
 
         <MudCard Elevation="1"><MudCardContent>
-            <MudText Typo="Typo.h6" Class="mb-2">9. Změny těchto zásad</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">10. Změny těchto zásad</MudText>
             <MudText Typo="Typo.body1">
                 Tyto zásady můžeme příležitostně aktualizovat. O podstatných změnách informujeme prostřednictvím aplikace.
                 Datum aktualizace je uvedeno v záhlaví stránky.
@@ -115,7 +149,7 @@ else
     <PageTitle>Privacy Policy – FS Demižón</PageTitle>
 
     <MudText Typo="Typo.h4" Class="mb-1">Privacy Policy</MudText>
-    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-6">Last updated: April 28, 2026</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-6">Last updated: January 2, 2027</MudText>
 
     <MudStack Spacing="4">
         <MudCard Elevation="1"><MudCardContent>
@@ -134,10 +168,14 @@ else
             <MudList T="string" Dense="true">
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Full name</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Email address</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Gender and date of birth (date optional)</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Profile photo (optional)</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Attendance records for rehearsals and events</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Borrowed costumes and their handovers</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Device push notification token (optional)</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Google Calendar OAuth token (optional, only when you connect the integration)</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">History of changes in the application (who changed what and when)</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Activity record during the trial (see section 4)</MudListItem>
             </MudList>
         </MudCardContent></MudCard>
 
@@ -149,11 +187,40 @@ else
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight"><strong>Attendance</strong> – recording presence at rehearsals and events.</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight"><strong>Notifications</strong> – sending reminders about upcoming events (with your consent).</MudListItem>
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight"><strong>Google Calendar</strong> – syncing events to your personal calendar (only when you activate the integration).</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight"><strong>Finding errors</strong> – the activity record during the trial (see section 4).</MudListItem>
             </MudList>
         </MudCardContent></MudCard>
 
         <MudCard Elevation="1"><MudCardContent>
-            <MudText Typo="Typo.h6" Class="mb-2">4. Google Calendar Integration</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">4. Activity Record During the Trial</MudText>
+            <MudText Typo="Typo.body1" Class="mb-2">
+                We are currently testing the application with a small group of members. To be able to trace and fix errors,
+                we record the following about signed-in members:
+            </MudText>
+            <MudList T="string" Dense="true">
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">which pages and screens they opened and what they clicked on the website</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">which messages and errors they were shown</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">which requests the application sent to the server and how they ended</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight">the time, the type of browser or phone and the version of the application</MudListItem>
+            </MudList>
+            <MudText Typo="Typo.body1" Class="mt-2">
+                We do not intentionally store passwords, the content of form fields or IP addresses in this record. For visitors
+                who are not signed in we record errors only, without a name.
+            </MudText>
+            <MudText Typo="Typo.body1" Class="mt-2">
+                Only the administrators of the application can see the record, and it is used solely to find errors and improve
+                the application. We do not evaluate members by it. The legal basis is our legitimate interest in a working and
+                secure application. You may object to the record at
+                <MudLink Href="mailto:fs.demizon@gmail.com" Color="Color.Primary">fs.demizon@gmail.com</MudLink>.
+            </MudText>
+            <MudText Typo="Typo.body1" Class="mt-2">
+                Records are deleted from the application automatically after 30 days. They may remain in encrypted backups for
+                up to 15 months.
+            </MudText>
+        </MudCardContent></MudCard>
+
+        <MudCard Elevation="1"><MudCardContent>
+            <MudText Typo="Typo.h6" Class="mb-2">5. Google Calendar Integration</MudText>
             <MudText Typo="Typo.body1" Class="mb-2">If you choose to connect your Google Calendar, our application will:</MudText>
             <MudList T="string" Dense="true">
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">Store an OAuth refresh token required to access your calendar.</MudListItem>
@@ -167,7 +234,7 @@ else
         </MudCardContent></MudCard>
 
         <MudCard Elevation="1"><MudCardContent>
-            <MudText Typo="Typo.h6" Class="mb-2">5. Third-Party Sharing</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">6. Third-Party Sharing</MudText>
             <MudText Typo="Typo.body1" Class="mb-2">We do not sell or share your data with third parties for commercial purposes. Data is shared only as necessary to operate the service:</MudText>
             <MudList T="string" Dense="true">
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">
@@ -177,11 +244,13 @@ else
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">
                     <strong>Google Firebase (FCM)</strong> – for delivering push notifications to mobile devices (device token only).
                 </MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight"><strong>Scaleway</strong> – the server the application runs on.</MudListItem>
+                <MudListItem Icon="@Icons.Material.Filled.ChevronRight"><strong>Microsoft OneDrive</strong> – encrypted backups.</MudListItem>
             </MudList>
         </MudCardContent></MudCard>
 
         <MudCard Elevation="1"><MudCardContent>
-            <MudText Typo="Typo.h6" Class="mb-2">6. Data Security</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">7. Data Security</MudText>
             <MudText Typo="Typo.body1">
                 All data is stored in a secured database. Access to the application is protected by authentication.
                 Administrative access is restricted to authorised ensemble members. All data in transit is encrypted via HTTPS.
@@ -189,7 +258,7 @@ else
         </MudCardContent></MudCard>
 
         <MudCard Elevation="1"><MudCardContent>
-            <MudText Typo="Typo.h6" Class="mb-2">7. Your Rights (GDPR)</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">8. Your Rights (GDPR)</MudText>
             <MudText Typo="Typo.body1" Class="mb-2">You have the right to:</MudText>
             <MudList T="string" Dense="true">
                 <MudListItem Icon="@Icons.Material.Filled.ChevronRight">access your personal data</MudListItem>
@@ -204,16 +273,18 @@ else
         </MudCardContent></MudCard>
 
         <MudCard Elevation="1"><MudCardContent>
-            <MudText Typo="Typo.h6" Class="mb-2">8. Data Retention</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">9. Data Retention</MudText>
             <MudText Typo="Typo.body1">
                 We retain personal data for the duration of active membership. Upon leaving the ensemble, data is
                 anonymised or deleted upon request. Google Calendar OAuth tokens are deleted immediately upon disconnecting
                 the integration.
+                The activity record is deleted after 30 days and the history of changes after 90 days. Data may remain in
+                backups for up to 15 months.
             </MudText>
         </MudCardContent></MudCard>
 
         <MudCard Elevation="1"><MudCardContent>
-            <MudText Typo="Typo.h6" Class="mb-2">9. Changes to This Policy</MudText>
+            <MudText Typo="Typo.h6" Class="mb-2">10. Changes to This Policy</MudText>
             <MudText Typo="Typo.body1">
                 We may update this Privacy Policy from time to time. Members will be notified of material changes through
                 the application. The date of the latest update is shown at the top of this page.

@@ -65,6 +65,10 @@ zbytek do `Client`. Bez hlavičky je v `Client` prohlížeč z `User-Agent`.
 - Stránka `/Error` ukáže kód. Lišta po pádu okruhu ukáže česky, co se stalo, a kód okruhu, podle kterého jdou záznamy najít.
   Kód je v liště už z načtení stránky (`_Host` ho předá okruhu), takže funguje i při pádu hned po otevření.
 
+- Stránka `/Privacy-Policy` česky i anglicky říká, co se zaznamenává, proč a jak dlouho (schváleno Jožkou 2027-01-02). Kdo změní,
+  co se ukládá nebo na jak dlouho, mění i ji. Lhůty hlídá `PrivacyPolicyTests`. V měsíčních zálohách záznamy přežívají
+  400 dní, proto stránka slibuje nejdéle 15 měsíců. Po konci pilotu se sekce smaže nebo přepíše.
+
 ## Admin stránka `/Admin/Activity`
 
 Jen role Admin, odkaz v admin menu. Filtr: člen, od–do, jen chyby, kód chyby nebo okruhu. Nejnovější nahoře, po stránkách,
