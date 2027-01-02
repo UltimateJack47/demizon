@@ -20,7 +20,7 @@
                               Variant="Variant.Outlined" Margin="Margin.Dense"/>
             </MudItem>
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="Model.Surname" T="string" Label="Příjmení"
+                <MudTextField @bind-Value="Model.Surname" T="string" Label="Příjmení" Required="true" RequiredError="Příjmení je povinné!"
                               Variant="Variant.Outlined" Margin="Margin.Dense"/>
             </MudItem>
             @if (!Model.IsExternal)

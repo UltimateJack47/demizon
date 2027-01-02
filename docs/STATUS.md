@@ -192,7 +192,7 @@ Podrobnosti, konvence a co která sada hlídá: [`testing-plan.md`](testing-plan
 
 - [x] **Oddělit HTTP testy do `Demizon.Tests.Web`** (2026-12-30). Čistá logika v `Demizon.Tests.Unit` běží 5 s.
 - [x] **Zátěžový test paměti** obrazového pipeline (2027-01-02), `Demizon.Tests.Memory`.
-- [x] **bUnit** (2027-01-02): 28 testů dialogů bez prohlížeče, `Demizon.Tests.Web/Components`.
+- [x] **bUnit** (2027-01-02): 39 testů dialogů včetně formuláře člena, bez prohlížeče, `Demizon.Tests.Web/Components`.
 
 ---
 

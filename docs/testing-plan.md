@@ -25,7 +25,7 @@ neprosakování hashů do auditu a jednorázovost refresh tokenů.
 | Projekt | Co testuje | Rychlost |
 |---|---|---|
 | `Demizon.Tests.Unit` | Čistá logika bez webového hostu — obrazový pipeline, `Result`, JWT, rozvrh zkoušek, registrace služeb | ~5 s / 72 testů |
-| `Demizon.Tests.Web` | Vše, co potřebuje `Demizon.Mvc`: HTTP přes `WebApplicationFactory` (přihlášení, práva, limity, kalendář, upozornění), mapování na DTO, kontrakt docházky, logika stránek a dialogy přes bUnit (`Components/`) | ~2 min / 559 testů |
+| `Demizon.Tests.Web` | Vše, co potřebuje `Demizon.Mvc`: HTTP přes `WebApplicationFactory` (přihlášení, práva, limity, kalendář, upozornění), mapování na DTO, kontrakt docházky, logika stránek a dialogy přes bUnit (`Components/`) | ~2 min / 570 testů |
 | `Demizon.Tests.Integration` | Chování nad **skutečnou SQLite** — služby, interceptory, EF model, migrace, soft delete napříč relacemi, kontrakt „služba nevyhodí výjimku“ | ~3 s / 169 testů |
 | `Demizon.Tests.E2E` | Skutečný prohlížeč nad **běžící aplikací** — cookie přihlášení, Blazor okruh, layout MudBlazoru, validace dialogových formulářů | ~85 s / 53 testů |
 | `Demizon.Tests.Memory` | Špička paměti při zpracování fotek, měřená na samostatném procesu. Není v žádném `.slnf`, spouští se zvlášť | ~10 s / 5 testů |
@@ -422,12 +422,12 @@ verze .NET přejmenovala, spadnou všechny testy naráz na čekání v `E2ETestB
 
 ### Dialogy bez prohlížeče
 
-`Demizon.Tests.Web/Components` vykreslí dialog přes skutečný `MudDialogProvider`, bez serveru a databáze; 28 testů
-trvá vteřinu. Patří sem větve formulářů, které by v E2E stály celý průchod aplikací: posun srazu s akcí, konec před
+`Demizon.Tests.Web/Components` vykreslí dialog přes skutečný `MudDialogProvider`, bez serveru; 39 testů trvá
+pár vteřin. Patří sem větve formulářů, které by v E2E stály celý průchod aplikací: posun srazu s akcí, konec před
 začátkem, akce bez času, docházka bez odpovědi, hledání tance bez háčků, počet kusů jen u šarže. Nový test dědí
 z `DialogTestBase`. Hodnotu pickeru, přepínače nebo výběru mění přes jeho `…Changed`, což je totéž, co po výběru
-uživatele udělá komponenta. Vzhled, JavaScript a to, jestli jde na pole kliknout, hlídá dál jen E2E. Formuláře, které
-samy ukládají (`MemberForm`), tu nejsou, potřebovaly by službu s databází.
+uživatele udělá komponenta. Vzhled, JavaScript a to, jestli jde na pole kliknout, hlídá dál jen E2E. Formulář člena
+ukládá sám, proto `MemberFormTests` jedou nad skutečnou `MemberService` a SQLite v paměti a kontrolují i uložená data.
 
 ### Paměť zpracování fotek
 

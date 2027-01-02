@@ -18,7 +18,7 @@ public abstract class DialogTestBase : IAsyncLifetime
     private readonly BunitContext _context = new();
     private IRenderedComponent<MudDialogProvider> _provider = null!;
 
-    public Task InitializeAsync()
+    public virtual Task InitializeAsync()
     {
         // The web runs in Czech, the formats of dates and numbers depend on it.
         CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = new CultureInfo("cs-CZ");
@@ -27,12 +27,23 @@ public abstract class DialogTestBase : IAsyncLifetime
         // Injected into every component by _Imports.razor.
         _context.Services.AddLocalization();
         _context.Services.AddScoped<PageService>();
+        ConfigureServices(_context.Services);
         _context.Render<MudPopoverProvider>();
         _provider = _context.Render<MudDialogProvider>();
         return Task.CompletedTask;
     }
 
-    public async Task DisposeAsync() => await _context.DisposeAsync();
+    public virtual async Task DisposeAsync() => await _context.DisposeAsync();
+
+    /// <summary>Služby, které si dialog vkládá sám.</summary>
+    protected virtual void ConfigureServices(IServiceCollection services)
+    {
+    }
+
+    protected BunitJSInterop JSInterop => _context.JSInterop;
+
+    protected IEnumerable<string?> Snackbars =>
+        _context.Services.GetRequiredService<ISnackbar>().ShownSnackbars.Select(s => s.Message);
 
     protected async Task<IDialogReference> OpenAsync<TDialog>(DialogParameters<TDialog> parameters)
         where TDialog : IComponent
@@ -63,6 +74,15 @@ public abstract class DialogTestBase : IAsyncLifetime
     /// <summary>Totéž, co komponenta udělá po výběru uživatele.</summary>
     protected Task ChangeAsync<T>(EventCallback<T> changed, T value) =>
         _provider.InvokeAsync(() => changed.InvokeAsync(value));
+
+    /// <summary>Napíše do textového pole a opustí ho.</summary>
+    protected Task TypeAsync(string label, string? value) =>
+        Component<MudTextField<string>>(f => f.Label == label).Find("input").ChangeAsync(new() { Value = value });
+
+    protected Task CheckAsync(string label, bool value) =>
+        Component<MudCheckBox<bool>>(c => c.Label == label).Find("input").ChangeAsync(new() { Value = value });
+
+    protected bool HasField(string label) => Has<MudTextField<string>>(f => f.Label == label);
 
     /// <summary>Dialog se zavřel a tohle vrátil.</summary>
     protected static async Task<T> ResultAsync<T>(IDialogReference dialog)
