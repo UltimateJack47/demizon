@@ -71,6 +71,7 @@ public class SignInReturnUrlTests(AuthApiFactory factory)
     [InlineData("/SignOut?x=1")]
     [InlineData("/ProcessLogin")]
     [InlineData("/Log%6Fut")]
+    [InlineData("/SetLanguage/cs?returnUrl=%2FLogout")]
     [InlineData("/%2FLogout")]
     [InlineData("/Admin/../Logout")]
     [InlineData("/Admin/%2e%2e/Logout")]

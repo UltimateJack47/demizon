@@ -13,8 +13,11 @@ public static class SignInReturnUrl
     /// <summary>Query parameter of the login page and the name of the form field.</summary>
     public const string FieldName = "returnUrl";
 
-    /// <summary>Signing in must not end on a page that signs the member out or asks for the password again.</summary>
-    private static readonly string[] SignInPages = ["Login", "Logout", "SignOut", "ProcessLogin"];
+    /// <summary>
+    /// Signing in must not end on a page that signs the member out or asks for the password again. SetLanguage
+    /// redirects further, so it could lead there.
+    /// </summary>
+    private static readonly string[] SignInPages = ["Login", "Logout", "SignOut", "ProcessLogin", "SetLanguage"];
 
     public static string LoginPage(string returnUrl, bool failed = false) =>
         $"/Login{(failed ? "/true" : "")}?{FieldName}={Uri.EscapeDataString(returnUrl)}";
