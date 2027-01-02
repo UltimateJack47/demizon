@@ -9,8 +9,9 @@ namespace Demizon.Tests.Memory;
 /// procesu by se do ní počítal xUnit i výroba fotek.
 /// </summary>
 /// <remarks>
-/// Strop 128 MB v <c>AddCoreServices</c> platí pro <b>jeden buffer</b> ImageSharpu, ne pro proces ani pro
-/// souběžná nahrání. Limity proto vycházejí z měření, tabulka je v <c>docs/testing-plan.md</c>.
+/// Strop 128 MB v <c>AddCoreServices</c> platí pro <b>jeden buffer</b> ImageSharpu, ne pro proces. Souběžná
+/// nahrání drží na uzdě až fronta v <c>ImageOptimizer</c>. Limity proto vycházejí z měření, tabulka je
+/// v <c>docs/testing-plan.md</c>.
 /// </remarks>
 public class ImageMemoryTests(ITestOutputHelper output)
 {
@@ -25,17 +26,14 @@ public class ImageMemoryTests(ITestOutputHelper output)
         Assert.InRange(run.PeakMb, 1, AllocatorLimitMb);
     }
 
-    /// <summary>
-    /// Počet souběžných nahrání aplikace neomezuje, čtyři jsou odhad špičky po vystoupení. Kdyby se fotky
-    /// dekódovaly v plném rozlišení, vyjde to přes 300 MB.
-    /// </summary>
+    /// <summary>Zpracovává se jen jedna, ostatní čekají jako soubor v paměti.</summary>
     [Fact]
-    public async Task Ctyri_fotky_z_mobilu_naraz_se_vejdou_do_256_MB()
+    public async Task Ctyri_fotky_z_mobilu_naraz_se_vejdou_do_160_MB()
     {
         var run = await MeasureAsync("24 Mpx JPEG", parallel: 4, path => TestPhotos.SaveJpeg(path, 6000, 4000, noise: 40));
 
         Assert.Equal(4, run.Stored);
-        Assert.InRange(run.PeakMb, 1, 256);
+        Assert.InRange(run.PeakMb, 1, 160);
     }
 
     /// <summary>PNG se zmenšit při dekódování neumí, celý rastr (tady 120 MB) je nejhorší případ pod stropem.</summary>
@@ -46,6 +44,16 @@ public class ImageMemoryTests(ITestOutputHelper output)
 
         Assert.Equal(1, run.Stored);
         Assert.InRange(run.GrowthMb, 1, AllocatorLimitMb + 32);
+    }
+
+    /// <summary>Jedno takové PNG přidá asi 120 MB, čtyři souběžně zpracovaná by přidala skoro 500 MB.</summary>
+    [Fact]
+    public async Task Ctyri_png_tesne_pod_stropem_naraz_stoji_skoro_jako_jedno()
+    {
+        var run = await MeasureAsync("42 Mpx PNG", parallel: 4, path => TestPhotos.SavePng(path, 7500, 5600));
+
+        Assert.Equal(4, run.Stored);
+        Assert.InRange(run.GrowthMb, 1, AllocatorLimitMb + 64);
     }
 
     [Fact]
@@ -72,6 +80,9 @@ public class ImageMemoryTests(ITestOutputHelper output)
                 [typeof(ImageWorker).Assembly.Location, parallel.ToString(CultureInfo.InvariantCulture), photo])
             {
                 RedirectStandardOutput = true, RedirectStandardError = true,
+                // glibc keeps large freed blocks per thread, which would count images that are long gone.
+                // The production image is Alpine (musl), where the setting does nothing, same as on Windows.
+                Environment = { ["MALLOC_MMAP_THRESHOLD_"] = "131072" },
             })!;
             var stdout = worker.StandardOutput.ReadToEndAsync();
             var stderr = worker.StandardError.ReadToEndAsync();

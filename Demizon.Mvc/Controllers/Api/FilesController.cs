@@ -99,7 +99,7 @@ public class GalleryController(IFileService fileService, IFileUploadService file
 {
     [HttpPost("upload")]
     [RequestSizeLimit(25 * 1024 * 1024)]
-    public async Task<IActionResult> Upload(IFormFile file)
+    public async Task<IActionResult> Upload(IFormFile file, CancellationToken ct)
     {
         // Hlášení jsou česky, protože ErrorMessage z Demizon.Core taky — klient je
         // renderuje beze změny a členská aplikace je česká.
@@ -124,7 +124,7 @@ public class GalleryController(IFileService fileService, IFileUploadService file
             FileName = Path.GetFileNameWithoutExtension(file.FileName),
             FileSize = file.Length,
             ContentType = file.ContentType
-        });
+        }, ct);
 
         // Neúspěch tady znamená nedekódovatelný nebo příliš velký obrázek — chyba klienta.
         if (!result.IsSuccessful)

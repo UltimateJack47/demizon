@@ -28,6 +28,12 @@ public static class ImageOptimizer
     private const int ThumbnailWidth = 200;
     private const int JpegQuality = 80;
 
+    /// <summary>
+    /// One image at a time for the whole process: the allocator limit caps a single buffer, so several large
+    /// images at once could exceed the memory of the container.
+    /// </summary>
+    private static readonly SemaphoreSlim OneAtATime = new(1, 1);
+
     /// <summary>Výjimky, které znamenají „tohle není obrázek, který umíme“, ne chybu serveru.</summary>
     public static bool IsDecodeFailure(Exception ex) =>
         ex is ImageFormatException or InvalidMemoryOperationException or ImageProcessingException
@@ -50,8 +56,25 @@ public static class ImageOptimizer
             MemoryAllocator = Configuration.Default.MemoryAllocator
         };
 
-    /// <summary>Výjimky viz <see cref="IsDecodeFailure"/>; stream musí jít přetočit na začátek.</summary>
-    public static OptimizedImage Optimize(Stream source)
+    /// <summary>
+    /// Počká, až na obrázek přijde řada, a zpracuje ho. Výjimky viz <see cref="IsDecodeFailure"/>; stream musí jít
+    /// přetočit na začátek a už ležet na serveru, pomalé nahrávání by zdrželo ostatní.
+    /// </summary>
+    public static async Task<OptimizedImage> OptimizeAsync(Stream source, CancellationToken ct = default)
+    {
+        // Without the Blazor context, so that a busy circuit cannot hold up the others.
+        await OneAtATime.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return Optimize(source);
+        }
+        finally
+        {
+            OneAtATime.Release();
+        }
+    }
+
+    private static OptimizedImage Optimize(Stream source)
     {
         var configuration = UploadConfiguration();
         var info = Image.Identify(new DecoderOptions { Configuration = configuration }, source);
