@@ -64,8 +64,7 @@ public class MemberPhotoTests(E2EFixture fixture) : E2ETestBase(fixture)
     private static async Task<ILocator> OpenPublicCardAsync(IBrowserContext context, string login)
     {
         var page = await context.NewPageAsync();
-        await page.GotoAsync("/Members", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await WaitForCircuitAsync(page);
+        await OpenAsync(page, "/Members");
         var card = page.Locator(".demi-member-card", new PageLocatorOptions { HasText = login });
         await card.ScrollIntoViewIfNeededAsync();
         return card;

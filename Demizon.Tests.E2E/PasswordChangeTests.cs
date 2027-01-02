@@ -37,8 +37,7 @@ public class PasswordChangeTests(E2EFixture fixture) : E2ETestBase(fixture)
 
     private static async Task SignInAsync(IPage page, string login, string password, bool rememberMe = false)
     {
-        await page.GotoAsync("/Login", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await WaitForCircuitAsync(page);
+        await OpenAsync(page, "/Login");
         await page.FillAsync("input[name='Login']", login);
         await page.FillAsync("input[name='Password']", password);
         if (rememberMe)
@@ -49,8 +48,7 @@ public class PasswordChangeTests(E2EFixture fixture) : E2ETestBase(fixture)
 
     private static async Task ExpectSignedInAsync(IPage page, bool signedIn)
     {
-        await page.GotoAsync("/Admin", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await WaitForCircuitAsync(page);
+        await OpenAsync(page, "/Admin");
         if (signedIn)
             await Expect(page.Locator("body")).ToContainTextAsync("Docházka");
         else

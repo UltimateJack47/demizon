@@ -29,7 +29,7 @@ public class AuthFlowTests(E2EFixture fixture) : E2ETestBase(fixture)
     [Fact]
     public async Task Spatne_heslo_vrati_na_login_s_chybou()
     {
-        await LoginAsync(AppHost.AdminLogin, "tohle-heslo-neni-spravne");
+        await SubmitLoginAsync(Page, AppHost.AdminLogin, "tohle-heslo-neni-spravne");
 
         // Neúspěch se pozná podle /Login/true — ta stránka vypisuje InvalidSignIn.
         Assert.Contains("/Login", Page.Url);
@@ -39,7 +39,7 @@ public class AuthFlowTests(E2EFixture fixture) : E2ETestBase(fixture)
     [Fact]
     public async Task Neznamy_login_neprojde()
     {
-        await LoginAsync("nikdo-takovy-neexistuje", "cokoli-dost-dlouhe");
+        await SubmitLoginAsync(Page, "nikdo-takovy-neexistuje", "cokoli-dost-dlouhe");
 
         Assert.Contains("/Login", Page.Url);
         Assert.DoesNotContain("/Admin", Page.Url);

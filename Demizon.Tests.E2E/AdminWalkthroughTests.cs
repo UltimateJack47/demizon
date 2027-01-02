@@ -51,6 +51,7 @@ public class AdminWalkthroughTests(E2EFixture fixture) : E2ETestBase(fixture)
         await WaitForCircuitAsync(Page);
         await Page.WaitForSelectorAsync("main, .mud-main-content",
             new PageWaitForSelectorOptions { Timeout = 20_000 });
+        await ExpectAllowedAsync(Page);
 
         var body = await Page.InnerTextAsync("body");
         Assert.False(string.IsNullOrWhiteSpace(body), $"{route} je prázdná");
@@ -74,17 +75,12 @@ public class AdminWalkthroughTests(E2EFixture fixture) : E2ETestBase(fixture)
         await using var mobile = await Fixture.NewContextAsync(390, 844);
         var page = await mobile.NewPageAsync();
 
-        await page.GotoAsync("/Login", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await WaitForCircuitAsync(page);
-        await page.FillAsync("input[name='Login']", AppHost.AdminLogin);
-        await page.FillAsync("input[name='Password']", AppHost.AdminPassword);
-        await page.ClickAsync("button[type='submit']");
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await LoginAsync(page, AppHost.AdminLogin, AppHost.AdminPassword);
 
-        await page.GotoAsync(route, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await WaitForCircuitAsync(page);
+        await OpenAsync(page, route);
         await page.WaitForSelectorAsync("main, .mud-main-content",
             new PageWaitForSelectorOptions { Timeout = 20_000 });
+        await ExpectAllowedAsync(page);
 
         var (overflow, culprits) = await MeasureOverflowAsync(page);
         Assert.True(overflow <= 2,
@@ -179,17 +175,12 @@ public class AdminWalkthroughTests(E2EFixture fixture) : E2ETestBase(fixture)
         await using var mobile = await Fixture.NewContextAsync(390, 844);
         var page = await mobile.NewPageAsync();
 
-        await page.GotoAsync("/Login", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await WaitForCircuitAsync(page);
-        await page.FillAsync("input[name='Login']", AppHost.AdminLogin);
-        await page.FillAsync("input[name='Password']", AppHost.AdminPassword);
-        await page.ClickAsync("button[type='submit']");
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await LoginAsync(page, AppHost.AdminLogin, AppHost.AdminPassword);
 
-        await page.GotoAsync(route, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await WaitForCircuitAsync(page);
+        await OpenAsync(page, route);
         await page.WaitForSelectorAsync("main, .mud-main-content",
             new PageWaitForSelectorOptions { Timeout = 20_000 });
+        await ExpectAllowedAsync(page);
 
         var cells = await page.Locator("table tbody td").CountAsync();
         if (cells == 0)

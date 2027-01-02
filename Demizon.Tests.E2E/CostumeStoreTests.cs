@@ -302,15 +302,10 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
     {
         await using var mobile = await Fixture.NewContextAsync(390, 844);
         var page = await mobile.NewPageAsync();
-        await page.GotoAsync("/Login", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await WaitForCircuitAsync(page);
-        await page.FillAsync("input[name='Login']", AppHost.KeeperLogin);
-        await page.FillAsync("input[name='Password']", AppHost.KeeperPassword);
-        await page.ClickAsync("button[type='submit']");
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await LoginAsync(page, AppHost.KeeperLogin, AppHost.KeeperPassword);
 
-        await page.GotoAsync(path, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await WaitForCircuitAsync(page);
+        await OpenAsync(page, path);
+        await ExpectAllowedAsync(page);
         var (overflow, culprits) = await MeasureOverflowAsync(page);
 
         Assert.True(overflow <= 2, $"{path} přetéká na 390 px o {overflow} px. Viníci: {string.Join(" | ", culprits)}");
