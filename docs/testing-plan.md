@@ -1,7 +1,7 @@
 # Testovací strategie
 
 > **Živý dokument.** Průběžně aktualizovat při každé dokončené položce.
-> Založeno: 2026-09-02. Poslední aktualizace: 2026-12-29.
+> Založeno: 2026-09-02. Poslední aktualizace: 2027-01-02.
 >
 > Rozcestník dokumentace: [`README.md`](README.md). Dopředný plán:
 > [`STATUS.md`](STATUS.md).
@@ -28,6 +28,7 @@ neprosakování hashů do auditu a jednorázovost refresh tokenů.
 | `Demizon.Tests.Web` | Vše, co potřebuje `Demizon.Mvc`: HTTP přes `WebApplicationFactory` (přihlášení, práva, limity, kalendář, upozornění), mapování na DTO, kontrakt docházky a logika stránek | ~2 min / 435 testů |
 | `Demizon.Tests.Integration` | Chování nad **skutečnou SQLite** — služby, interceptory, EF model, migrace, soft delete napříč relacemi, kontrakt „služba nevyhodí výjimku“ | ~3 s / 169 testů |
 | `Demizon.Tests.E2E` | Skutečný prohlížeč nad **běžící aplikací** — cookie přihlášení, Blazor okruh, layout MudBlazoru, validace dialogových formulářů | ~85 s / 53 testů |
+| `Demizon.Tests.Memory` | Špička paměti při zpracování fotek, měřená na samostatném procesu. Není v žádném `.slnf`, spouští se zvlášť | ~10 s / 4 testy |
 | `demizon_flutter/test` | Kontrakt mobilního klienta s API (statusy, data, deep-link z notifikace). Není v `Demizon.Backend.slnf` — spouští se `flutter test` v `demizon_flutter/` | ~1 s / 26 testů |
 
 ### Proč skutečná SQLite a ne EF InMemory
@@ -50,6 +51,7 @@ v in-memory chová jinak.
 dotnet test Demizon.Backend.slnf          # unit + web + integrační (brána bez prohlížeče)
 dotnet test Demizon.Tests.Unit            # jen rychlá logika
 dotnet test Demizon.E2E.slnf              # E2E v prohlížeči (chce Chromium)
+dotnet test Demizon.Tests.Memory -c Release --logger "console;verbosity=detailed"   # paměť, vypíše naměřené hodnoty
 ```
 
 **E2E má vlastní filtr záměrně.** `Demizon.Backend.slnf` tak zůstává bez
@@ -402,6 +404,44 @@ našel až pohled na obrázek, ne assertion (viz `features/kvalita-result-testy/
 
 ---
 
+### Otevírání stránek v E2E
+
+Stránka se otevírá přes `E2ETestBase.OpenAsync`, ne přes samotné `GotoAsync` s `NetworkIdle`, a soubor se vybírá
+přes `SelectFileAsync`. `NetworkIdle` WebSocket nevidí, takže na vytíženém stroji skončí dřív, než stránku převezme
+Blazor okruh. Do té doby se:
+
+- kliknutí ztratí, protože prerenderované tlačítko nemá obsluhu,
+- vyplněné pole vymaže, protože okruh prvním vykreslením nahradí celé DOM (týkalo se i `LoginAsync`).
+
+`InputFile` navíc začne naslouchat až po vlastním volání do prohlížeče po vykreslení, dřív vybraný soubor se bez chyby
+zahodí. Delší timeout nic z toho neřeší, ztracená událost už nepřijde. Ověřeno uměle zpožděným WebSocketem
+a zpožděným `InputFile.init`: starý postup pokaždé spadl, nový pokaždé prošel.
+
+Obě pomůcky čtou interní značky z `blazor.server.js` (`_blazorEvents_*`, `_blazorInputFileNextFileId`). Kdyby je nová
+verze .NET přejmenovala, spadnou všechny testy naráz na čekání v `E2ETestBase`.
+
+### Paměť zpracování fotek
+
+Strop 128 MB (`AllocationLimitMegabytes`) platí pro **jeden buffer** ImageSharpu. Neomezuje paměť procesu ani součet
+souběžných nahrání a počet souběžných nahrání neomezuje ani aplikace. Špička paměti celého procesu v MB, včetně
+základu 55 až 58 MB (proces bez webového hostu, soubory do limitu 25 MB):
+
+| Vstup | Windows, 16 jader | Linux, 4 jádra | Alpine, 1 jádro | V testu |
+|---|---:|---:|---:|---|
+| 24 Mpx JPEG (9 MB) | 82 | 85 | 81 | do 128 |
+| 4× 24 Mpx JPEG naráz | 152 | 177 | 128 | do 256 |
+| 50 Mpx JPEG | 96 | 99 | 95 | ne |
+| 24 Mpx PNG | 124 | 127 | 122 | ne |
+| 42 Mpx PNG (rastr 120 MB) | 177 | 185 | 180 | nárůst do 160 |
+| 4× 42 Mpx PNG naráz | 554 | 555 | 303 | ne |
+| 50 Mpx PNG (rastr 150 MB) | 60, odmítnuto | 63, odmítnuto | 59, odmítnuto | odmítnutí, nárůst do 32 |
+| 50 Mpx progresivní JPEG (13 MB) | 221 | 221 | 217 | ne |
+| 4× 24 Mpx progresivní JPEG naráz | 405 | 388 | 294 | ne |
+
+Linux a Alpine měřené v kontejneru s `--memory=768m`. Zmenšení při dekódování šetří jen u běžného JPEGu: PNG drží
+celý rastr a progresivní JPEG všechny koeficienty. Progresivní JPEG ImageSharp 3.1 vyrobit neumí, proto je změřený
+jen ručně a automatický test ho nemá.
+
 ### Nejcennější jednotlivý test
 
 `ModelAndMigrationsTests.Model_odpovida_poslednimu_snapshotu_migraci` — ostatní testy
@@ -466,11 +506,8 @@ i všemi ostatními testy a rozbije se až při nasazení. Tenhle test ji zachyt
 - [x] **Testy purge jobu** na `AuditLog` / `RefreshTokens` / `SentNotifications`
       (`DiskMaintenanceServiceTests`). Kvóty: `StorageQuotaServiceTests` +
       `FileUploadServiceQuotaTests`.
-- [ ] **Zátěžový test paměti** obrazového pipeline — dnes je ověřený jen ručně
-      (24 Mpx → 69 MB RSS, 100 Mpx → 104 MB RSS). Automatizovat proti stropu 128 MB.
-      > To, že `AddCoreServices` strop **vůbec nastaví**, už pokryté je
-      > (`CoreRegistrationTests`). Chybí jen měření skutečného RSS, které chce
-      > vlastní proces — v testovacím hostu se neizoluje.
+- [x] **Zátěžový test paměti** obrazového pipeline (2027-01-02): `Demizon.Tests.Memory`,
+      viz *Paměť zpracování fotek*.
 - [x] **Oddělit HTTP testy od čisté logiky** (2026-12-30): `Demizon.Tests.Web`.
 
 ## Kontrakt `Result` a co z něj plyne pro testy
