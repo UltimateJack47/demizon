@@ -68,11 +68,13 @@ public class MemberFormTests : DialogTestBase
         return await db.Members.Include(m => m.Roles).SingleAsync(m => m.Login == login);
     }
 
-    private async Task<IDialogReference> OpenAsync(int? id, string signedInAs = "admin")
+    private async Task<IDialogReference> OpenAsync(int? id, string signedInAs = "admin", string? loginInCookie = null)
     {
         await using var db = NewContext();
         var model = id is null ? new MemberViewModel() : (await db.Members.SingleAsync(m => m.Id == id)).ToViewModel();
-        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, signedInAs)], "test"));
+        var actorId = signedInAs == "admin" ? _adminId : _memberId;
+        var user = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.PrimarySid, actorId.ToString()), new Claim(ClaimTypes.Name, loginInCookie ?? signedInAs)], "test"));
         return await OpenAsync(new DialogParameters<MemberForm>
         {
             { x => x.Model, model }, { x => x.IsUpdate, id is not null },
@@ -264,6 +266,15 @@ public class MemberFormTests : DialogTestBase
         var stored = await StoredAsync("admin");
         Assert.Equal("Testová", stored.Surname);
         Assert.Equal(UserRole.Admin, Assert.Single(stored.Roles).Role);
+    }
+
+    /// <summary>Login ze staré cookie mohl mezitím připadnout jinému členovi, třeba správci.</summary>
+    [Fact]
+    public async Task Prihlaseny_se_pozna_podle_id_ne_podle_loginu_v_cookie()
+    {
+        await OpenAsync(_memberId, signedInAs: "jana", loginInCookie: "admin");
+
+        Assert.DoesNotContain("Oprávnění", Text);
     }
 
     [Fact]

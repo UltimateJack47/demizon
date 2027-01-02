@@ -66,6 +66,7 @@
 - `Event.DateFrom`/`DateTo` are **local Prague wall-clock time**, not UTC (clients send them without offset; `UtcDateConvertExtension` is not applied). Do not convert them from UTC. `Event.MeetingAt` follows the same rule.
 - "Today" is `timeProvider.GetEnsembleNow(calendarOptions.Value)`, never `DateTime.Today`: the server runs in UTC.
 - `Member.Login` is unique regardless of letter case (`NOCASE`, ASCII only), deleted members included; signing in ignores the case too. Before changing a login call `MemberService.CheckLoginAsync`: `UpdateAsync` itself only fails on the index.
+- **Find the signed-in member by `User.GetMemberId()`, never by the login in the cookie.** A cookie lives 30 days and its login may belong to someone else by now.
 - Member soft delete is implemented by EF global query filter (`Member.DeletedAt == null`) in `DemizonContext`; avoid bypassing with raw SQL unless intentional.
 - Audit logging is automatic through `AuditSaveChangesInterceptor`; `ICurrentUserAccessor` is expected to be available in web hosts.
 - SQLite concurrency is intentional: app startup calls `EnableWalMode()` so the host and `sqlite3` backup can share the same file.

@@ -2,7 +2,6 @@ using System.Globalization;
 using Demizon.Common;
 using Demizon.Common.Configuration;
 using Demizon.Common.Exceptions;
-using System.Security.Claims;
 using Demizon.Core.Services.Attendance;
 using Demizon.Core.Services.Event;
 using Demizon.Core.Services.GoogleCalendar;
@@ -87,8 +86,7 @@ public partial class MemberAttendance : ComponentBase
         CurrentMonth = new DateTime(today.Year, today.Month, 1);
 
         var authState = await AuthenticationState!;
-        var loggedUserLogin = authState.User.Claims.First(x => x.Type == ClaimTypes.Name).Value;
-        LoggedUser = MemberService.GetOneByLogin(loggedUserLogin)!.ToViewModel();
+        LoggedUser = (await MemberService.GetOneAsync(authState.User.GetMemberId())).ToViewModel();
         _isAdmin = authState.User.IsInRole(RoleNames.Admin);
 
         PageService.SetTitle("Docházka");

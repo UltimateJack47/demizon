@@ -1,6 +1,6 @@
-@using System.Security.Claims
 @using Demizon.Core.Services.Member
 @using Demizon.Dal.Entities
+@using Demizon.Mvc.Extensions
 @using Demizon.Mvc.Helpers
 @using Demizon.Mvc.Services.Authentication
 @using Demizon.Mvc.ViewModels
@@ -168,8 +168,8 @@
 
     protected override void OnInitialized()
     {
-        var loggedUserLogin = AuthenticationState?.Result.User.Claims.First(x => x.Type == ClaimTypes.Name).Value;
-        LoggedUser = MemberService.GetOneByLogin(loggedUserLogin)!.ToViewModel();
+        var memberId = AuthenticationState!.Result.User.GetMemberId();
+        LoggedUser = MemberService.GetAll().First(m => m.Id == memberId).ToViewModel();
     }
 
     private MudForm _form = null!;

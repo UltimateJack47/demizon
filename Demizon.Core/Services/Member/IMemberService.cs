@@ -3,6 +3,7 @@
 public interface IMemberService
 {
     Task<Dal.Entities.Member> GetOneAsync(int id);
+    /// <summary>Jen pro přihlášení. Přihlášeného člena hledej podle id, login v cookie mohl mezitím připadnout jinému.</summary>
     Dal.Entities.Member? GetOneByLogin(string? login);
     IQueryable<Dal.Entities.Member> GetAll();
     Task UpdateAsync(int id, Dal.Entities.Member updatedMember);

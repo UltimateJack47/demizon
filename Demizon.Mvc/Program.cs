@@ -10,6 +10,7 @@ using Demizon.Core.Services.Member;
 using Demizon.Dal;
 using Demizon.Dal.Extensions;
 using Demizon.Core.Services.Authentication;
+using Demizon.Mvc.Extensions;
 using Demizon.Mvc.Services;
 using Demizon.Mvc.Services.Authentication;
 using Demizon.Mvc.Services.Extensions;
@@ -360,24 +361,18 @@ app.MapGet("/google/callback", async (
     if (string.IsNullOrEmpty(code))
         return Results.Redirect("/Admin/Profile?gcal=error");
 
-    var login = ctx.User.FindFirstValue(ClaimTypes.Name);
-    if (login is null)
-        return Results.Redirect("/Login");
-
-    var member = memberService.GetOneByLogin(login);
-    if (member is null)
-        return Results.Redirect("/Admin/Profile?gcal=error");
+    var memberId = ctx.User.GetMemberId();
 
     var refreshToken = await gcalService.ExchangeCodeForRefreshTokenAsync(code);
     if (refreshToken is null)
     {
-        logger.LogError("Selhala výměna kódu za token pro člena {Login}.", login);
+        logger.LogError("Selhala výměna kódu za token pro člena {MemberId}.", memberId);
         return Results.Redirect("/Admin/Profile?gcal=error");
     }
 
-    await memberService.ConnectGoogleCalendarAsync(member.Id, refreshToken, opts.Value.DefaultCalendarId);
+    await memberService.ConnectGoogleCalendarAsync(memberId, refreshToken, opts.Value.DefaultCalendarId);
 
-    logger.LogInformation("Google Calendar úspěšně propojen pro člena {Login}.", login);
+    logger.LogInformation("Google Calendar úspěšně propojen pro člena {MemberId}.", memberId);
     return Results.Redirect("/Admin/Profile?gcal=connected");
 }).RequireAuthorization();
 

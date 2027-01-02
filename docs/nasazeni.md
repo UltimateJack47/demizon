@@ -98,6 +98,9 @@ Na co si dát pozor:
   `table "ef_temp_<Tabulka>" already exists`. Původní tabulka v tu chvíli pořád existuje. Zastav kontejner, ověř to
   přes `sqlite3 demizon.sqlite ".tables"`, smaž jen tu dočasnou (`DROP TABLE "ef_temp_<Tabulka>"`) a spusť ho znovu.
   Když původní tabulka chybí, nic nemaž a obnov zálohu.
+- **Před nasazením `UniqueMemberLogin` (2027-01-02) zjisti duplicitní loginy**, migrace je potichu přejmenuje
+  na `login-<id>` a dotyčný se bez nového loginu nepřihlásí. Login zůstane aktivnímu členovi s nejnižším id.
+  `sqlite3 demizon.sqlite "SELECT lower(Login), group_concat(Id || ' ' || Name || ' ' || Surname) FROM Members GROUP BY lower(Login) HAVING count(*) > 1"`
 - **Přepínače patří PŘED jméno image.** V `docker run [OPTIONS] IMAGE [COMMAND]` je
   všechno za jménem image příkaz pro kontejner. Původní zápis
   `docker run -p 8083:8080 image -e ASPNETCORE_URLS=...` proměnnou nikdy nenastavil.

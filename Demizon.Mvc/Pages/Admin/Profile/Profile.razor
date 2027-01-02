@@ -4,11 +4,13 @@
 @using Demizon.Core.Services.Member
 @using Demizon.Core.Services.Notification
 @using Demizon.Dal.Entities
+@using Demizon.Mvc.Extensions
 @using Demizon.Mvc.Helpers
 @using Demizon.Mvc.Pages.Admin.Member.Components
 @using Demizon.Mvc.Services.Authentication
 @using Demizon.Mvc.Services.Notification
 @using Demizon.Mvc.ViewModels
+@using Microsoft.EntityFrameworkCore
 
 @attribute [Authorize]
 @layout AdminMainLayout
@@ -253,8 +255,8 @@
     protected override async Task OnInitializedAsync()
     {
         var authState = await AuthenticationState!;
-        var login = authState.User.Claims.First(x => x.Type == ClaimTypes.Name).Value;
-        _member = MemberService.GetOneByLogin(login)?.ToViewModel();
+        var memberId = authState.User.GetMemberId();
+        _member = (await MemberService.GetAll().FirstOrDefaultAsync(m => m.Id == memberId))?.ToViewModel();
         PageService.SetTitle("Profil");
 
         if (_member is not null)

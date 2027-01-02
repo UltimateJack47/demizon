@@ -99,6 +99,28 @@ public class PasswordChangeApiTests(AuthApiFactory factory)
         return response.Headers.Location?.OriginalString.Contains("/Login?") != true;
     }
 
+    /// <summary>
+    /// A login can pass to somebody else while the old cookie is still valid: an administrator renames members, or
+    /// the migration resolves duplicates. The profile is saved without the current password.
+    /// </summary>
+    [Fact]
+    public async Task Cookie_s_loginem_ktery_pripadl_jinemu_ukaze_porad_vlastni_profil()
+    {
+        var (mine, other) = (SeedMember(), SeedMember());
+        using var browser = await BrowserAsync(mine);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<DemizonContext>();
+            await db.Members.Where(m => m.Login == mine).ExecuteUpdateAsync(s => s.SetProperty(m => m.Login, NewLogin()));
+            await db.Members.Where(m => m.Login == other).ExecuteUpdateAsync(s => s.SetProperty(m => m.Login, mine));
+        }
+
+        var profile = await browser.GetStringAsync("/Admin/Profile");
+
+        Assert.Contains($"{mine}@", profile);
+        Assert.DoesNotContain($"{other}@", profile);
+    }
+
     // ---------------------------------------------------------------- AC-E1
 
     [Theory]

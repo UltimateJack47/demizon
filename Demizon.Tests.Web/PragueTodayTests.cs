@@ -59,7 +59,7 @@ public sealed class PragueTodayTests : IDisposable
             property.SetValue(page, _circuit.ServiceProvider.GetRequiredService(property.PropertyType));
         }
 
-        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, CalendarApiFactory.MemberLogin)], "test"));
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.PrimarySid, _baseFactory.MemberId.ToString())], "test"));
         typeof(T).GetProperty("AuthenticationState", Any)?.SetValue(page, Task.FromResult(new AuthenticationState(user)));
         await (Task)typeof(T).GetMethod("OnInitializedAsync", Any)!.Invoke(page, [])!;
         return page;

@@ -11,9 +11,12 @@ namespace Demizon.Dal.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             // Duplicates would fail the index and the app would not start. The login stays with a current member before
-            // a deleted one, then with the oldest; the others get their id appended.
+            // a deleted one, then with the oldest; the others get their id appended, and a few random characters when that is taken.
             migrationBuilder.Sql("""
-                UPDATE Members SET Login = Login || '-' || Id
+                UPDATE Members SET Login = Login || '-' || Id || CASE
+                    WHEN EXISTS (SELECT 1 FROM Members AS taken
+                                 WHERE taken.Login = (Members.Login || '-' || Members.Id) COLLATE NOCASE)
+                    THEN '-' || lower(hex(randomblob(3))) ELSE '' END
                 WHERE EXISTS (
                     SELECT 1 FROM Members AS other
                     WHERE other.Login = Members.Login COLLATE NOCASE AND other.Id <> Members.Id

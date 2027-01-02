@@ -242,7 +242,8 @@ public class ModelAndMigrationsTests : IAsyncDisposable
             VALUES (1, 'A', 'Smazana', 'jana', 'x', 'Female', 0, 1, 0, 0, 0, '2026-01-01 00:00:00', NULL),
                    (2, 'B', 'Aktivni', 'Jana', 'x', 'Female', 0, 1, 1, 0, 0, NULL, 'qr'),
                    (3, 'C', 'Druha', 'jana', 'x', 'Female', 0, 1, 0, 0, 0, NULL, NULL),
-                   (4, 'D', 'Jiny', 'petr', 'x', 'Male', 0, 1, 0, 0, 0, NULL, NULL);
+                   (4, 'D', 'Jiny', 'petr', 'x', 'Male', 0, 1, 0, 0, 0, NULL, NULL),
+                   (5, 'E', 'Obsazeny', 'JANA-3', 'x', 'Female', 0, 1, 0, 0, 0, NULL, NULL);
             INSERT INTO MemberRoles (MemberId, Role) VALUES (2, 'Admin');
             INSERT INTO Attendances (Id, Status, Date, MemberId, LastUpdated)
             VALUES (1, 'Yes', '2026-06-05 00:00:00', 2, '2026-05-01 00:00:00');
@@ -251,7 +252,8 @@ public class ModelAndMigrationsTests : IAsyncDisposable
         await migrator.MigrateAsync();
 
         var logins = await db.Members.IgnoreQueryFilters().OrderBy(m => m.Id).Select(m => m.Login).ToListAsync();
-        Assert.Equal(["jana-1", "Jana", "jana-3", "petr"], logins);
+        Assert.Equal(["jana-1", "Jana", "petr", "JANA-3"], logins.Where((_, i) => i != 2));
+        Assert.Matches("^jana-3-[0-9a-f]{6}$", logins[2]);
         var kept = await db.Members.Include(m => m.Roles).SingleAsync(m => m.Login == "JANA");
         Assert.Equal(("Aktivni", "qr", true), (kept.Surname, kept.CostumeQrToken, kept.IsDancer));
         Assert.Equal(UserRole.Admin, Assert.Single(kept.Roles).Role);

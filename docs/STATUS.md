@@ -14,7 +14,7 @@
 
 | | Stav |
 |---|---|
-| Testy | **1311** — 72 unit + 572 web + 391 integration + 276 E2E; paměť 5, Flutter 356 (2027-01-02 zelené) |
+| Testy | **1315** — 72 unit + 574 web + 393 integration + 276 E2E; paměť 5, Flutter 356 (2027-01-02 zelené) |
 | CI | [`test.yml`](../.github/workflows/test.yml) — čtyři úlohy: `Demizon.Backend.slnf`, `Demizon.Tests.Memory`, `Demizon.E2E.slnf` a Flutter |
 | Docker image | 30 MB publish payload, 190 MB image (`aspnet:10.0-alpine` + ICU + tzdata, stejný base jako mru.sk) |
 
