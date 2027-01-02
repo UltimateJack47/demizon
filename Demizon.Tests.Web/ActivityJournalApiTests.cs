@@ -80,6 +80,9 @@ public class ActivityJournalApiTests(ActivityJournalApiTests.Host host) : IClass
         { "GET", "/api/costumes/items/by-code/NENI-1", null, 404, "/api/costumes/items/by-code/NENI-1",
             "Kus s tímto kódem neexistuje." },
         { "GET", "/api/events/987654", null, 404, "/api/events/987654", "Not Found" },
+        // Appka pošle, co naskenovala, i QR s heslem k Wi-Fi nebo platbou.
+        { "GET", "/api/costumes/items/by-code/WIFI%3AT%3AWPA%3BP%3ATajneHeslo", null, 404, "/api/costumes/items/by-code/{code}",
+            "Kus s tímto kódem neexistuje." },
     };
 
     [Theory]
@@ -100,6 +103,51 @@ public class ActivityJournalApiTests(ActivityJournalApiTests.Host host) : IClass
         Assert.Equal($"{method} {path}", entry.Name);
         Assert.Equal(status, entry.StatusCode);
         Assert.Equal(text, entry.Text);
+    }
+
+    /// <summary>Hláška o chybě v JSON cituje kus těla.</summary>
+    [Fact]
+    public async Task Rozbity_JSON_neprozradi_telo()
+    {
+        var member = Factory.SeedMember();
+        using var client = Factory.CreateApiClient(member);
+
+        using var response = await client.PutAsync("/api/members/me/password",
+            new StringContent("{\"currentPassword\":tajne", System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("tajne", await response.Content.ReadAsStringAsync());
+        var entry = await Factory.WaitForAsync(e => e.MemberId == member.Id);
+        Assert.Contains("$.currentPassword: neplatný JSON", entry.Text);
+        Assert.DoesNotContain("tajne", entry.Text);
+    }
+
+    [Fact]
+    public async Task Nactene_fotky_se_neukladaji_jen_ty_nepovedene()
+    {
+        var member = Factory.SeedMember();
+        int fileId;
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<DemizonContext>();
+            var photo = new Dal.Entities.File
+            {
+                Path = "denik.jpg", FileExtension = ".jpg", ContentType = "image/jpeg", IsPublic = true,
+                Data = [1, 2, 3], FileSize = 3,
+            };
+            db.Files.Add(photo);
+            db.SaveChanges();
+            fileId = photo.Id;
+        }
+
+        using var browser = await Factory.CreateBrowserAsync(member);
+        using var loaded = await browser.GetAsync($"/api/files/{fileId}/image");
+        Assert.Equal(HttpStatusCode.OK, loaded.StatusCode);
+        using var missing = await browser.GetAsync("/api/files/987654/image");
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+
+        var requests = (await Factory.ReadAllRecordedAsync()).Where(e => e.MemberId == member.Id);
+        Assert.Equal("GET /api/files/987654/image", Assert.Single(requests).Name);
     }
 
     [Fact]
@@ -208,6 +256,13 @@ public class ActivityJournalApiTests(ActivityJournalApiTests.Host host) : IClass
         {
             using var response = await visitor.GetAsync(url);
             Assert.True(response.IsSuccessStatusCode, $"{url}: {response.StatusCode}");
+        }
+
+        // Roboti zkoušejí adresy, to o členech nic neříká.
+        foreach (var url in new[] { "/api/members/me", "/api/costumes/items/by-code/K0001" })
+        {
+            using var response = await visitor.GetAsync(url);
+            Assert.False(response.IsSuccessStatusCode, url);
         }
 
         Assert.Empty(await factory.ReadAllRecordedAsync());

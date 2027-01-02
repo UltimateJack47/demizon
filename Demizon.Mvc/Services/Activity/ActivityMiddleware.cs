@@ -51,8 +51,7 @@ public sealed class ActivityMiddleware(RequestDelegate next, ActivityJournal jou
     private void Record(HttpContext context, ActivityScope scope, int statusCode, DateTime at, long startedAt)
     {
         scope.MemberId = context.User.FindMemberId();
-        // An anonymous visitor of the public web loads photos from here, only their failures matter.
-        if (scope.MemberId is null && statusCode < 400)
+        if (!IsWorthRecording(context, scope.MemberId, statusCode))
             return;
 
         // The exception handler clears the endpoint of the request.
@@ -69,6 +68,18 @@ public sealed class ActivityMiddleware(RequestDelegate next, ActivityJournal jou
         entry.DurationMs = (int)Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds;
         entry.ErrorCode = statusCode >= 500 ? scope.Code : null;
         journal.Record(entry);
+    }
+
+    private static bool IsWorthRecording(HttpContext context, int? memberId, int statusCode)
+    {
+        if (statusCode >= 500)
+            return true;
+        // Of what anonymous visitors and bots get refused, only a failed sign-in may be a member in trouble.
+        if (memberId is null)
+            return statusCode is >= 400 and not StatusCodes.Status429TooManyRequests
+                   && context.Request.Path.StartsWithSegments("/api/auth");
+        // A gallery loads dozens of photos, they would hide what the member did.
+        return statusCode >= 400 || context.Response.ContentType?.StartsWith("image/", StringComparison.Ordinal) != true;
     }
 
     private static void ReadClient(IHeaderDictionary headers, ActivityScope scope)

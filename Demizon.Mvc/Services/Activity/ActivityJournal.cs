@@ -15,6 +15,16 @@ public sealed class ActivityJournal
     /// <summary>An entry with a full stack trace takes about 20 kB, so at most some 40 MB.</summary>
     internal const int Capacity = 2000;
 
+    /// <summary>
+    /// Anyone on the internet can cause an anonymous failure. Without a limit a bot would push the members' entries out of
+    /// the queue and fill the disk.
+    /// </summary>
+    internal const int AnonymousPerHour = 100;
+
+    private readonly Lock _anonymousLock = new();
+    private long _anonymousHour;
+    private int _anonymousCount;
+
     private readonly Channel<ActivityEntry> _queue;
     private readonly TimeProvider _clock;
     private int _dropped;
@@ -34,7 +44,7 @@ public sealed class ActivityJournal
 
     public void Record(ActivityEntry entry)
     {
-        if (!Enabled)
+        if (!Enabled || !IsWithinAnonymousLimit(entry))
             return;
 
         if (entry.At == default)
@@ -45,6 +55,30 @@ public sealed class ActivityJournal
         entry.Session = Fit(entry.Session, DemizonContext.ActivityCodeMaxLength);
         entry.Client = Fit(entry.Client, DemizonContext.ActivityClientMaxLength);
         _queue.Writer.TryWrite(entry);
+    }
+
+    private bool IsWithinAnonymousLimit(ActivityEntry entry)
+    {
+        if (entry is not { MemberId: null, Source: not ActivitySource.Server, Kind: ActivityKind.Request or ActivityKind.Error })
+            return true;
+
+        lock (_anonymousLock)
+        {
+            var hour = _clock.GetUtcNow().Ticks / TimeSpan.TicksPerHour;
+            if (hour != _anonymousHour)
+                (_anonymousHour, _anonymousCount) = (hour, 0);
+            if (++_anonymousCount <= AnonymousPerHour)
+                return true;
+            if (_anonymousCount > AnonymousPerHour + 1)
+                return false;
+        }
+
+        Record(new ActivityEntry
+        {
+            Source = ActivitySource.Server, Kind = ActivityKind.Error, Name = nameof(ActivityJournal),
+            Text = $"Nepřihlášení mají přes {AnonymousPerHour} záznamů za hodinu, další se do konce hodiny neukládají.",
+        });
+        return false;
     }
 
     /// <summary>What a signed-in member did or saw in the current circuit. Anonymous visitors are not recorded.</summary>

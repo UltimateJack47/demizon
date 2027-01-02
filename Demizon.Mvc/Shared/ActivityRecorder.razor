@@ -40,8 +40,11 @@
     }
 
     [JSInvokable]
-    public void RecordClick(string label) =>
+    public void RecordClick(string label)
+    {
+        label = ActivityPath.ShortenAddresses(label);
         Journal.RecordMember(ActivityKind.Click, label.Length > ClickMaxLength ? label[..ClickMaxLength] : label);
+    }
 
     // The event comes for every message that appears or disappears, and the timer that hides one runs on another thread.
     private void RecordMessages()

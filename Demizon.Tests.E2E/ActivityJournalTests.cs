@@ -23,6 +23,7 @@ public class ActivityJournalTests(E2EFixture fixture) : E2ETestBase(fixture)
         await base.DisposeAsync();
         await using var db = Fixture.App.NewContext();
         await db.VideoLinks.Where(v => v.Name == _surname).ExecuteDeleteAsync();
+        await db.Announcements.Where(a => a.Title == _surname).ExecuteDeleteAsync();
         db.Members.RemoveRange(db.Members.Where(m => m.Surname == _surname));
         await db.SaveChangesAsync();
     }
@@ -139,6 +140,32 @@ public class ActivityJournalTests(E2EFixture fixture) : E2ETestBase(fixture)
         // Přepínač jednou, i když prohlížeč po klepnutí na popisek pošle událost dvakrát.
         Assert.Single(entries, e => e is { Kind: ActivityKind.Click, Name: "Jen chyby" });
         Assert.DoesNotContain(entries, e => e.Name.Contains("TAJNE1") || e.Name == "15");
+    }
+
+    /// <summary>Popisek odkazu v oznámení je celá adresa a v ní bývá heslo ke schůzce.</summary>
+    [Fact]
+    public async Task Z_odkazu_v_oznameni_se_ulozi_jen_server()
+    {
+        var memberId = await LoginAsNewMemberAsync();
+        int id;
+        await using (var db = Fixture.App.NewContext())
+        {
+            var announcement = new Announcement
+            {
+                Title = _surname, Body = "Schůzka: https://schuzka.example/j/123?pwd=TajneHeslo", CreatedAt = DateTime.UtcNow,
+            };
+            db.Announcements.Add(announcement);
+            await db.SaveChangesAsync();
+            id = announcement.Id;
+        }
+
+        await Context.RouteAsync("https://schuzka.example/**", route => route.FulfillAsync(new() { Body = "schůzka" }));
+        await OpenAsync($"/Admin/Announcements/{id}");
+        await Page.Locator(".announcement-body a").ClickAsync();
+
+        var entries = await WaitForAsync(memberId, e => e.Kind == ActivityKind.Click && e.Name.Contains("schuzka"));
+        Assert.Contains(entries, e => e is { Kind: ActivityKind.Click, Name: "https://schuzka.example" });
+        Assert.DoesNotContain(entries, e => e.Name.Contains("TajneHeslo"));
     }
 
     // ------------------------------------------------------------ AC-4

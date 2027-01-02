@@ -41,13 +41,16 @@ LogError ── ActivityLoggerProvider
   každý okruh. Okruh ho nastaví kolem všeho, co v něm běží, včetně prvního vykreslení. Člen se bere z id v přihlášení.
 - **API:** jeden záznam na požadavek `/api/*`. Middleware je **před** obsluhou výjimek, jinak by neznal výsledný stav.
   Důvod odmítnutí si bere `ActivityResultFilter` z objektu odpovědi, tělo nikdo nečte. Odpověď bez těla (403, 429) má v `Text`
-  název stavu. Nepřihlášený požadavek se uloží, jen když skončil 4xx nebo 5xx, například nepovedené přihlášení.
-- **Cesty:** z parametrů routy se ukládají jen čísla a `code` (inventární kód kroje), jinak zůstane `{token}`. U adresy, kterou
+  název stavu. U chyby v JSON jen klíč, hláška cituje tělo. Načtené obrázky se neukládají, galerie by zahltila průběh.
+- **Nepřihlášení:** ukládá se jen chyba 5xx a odmítnutí na `/api/auth/*` (nepovedené přihlášení), kromě 429. Dohromady nejvýš
+  100 záznamů za hodinu, pak jeden řádek `ActivityJournal` řekne, že se další neukládají. Bez toho by robot vytlačil
+  záznamy členů z fronty a zaplnil disk.
+- **Cesty:** z parametrů routy se ukládají jen čísla a `code`, když má tvar inventárního kódu kroje, jinak zůstane `{token}`. U adresy, kterou
   žádná routa nezná, se vynechají části delší než 15 znaků.
 - **Stránky:** `ActivityPageView` v routeru, ten jediný zná šablonu routy. Předběžné vykreslení se nepočítá.
 - **Hlášky a kliknutí:** `ActivityRecorder` v kořenové komponentě `App`, ne v layoutu. Layout se při přechodu mezi webem
   a administrací vymění, kořen ne, takže se nic neuloží dvakrát. Kliknutí hlásí `wwwroot/js/activity.js`, naslouchá jen
-  přihlášenému. Dny v kalendáři a položky výběru jsou hodnota pole, ty se nehlásí.
+  přihlášenému. Z adresy v popisku zůstane jen server, odkaz v oznámení by prozradil heslo ke schůzce. Dny v kalendáři a položky výběru jsou hodnota pole, ty se nehlásí.
 - **Chyby:** všechno od úrovně `Error`, jen dvě kategorie ne (`ExceptionHandlerMiddleware`, `Database.Command`), protože tutéž
   chybu zaloguje znovu ten, koho se týká. Ze zprávy logu s výjimkou se ukládá jen šablona: hodnoty v ní bývají i tokeny zařízení.
 - **Zápis:** fronta na 2000 záznamů, zápis jednou za vteřinu po nejvýš 200. Plná fronta zahodí nejstarší a napíše to do logu.
@@ -102,7 +105,7 @@ Jen role Admin, odkaz v admin menu. Filtr: člen, od–do, jen chyby, kód chyby
 ## Co deník neukáže
 
 - Přepínač ovládaný klávesnicí (MudBlazor při něm kliknutí nevyvolá) a výběr položky v seznamu nebo kalendáři.
-- Člena u fotek, které stahuje appka: `/api/files/{id}/image` je anonymní a token ověřuje až controller. Nepovedené stažení se
-  uloží bez člena, povedené vůbec.
+- Fotky, které appce server odmítl: `/api/files/{id}/image` je anonymní a token ověřuje až controller, takže člen není známý.
+- Odmítnutý požadavek s prošlým tokenem (401). Následná obnova tokenu v deníku je.
 - Chyby, které stránka ukáže jinak než přes `ISnackbar` (`MudAlert`), pokud je zároveň nezaloguje.
 - Kód u odmítnutí 500, které služba sama ošetřila (`ResultErrorKind.Failure`): v deníku je, klientovi se neposílá.

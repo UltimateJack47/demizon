@@ -21,11 +21,15 @@ public sealed class ActivityResultFilter : IAlwaysRunResultFilter
     {
         string text => text,
         ValidationProblemDetails problem => WithoutValues(
-            string.Join("; ", problem.Errors.Select(e => $"{e.Key}: {string.Join(" ", e.Value)}")), modelState),
+            string.Join("; ", problem.Errors.Select(e => $"{e.Key}: {Message(e.Key, e.Value)}")), modelState),
         ProblemDetails problem => problem.Detail ?? problem.Title,
         // The controllers answer with an anonymous { error }.
         _ => value.GetType().GetProperty("error")?.GetValue(value) as string,
     };
+
+    /// <summary>The key of an error in the JSON itself is its path, and the message may quote a piece of the body.</summary>
+    private static string Message(string key, string[] messages) =>
+        key.StartsWith('$') ? "neplatný JSON" : string.Join(" ", messages);
 
     /// <summary>"The value 'abc' is not valid." repeats what came in the query string.</summary>
     private static string WithoutValues(string text, ModelStateDictionary modelState) => modelState.Values

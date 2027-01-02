@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Demizon.Common.Configuration;
 using Demizon.Dal.Entities;
 using Demizon.Mvc.Pages.Admin.Activity;
@@ -5,6 +6,7 @@ using Demizon.Mvc.Services.Activity;
 using Demizon.Mvc.Services.Authentication;
 using Demizon.Tests.Web.Fakes;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -29,6 +31,78 @@ public class ActivityWriterTests
         Assert.Equal(0, journal.TakeDropped());
         Assert.True(journal.Queue.TryRead(out var oldest));
         Assert.Equal("5", oldest.Name);
+    }
+
+    /// <summary>Robot bez přihlášení nesmí vytlačit záznamy členů z fronty ani zaplnit disk.</summary>
+    [Fact]
+    public void Zaplava_neprihlasenych_se_zastavi_a_clenove_se_ukladaji_dal()
+    {
+        var clock = new Clock();
+        var journal = new ActivityJournal(Options.Create(new ActivitySettings()), clock);
+        for (var i = 0; i < ActivityJournal.Capacity * 2; i++)
+            journal.Record(new ActivityEntry { Kind = i % 2 == 0 ? ActivityKind.Request : ActivityKind.Error, Name = "robot" });
+        journal.Record(new ActivityEntry { Kind = ActivityKind.Request, Name = "člen", MemberId = 7 });
+        journal.Record(new ActivityEntry { Kind = ActivityKind.Error, Name = "služba", Source = ActivitySource.Server });
+
+        var names = ReadNames(journal);
+        Assert.Equal(ActivityJournal.AnonymousPerHour, names.Count(n => n == "robot"));
+        // Jeden řádek řekne, že něco chybí.
+        Assert.Equal([nameof(ActivityJournal), "člen", "služba"], names.Where(n => n != "robot"));
+        Assert.Equal(0, journal.TakeDropped());
+
+        clock.Now += TimeSpan.FromHours(1);
+        journal.Record(new ActivityEntry { Kind = ActivityKind.Request, Name = "další hodina" });
+        Assert.Equal(["další hodina"], ReadNames(journal));
+    }
+
+    private static List<string> ReadNames(ActivityJournal journal)
+    {
+        List<string> names = [];
+        while (journal.Queue.TryRead(out var entry))
+            names.Add(entry.Name);
+        return names;
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2027, 1, 2, 12, 30, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Theory]
+    [InlineData("https://zoom.example/j/123?pwd=TajneHeslo", "https://zoom.example")]
+    [InlineData("Program na https://jmeno:heslo@web.example:8443/a#b a dál", "Program na https://web.example:8443 a dál")]
+    [InlineData("HTTP://web.example", "HTTP://web.example")]
+    [InlineData("Uložit", "Uložit")]
+    public void Z_adresy_v_popisku_zustane_jen_server(string label, string expected) =>
+        Assert.Equal(expected, ActivityPath.ShortenAddresses(label));
+
+    /// <summary>Relace se v otevřeném okruhu může zneplatnit. Co se stane potom, už členovi nepatří.</summary>
+    [Fact]
+    public async Task Okruh_bere_clena_pokazde_znovu()
+    {
+        var authentication = new ChangingAuthentication { MemberId = 7 };
+        List<int?> members = [];
+        var handle = new ActivityCircuitHandler(authentication).CreateInboundActivityHandler(_ =>
+        {
+            members.Add(ActivityScope.Current?.MemberId);
+            return Task.CompletedTask;
+        });
+
+        await handle(null!);
+        authentication.MemberId = null;
+        await handle(null!);
+
+        Assert.Equal([7, null], members);
+    }
+
+    private sealed class ChangingAuthentication : AuthenticationStateProvider
+    {
+        public int? MemberId { get; set; }
+
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(
+            new ClaimsPrincipal(new ClaimsIdentity(MemberId is { } id ? [new Claim(ClaimTypes.PrimarySid, $"{id}")] : []))));
     }
 
     /// <summary>Zapisovač i databáze pod ním chybu logují. Kdyby se vrátila do deníku, točilo by se to donekonečna.</summary>

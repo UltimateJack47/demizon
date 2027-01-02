@@ -41,6 +41,7 @@ window.demizonActivity = {
         const text = control.getAttribute('aria-label')
             || (toggle ? toggle.closest('label') : control)?.textContent.trim()
             || control.title;
-        return text?.replace(/\s+/g, ' ').slice(0, 80);
+        // The server shortens it further, after it has removed what an address in it must not reveal.
+        return text?.replace(/\s+/g, ' ').slice(0, 1000);
     },
 };
