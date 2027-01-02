@@ -1,5 +1,8 @@
 @page "/Admin/AttendanceStats"
+@using Demizon.Common.Configuration
 @using Demizon.Core.Services.Attendance
+@using Demizon.Mvc.Extensions
+@using Microsoft.Extensions.Options
 @attribute [Authorize]
 @layout AdminMainLayout
 
@@ -10,10 +13,10 @@
 <MudPaper Class="pa-4 mb-4" Elevation="1">
     <MudGrid>
         <MudItem xs="12" sm="6" md="4">
-            <MudDatePicker @bind-Date="_dateFrom" Label="Od" Editable="true" MaxDate="DateTime.Today"/>
+            <MudDatePicker @bind-Date="_dateFrom" Label="Od" Editable="true" MaxDate="_today"/>
         </MudItem>
         <MudItem xs="12" sm="6" md="4">
-            <MudDatePicker @bind-Date="_dateTo" Label="Do" Editable="true" MaxDate="DateTime.Today"/>
+            <MudDatePicker @bind-Date="_dateTo" Label="Do" Editable="true" MaxDate="_today"/>
         </MudItem>
         <MudItem xs="12" md="4" Class="d-flex align-end">
             <MudButton Variant="Variant.Filled" Color="Color.Primary"
@@ -93,17 +96,22 @@ else
 
 @code {
     [Inject] private IAttendanceReportService ReportService { get; set; } = null!;
+    [Inject] private IOptions<GoogleCalendarSettings> CalendarOptions { get; set; } = null!;
+    [Inject] private TimeProvider TimeProvider { get; set; } = null!;
 
     private List<MemberAttendanceStat> _stats = [];
     private bool _loading;
 
-    private DateTime? _dateFrom = new DateTime(DateTime.Today.Year, 1, 1);
-    private DateTime? _dateTo = DateTime.Today;
-
+    private DateTime _today;
+    private DateTime? _dateFrom;
+    private DateTime? _dateTo;
 
     protected override async Task OnInitializedAsync()
     {
         PageService.SetTitle("Statistiky docházky");
+        _today = TimeProvider.GetEnsembleNow(CalendarOptions.Value).Date;
+        _dateFrom = new DateTime(_today.Year, 1, 1);
+        _dateTo = _today;
         await LoadStats();
     }
 

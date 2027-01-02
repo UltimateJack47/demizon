@@ -1,3 +1,4 @@
+using Demizon.Common.Configuration;
 using Demizon.Contracts.Rehearsals;
 using Demizon.Core.Services.Rehearsal;
 using Demizon.Dal.Entities;
@@ -7,6 +8,7 @@ using Demizon.Mvc.Services.Rehearsal;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Demizon.Mvc.Controllers.Api;
 
@@ -20,7 +22,9 @@ namespace Demizon.Mvc.Controllers.Api;
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class RehearsalsController(
     IRehearsalService rehearsalService,
-    RehearsalWorkflow workflow) : ControllerBase
+    RehearsalWorkflow workflow,
+    IOptions<GoogleCalendarSettings> calendarOptions,
+    TimeProvider timeProvider) : ControllerBase
 {
     /// <summary>
     /// Výjimky, které zasahují do <paramref name="from"/>–<paramref name="to"/> (obojí včetně).
@@ -30,7 +34,7 @@ public class RehearsalsController(
     public async Task<ActionResult<List<RehearsalCancellationDto>>> GetCancellations(
         [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
     {
-        var start = from ?? DateOnly.FromDateTime(DateTime.Today);
+        var start = from ?? DateOnly.FromDateTime(timeProvider.GetEnsembleNow(calendarOptions.Value));
         var end = to ?? start.AddYears(1);
         if (end < start)
             return BadRequest(new { error = "Konec období je před začátkem." });
