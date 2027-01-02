@@ -35,9 +35,12 @@ Smazat, až to bude vyřízené.
    Pilot se vejde, ale `--memory=768m` z `nasazeni.md` je moc, návrh 448 MB. Na hostiteli chybí `sqlite3` pro zálohy, rclone tam je.
    **Návrh provozu:** zálohy stejným rclone na OneDrive jako mru.sk, jen přidat šifrování. Google bude během roku 2027
    vyžadovat ověřeného vývojáře i u APK mimo Play: účet zdarma do 50 zařízení, neomezený 25 dolarů.
-3. **Běží:** [deník pilotu](features/denik-pilotu/README.md), krok 1 (#11). Hned po něm [PostgreSQL](features/postgresql/README.md) (#14), před prvním nasazením.
-   Potom mobilní deník (#12), podpisový klíč a sestavení APK (#15), stažení z webu a hláška o nové verzi (#16, schváleno 2027-01-02)
+3. **Hotovo:** [deník pilotu](features/denik-pilotu/README.md) na serveru a webu (#11), i s textem v Ochraně osobních údajů.
+   **Běží souběžně:** deník v mobilu (#12, větev `denik-mobil`) a [PostgreSQL](features/postgresql/README.md) krok 1 (#14, větev
+   `postgresql`). Potom podpisový klíč a sestavení APK (#15), stažení z webu a hláška o nové verzi (#16, schváleno 2027-01-02)
    a „Nahlásit problém“ (#13).
+   **Při nasazení:** vygenerovat nové VAPID klíče, předat je proměnnými prostředí a hodnoty smazat z `appsettings.Production.json`.
+   Repo je veřejné a hodnoty v něm nemají ani správný tvar, web push by s nimi nefungoval.
 4. Na počítači chybí Android SDK, APK tu nejde sestavit.
 
 ---

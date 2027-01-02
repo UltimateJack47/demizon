@@ -61,8 +61,8 @@ soubor vypadá jako chybějící práce — což je horší než žádný.
 | [`features/program-vystoupeni/`](features/program-vystoupeni/README.md) | ✅ hotové — pořadí tanců u akce, web s tiskem a mobil i bez signálu. |
 | [`features/noty/`](features/noty/README.md) | ✅ web i mobil v kódu — noty u tanců v ABC notaci, transpozice, na webu úpravy a tisk. |
 | [`features/oznameni/`](features/oznameni/README.md) | ✅ hotové — zpráva vedení všem členům, upozornění, seznam a přehled, kdo nečetl. |
-| [`features/postgresql/`](features/postgresql/README.md) | ⏳ schváleno, po deníku — stejná databáze a zálohy jako mru.sk |
-| [`features/denik-pilotu/`](features/denik-pilotu/README.md) | 🔄 krok 1 běží — co uživatel dělal a jaké chyby viděl, pro pilot |
+| [`features/postgresql/`](features/postgresql/README.md) | 🔄 krok 1 běží — stejná databáze a zálohy jako mru.sk |
+| [`features/denik-pilotu/`](features/denik-pilotu/README.md) | 🔄 server a web hotové, mobil běží — co uživatel dělal a jaké chyby viděl, pro pilot |
 
 ## Uzavřené featury
 
