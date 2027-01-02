@@ -59,11 +59,36 @@ public abstract class E2ETestBase : IAsyncLifetime
             .Where(e => !e.Contains("net::ERR_INTERNET_DISCONNECTED", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
+    /// <summary>
+    /// Otevře stránku a počká, až ji převezme Blazor okruh. Samotné NetworkIdle nestačí: WebSocket nevidí, takže
+    /// na vytíženém stroji skončí nad prerenderovaným HTML. Klik v něm nikdo neobslouží a vyplněné pole okruh
+    /// prvním vykreslením nahradí prázdným.
+    /// </summary>
+    protected async Task OpenAsync(string url)
+    {
+        await Page.GotoAsync(url, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await WaitForCircuitAsync(Page);
+    }
+
+    /// <summary>Obsluhu událostí věší na prvky až okruh (blazor.server.js, EventDelegator), prerender ji nemá.</summary>
+    protected static Task WaitForCircuitAsync(IPage page) => page.WaitForFunctionAsync(
+        "() => [...document.querySelectorAll('body *')].some(e => Object.keys(e).some(k => k.startsWith('_blazorEvents_')))");
+
+    /// <summary>
+    /// Vybere soubor v InputFile. Ten naslouchá až po vlastním volání do prohlížeče po vykreslení; dřív vybraný
+    /// soubor by se bez chyby zahodil. Nula je počet souborů, které už input předal.
+    /// </summary>
+    protected static async Task SelectFileAsync(ILocator input, FilePayload file)
+    {
+        await Assertions.Expect(input).ToHaveJSPropertyAsync("_blazorInputFileNextFileId", 0, new() { Timeout = 15_000 });
+        await input.SetInputFilesAsync(file);
+    }
+
     protected async Task LoginAsync(string login, string password)
     {
         // Jména polí jsou Login/Password (velkým) — form je čte přes
         // context.Request.Form["Login"], takže se nesmí přepsat.
-        await Page.GotoAsync("/Login", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Login");
         await Page.FillAsync("input[name='Login']", login);
         await Page.FillAsync("input[name='Password']", password);
         await Page.ClickAsync("button[type='submit']");

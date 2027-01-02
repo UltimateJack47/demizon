@@ -54,12 +54,11 @@ public class MemberPhotoTests(E2EFixture fixture) : E2ETestBase(fixture)
 
     private async Task UploadAsync(string label, FilePayload file)
     {
-        await FileInput(label).SetInputFilesAsync(file);
+        await SelectFileAsync(FileInput(label), file);
         await Expect(Page.GetByText($"{label} uložena.").First).ToBeVisibleAsync(Slow);
     }
 
-    private Task OpenProfileAsync() =>
-        Page.GotoAsync("/Admin/Profile", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+    private Task OpenProfileAsync() => OpenAsync("/Admin/Profile");
 
     /// <summary>Karta člena na veřejné stránce, v čerstvém nepřihlášeném prohlížeči.</summary>
     private static async Task<ILocator> OpenPublicCardAsync(IBrowserContext context, string login)
@@ -153,14 +152,14 @@ public class MemberPhotoTests(E2EFixture fixture) : E2ETestBase(fixture)
         await OpenProfileAsync();
         await UploadAsync(Internal, Jpeg(150, 100));
 
-        await FileInput(Internal).SetInputFilesAsync(new FilePayload
+        await SelectFileAsync(FileInput(Internal), new FilePayload
         {
             Name = "foto.jpg", MimeType = "image/jpeg", Buffer = "tohle neni obrazek"u8.ToArray(),
         });
         await Expect(Page.GetByText("Soubor není platný obrázek.")).ToBeVisibleAsync(Slow);
 
         // Nad limitem 25 MB: důvod přijde hned, soubor se ze stránky vůbec nečte.
-        await FileInput(Internal).SetInputFilesAsync(new FilePayload
+        await SelectFileAsync(FileInput(Internal), new FilePayload
         {
             Name = "velka.jpg", MimeType = "image/jpeg", Buffer = new byte[26 * 1024 * 1024],
         });
@@ -176,7 +175,7 @@ public class MemberPhotoTests(E2EFixture fixture) : E2ETestBase(fixture)
     {
         var (id, login) = SeedMember();
         await LoginAsAdminAsync();
-        await Page.GotoAsync("/Admin/Members", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Members");
         // Detail, úprava, smazání.
         await Page.Locator("tr", new PageLocatorOptions { HasText = $"{login}@demizon.test" })
             .GetByRole(AriaRole.Button).Nth(1).ClickAsync();

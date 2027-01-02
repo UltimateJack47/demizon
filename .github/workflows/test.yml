@@ -19,6 +19,17 @@ jobs:
       - name: Test backend
         run: dotnet test Demizon.Backend.slnf --configuration Release
 
+  # Paměť zpracování fotek se měří na samostatném procesu. Linux je tu podstatný, produkce běží na něm.
+  memory:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Test image memory
+        run: dotnet test Demizon.Tests.Memory --configuration Release --logger "console;verbosity=detailed"
+
   # E2E má vlastní úlohu, protože potřebuje Chromium (~150 MB) a spouští
   # aplikaci jako proces. Kdyby jelo ve stejné úloze, prodloužilo by i běh,
   # ve kterém stačí vědět, že logika drží.
