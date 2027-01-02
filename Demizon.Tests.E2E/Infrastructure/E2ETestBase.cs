@@ -64,10 +64,12 @@ public abstract class E2ETestBase : IAsyncLifetime
     /// na vytíženém stroji skončí nad prerenderovaným HTML. Klik v něm nikdo neobslouží a vyplněné pole okruh
     /// prvním vykreslením nahradí prázdným.
     /// </summary>
-    protected async Task OpenAsync(string url)
+    protected Task OpenAsync(string url) => OpenAsync(Page, url);
+
+    protected static async Task OpenAsync(IPage page, string url)
     {
-        await Page.GotoAsync(url, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await WaitForCircuitAsync(Page);
+        await page.GotoAsync(url, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await WaitForCircuitAsync(page);
     }
 
     /// <summary>Obsluhu událostí věší na prvky až okruh (blazor.server.js, EventDelegator), prerender ji nemá.</summary>
@@ -84,15 +86,35 @@ public abstract class E2ETestBase : IAsyncLifetime
         await input.SetInputFilesAsync(file);
     }
 
-    protected async Task LoginAsync(string login, string password)
+    /// <summary>Odešle přihlášení bez kontroly, jestli se povedlo.</summary>
+    protected static async Task SubmitLoginAsync(IPage page, string login, string password)
     {
         // Jména polí jsou Login/Password (velkým) — form je čte přes
         // context.Request.Form["Login"], takže se nesmí přepsat.
-        await OpenAsync("/Login");
-        await Page.FillAsync("input[name='Login']", login);
-        await Page.FillAsync("input[name='Password']", password);
-        await Page.ClickAsync("button[type='submit']");
-        await Page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await OpenAsync(page, "/Login");
+        await page.FillAsync("input[name='Login']", login);
+        await page.FillAsync("input[name='Password']", password);
+        await page.ClickAsync("button[type='submit']");
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+    }
+
+    /// <summary>
+    /// Přihlásí a počká na odkaz k odhlášení, který má jen přihlášený. Bez něj by test administrace prošel
+    /// i nad stránkou „jen pro přihlášené členy“: má stejné rozvržení, vrací 200 a nic na ní nepřetéká.
+    /// </summary>
+    protected static async Task LoginAsync(IPage page, string login, string password)
+    {
+        await SubmitLoginAsync(page, login, password);
+        await Assertions.Expect(page.Locator("a[title='Odhlásit']")).ToBeVisibleAsync();
+    }
+
+    protected Task LoginAsync(string login, string password) => LoginAsync(Page, login, password);
+
+    /// <summary>Většina stránek administrace vlastní nadpis nemá, proto se hledají texty odmítnutí (AccessDenied).</summary>
+    protected static async Task ExpectAllowedAsync(IPage page)
+    {
+        await Assertions.Expect(page.GetByText("Stránka je jen pro přihlášené členy")).ToHaveCountAsync(0);
+        await Assertions.Expect(page.GetByText("Na tuhle stránku nemáš oprávnění")).ToHaveCountAsync(0);
     }
 
     protected Task LoginAsAdminAsync() => LoginAsync(AppHost.AdminLogin, AppHost.AdminPassword);

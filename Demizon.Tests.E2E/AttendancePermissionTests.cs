@@ -79,7 +79,7 @@ public class AttendancePermissionTests(E2EFixture fixture) : E2ETestBase(fixture
 
     private async Task OpenAsync()
     {
-        await Page.GotoAsync("/Admin/MemberAttendance/", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/MemberAttendance/");
         await Expect(Page.Locator(".demi-att-table th", new() { HasText = _name })).ToBeVisibleAsync(new() { Timeout = 20_000 });
     }
 

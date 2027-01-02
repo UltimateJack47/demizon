@@ -20,7 +20,7 @@ public class MudBlazorLayoutTests(E2EFixture fixture) : E2ETestBase(fixture)
     [Fact]
     public async Task Interaktivni_prvky_na_verejne_strance_maji_nenulovou_velikost()
     {
-        await Page.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/");
 
         // Nulová velikost je typický projev rozbitého CSS po upgradu: prvek
         // v DOM je, ale nedá se na něj kliknout.
@@ -52,7 +52,7 @@ public class MudBlazorLayoutTests(E2EFixture fixture) : E2ETestBase(fixture)
 
         foreach (var (route, name) in new[] { ("/", "index"), ("/Dances", "dances"), ("/Photos", "photos") })
         {
-            await page.GotoAsync(route, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+            await OpenAsync(page, route);
 
             var (overflow, culprits) = await MeasureOverflowAsync(page);
             Assert.True(overflow <= 2,
@@ -70,7 +70,8 @@ public class MudBlazorLayoutTests(E2EFixture fixture) : E2ETestBase(fixture)
     public async Task Administrace_se_vykresli_a_ma_navigaci()
     {
         await LoginAsAdminAsync();
-        await Page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await Page.WaitForURLAsync("**/Admin");
+        await WaitForCircuitAsync(Page);
 
         var links = await Page.Locator("a[href]").CountAsync();
         Assert.True(links > 0, "Administrace se vykreslila bez jediného odkazu.");
@@ -85,11 +86,9 @@ public class MudBlazorLayoutTests(E2EFixture fixture) : E2ETestBase(fixture)
         await using var mobile = await Fixture.NewContextAsync(390, 844);
         var page = await mobile.NewPageAsync();
 
-        await page.GotoAsync("/Login", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await page.FillAsync("input[name='Login']", AppHost.AdminLogin);
-        await page.FillAsync("input[name='Password']", AppHost.AdminPassword);
-        await page.ClickAsync("button[type='submit']");
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await LoginAsync(page, AppHost.AdminLogin, AppHost.AdminPassword);
+        await page.WaitForURLAsync("**/Admin");
+        await WaitForCircuitAsync(page);
 
         var (overflow, culprits) = await MeasureOverflowAsync(page);
         Assert.True(overflow <= 2,

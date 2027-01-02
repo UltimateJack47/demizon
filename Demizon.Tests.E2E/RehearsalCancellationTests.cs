@@ -28,7 +28,7 @@ public class RehearsalCancellationTests(E2EFixture fixture) : E2ETestBase(fixtur
     /// <summary>Tabulka docházky v příštím měsíci: zkoušky v něm jsou vždy a všechny teprve budou.</summary>
     private async Task OpenNextMonthTableAsync()
     {
-        await Page.GotoAsync("/Admin/MemberAttendance/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/MemberAttendance/");
         await Expect(Page.Locator(".demi-att-table")).ToBeVisibleAsync(new() { Timeout = 20_000 });
         await Page.Locator("button[title='Následující měsíc']").ClickAsync();
         var month = DateTime.Today.AddMonths(1).ToString("MMMM yyyy", CultureInfo.GetCultureInfo("cs-CZ"));
@@ -83,7 +83,7 @@ public class RehearsalCancellationTests(E2EFixture fixture) : E2ETestBase(fixtur
     public async Task Admin_zrusi_zkousku_a_zase_ji_obnovi()
     {
         await LoginAsAdminAsync();
-        await Page.GotoAsync("/Admin/Rehearsals", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Rehearsals");
         await Expect(Page.GetByText("Nadcházející zkoušky")).ToBeVisibleAsync(new() { Timeout = 20_000 });
 
         // Zrušit první nadcházející zkoušku: dialog je předvyplněný jejím dnem.
@@ -99,7 +99,7 @@ public class RehearsalCancellationTests(E2EFixture fixture) : E2ETestBase(fixtur
         await Expect(cancellationRow).ToBeVisibleAsync();
 
         // V tabulce docházky je sloupec označený „odpadá“ a nedá se vyplnit.
-        await Page.GotoAsync("/Admin/MemberAttendance/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/MemberAttendance/");
         await Expect(Page.Locator(".demi-att-table")).ToBeVisibleAsync(new() { Timeout = 20_000 });
         var cancelledColumn = Page.Locator("th.demi-att-col-cancelled", new() { HasText = "odpadá" });
         if (await cancelledColumn.CountAsync() == 0)
@@ -110,7 +110,7 @@ public class RehearsalCancellationTests(E2EFixture fixture) : E2ETestBase(fixtur
         await Expect(cancelledColumn.First).ToBeVisibleAsync(new() { Timeout = 10_000 });
 
         // Obnovit a ověřit, že výjimka zmizela.
-        await Page.GotoAsync("/Admin/Rehearsals", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Rehearsals");
         await cancellationRow.Locator("button[title='Obnovit zkoušky']").ClickAsync();
         await Page.Locator(".mud-dialog")
             .GetByRole(AriaRole.Button, new() { Name = "Obnovit", Exact = true }).ClickAsync();

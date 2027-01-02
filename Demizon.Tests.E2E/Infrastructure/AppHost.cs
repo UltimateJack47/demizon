@@ -5,6 +5,8 @@ using CryptoHelper;
 using Demizon.Dal;
 using Demizon.Dal.Entities;
 using Microsoft.EntityFrameworkCore;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace Demizon.Tests.E2E.Infrastructure;
 
@@ -147,8 +149,9 @@ public sealed class AppHost : IAsyncDisposable
         using var db = NewContext();
         if (db.Members.IgnoreQueryFilters().Any()) return;
 
+        var admin = NewMember(AdminLogin, AdminPassword, UserRole.Admin);
         db.Members.AddRange(
-            NewMember(AdminLogin, AdminPassword, UserRole.Admin),
+            admin,
             NewMember(MemberLogin, MemberPassword),
             NewMember(ContentManagerLogin, ContentManagerPassword, UserRole.ContentManager),
             NewMember(KeeperLogin, KeeperPassword, UserRole.CostumeKeeper),
@@ -177,7 +180,28 @@ public sealed class AppHost : IAsyncDisposable
             IsVisible = true,
         });
 
+        // Statistiky se otevírají od 1. ledna do dneška, tenhle den do nich patří vždy.
+        db.Attendances.Add(new Attendance
+        {
+            Member = admin, Date = new DateTime(DateTime.Today.Year, 1, 1), Status = AttendanceStatus.Yes,
+        });
+
+        var photo = TestPhoto();
+        db.Files.Add(new Demizon.Dal.Entities.File
+        {
+            Path = "db-stored", FileExtension = ".jpg", ContentType = "image/jpeg",
+            FileSize = photo.Length, Data = photo, ThumbnailData = photo,
+        });
+
         db.SaveChanges();
+    }
+
+    private static byte[] TestPhoto()
+    {
+        using var image = new Image<Rgb24>(20, 20);
+        using var stream = new MemoryStream();
+        image.SaveAsJpeg(stream);
+        return stream.ToArray();
     }
 
     private static Member NewMember(string login, string password, UserRole? role = null) => new()

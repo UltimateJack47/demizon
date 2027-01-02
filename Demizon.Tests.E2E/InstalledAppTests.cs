@@ -111,7 +111,7 @@ public class InstalledAppTests(E2EFixture fixture) : E2ETestBase(fixture)
         await Context.AddInitScriptAsync(script);
         var (login, id) = SeedMember();
         await LoginAsync(login, Password);
-        await GotoAsync("/Admin/Profile");
+        await OpenAsync("/Admin/Profile");
         return id;
     }
 
@@ -234,7 +234,7 @@ public class InstalledAppTests(E2EFixture fixture) : E2ETestBase(fixture)
         await Context.AddInitScriptAsync(IPhone + Installed);
         await LoginAsAdminAsync();
         await SetNotchAsync(InsetTop, 0, InsetBottom, 0);
-        await GotoAsync("/Admin/Profile");
+        await OpenAsync("/Admin/Profile");
 
         Assert.Contains("viewport-fit=cover", await Page.Locator("meta[name=viewport]").GetAttributeAsync("content"));
         var menu = await BoxAsync(".mud-appbar button");
@@ -268,7 +268,7 @@ public class InstalledAppTests(E2EFixture fixture) : E2ETestBase(fixture)
         int danceId;
         using (var db = Fixture.App.NewContext())
             danceId = db.Dances.First().Id;
-        await GotoAsync($"/Dances/Detail/{danceId}/Notation");
+        await OpenAsync($"/Dances/Detail/{danceId}/Notation");
         await Page.GetByRole(AriaRole.Button, new() { Name = "Upravit" }).Or(Page.GetByRole(AriaRole.Button, new() { Name = "Přidat noty" }))
             .First.ClickAsync();
 
@@ -285,7 +285,7 @@ public class InstalledAppTests(E2EFixture fixture) : E2ETestBase(fixture)
         await LoginAsAdminAsync();
         await Page.SetViewportSizeAsync(ViewportHeight, ViewportWidth);
         await SetNotchAsync(0, InsetTop, 21, InsetTop);
-        await GotoAsync("/Admin/Profile");
+        await OpenAsync("/Admin/Profile");
 
         Assert.True((await BoxAsync(".mud-appbar button")).X >= InsetTop - 12); // Edge.Start pulls the button by 12 px
         Assert.True((await BoxAsync(".mud-main-content .mud-card")).X >= InsetTop);
@@ -298,10 +298,10 @@ public class InstalledAppTests(E2EFixture fixture) : E2ETestBase(fixture)
     public async Task V_prohlizeci_se_nic_neodsazuje()
     {
         await LoginAsAdminAsync();
-        await GotoAsync("/Admin/Profile");
+        await OpenAsync("/Admin/Profile");
         var before = await LayoutAsync();
         await SetNotchAsync(InsetTop, 20, InsetBottom, 20);
-        await GotoAsync("/Admin/Profile");
+        await OpenAsync("/Admin/Profile");
 
         Assert.Equal(before, await LayoutAsync());
         Assert.Equal("width=device-width, initial-scale=1.0", await Page.Locator("meta[name=viewport]").GetAttributeAsync("content"));
@@ -344,7 +344,7 @@ public class InstalledAppTests(E2EFixture fixture) : E2ETestBase(fixture)
                      ("/Admin/Costumes/Labels", "/Admin/Costumes/Catalog"),
                  })
         {
-            await GotoAsync(page);
+            await OpenAsync(page);
             await Page.Locator(BackArrow).First.ClickAsync();
             await Page.WaitForURLAsync(url => new Uri(url).AbsolutePath == parent, new() { Timeout = 10_000 });
         }
@@ -356,7 +356,7 @@ public class InstalledAppTests(E2EFixture fixture) : E2ETestBase(fixture)
     {
         await Context.AddInitScriptAsync(IPhone + Installed);
         await SetNotchAsync(InsetTop, 0, InsetBottom, 0);
-        await GotoAsync("/Admin/MemberAttendance/");
+        await OpenAsync("/Admin/MemberAttendance/");
 
         var signIn = Page.GetByText("Přihlásit se", new() { Exact = true });
         Assert.True((await signIn.BoundingBoxAsync())!.Y >= InsetTop);

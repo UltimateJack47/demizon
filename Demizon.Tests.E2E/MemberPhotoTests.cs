@@ -64,7 +64,7 @@ public class MemberPhotoTests(E2EFixture fixture) : E2ETestBase(fixture)
     private static async Task<ILocator> OpenPublicCardAsync(IBrowserContext context, string login)
     {
         var page = await context.NewPageAsync();
-        await page.GotoAsync("/Members", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync(page, "/Members");
         var card = page.Locator(".demi-member-card", new PageLocatorOptions { HasText = login });
         await card.ScrollIntoViewIfNeededAsync();
         return card;
@@ -101,7 +101,7 @@ public class MemberPhotoTests(E2EFixture fixture) : E2ETestBase(fixture)
         await ExpectLoadedAsync((await OpenPublicCardAsync(anonymous, login)).Locator("img"), 100, 150);
 
         // Přihlášeným se na detailu ukáže interní.
-        await Page.GotoAsync($"/Members/Detail/{id}", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/Members/Detail/{id}");
         await ExpectLoadedAsync(Page.GetByRole(AriaRole.Img, new PageGetByRoleOptions { Name = login }), 150, 100);
         Assert.Empty(RelevantConsoleErrors);
     }
@@ -208,7 +208,7 @@ public class MemberPhotoTests(E2EFixture fixture) : E2ETestBase(fixture)
         }
 
         await LoginAsync(AppHost.ContentManagerLogin, AppHost.ContentManagerPassword);
-        await Page.GotoAsync("/Admin/Photos", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Photos");
 
         await Expect(Page.Locator($"img[src*='/api/files/{galleryId}/']")).ToHaveCountAsync(1);
         await Expect(Page.Locator($"img[src*='/api/files/{photoId}/']")).ToHaveCountAsync(0);

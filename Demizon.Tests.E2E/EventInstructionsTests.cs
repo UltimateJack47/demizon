@@ -73,13 +73,13 @@ public class EventInstructionsTests(E2EFixture fixture) : E2ETestBase(fixture)
 
     private async Task OpenListAsync()
     {
-        await Page.GotoAsync("/Admin/Events", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Events");
         await Expect(Page.Locator(".mud-table-toolbar")).ToBeVisibleAsync(new() { Timeout = 20_000 });
     }
 
     private async Task OpenDetailAsync(int id)
     {
-        await Page.GotoAsync($"/Events/Detail/{id}", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/Events/Detail/{id}");
         await Expect(Lineup).ToBeVisibleAsync(new() { Timeout = 20_000 });
     }
 
@@ -289,7 +289,7 @@ public class EventInstructionsTests(E2EFixture fixture) : E2ETestBase(fixture)
     public async Task Neexistujici_akce_to_rekne_a_vrati_na_seznam()
     {
         await LoginAsMemberAsync();
-        await Page.GotoAsync("/Events/Detail/999999", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Events/Detail/999999");
 
         await ExpectNotFoundAsync();
         await Page.GetByRole(AriaRole.Button, new() { Name = "Zpět na seznam akcí" }).ClickAsync();
@@ -589,7 +589,7 @@ public class EventInstructionsTests(E2EFixture fixture) : E2ETestBase(fixture)
             e.MeetingPlace = "U sokolovny";
             e.CostumeNote = "ženy kopanický";
         });
-        await Page.GotoAsync("/Events", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Events");
         await Expect(Page.GetByText(_name)).ToBeVisibleAsync(new() { Timeout = 20_000 });
 
         var html = await Page.ContentAsync();

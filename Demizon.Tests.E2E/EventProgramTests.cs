@@ -104,7 +104,7 @@ public class EventProgramTests(E2EFixture fixture) : E2ETestBase(fixture)
 
     private async Task OpenAsync(int eventId)
     {
-        await Page.GotoAsync($"/Events/Detail/{eventId}/Program", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/Events/Detail/{eventId}/Program");
         await Expect(Page.Locator("h5")).ToContainTextAsync(_name, new() { Timeout = 20_000 });
     }
 
@@ -324,7 +324,7 @@ public class EventProgramTests(E2EFixture fixture) : E2ETestBase(fixture)
         await Expect(Page.Locator(".event-program-number")).ToHaveTextAsync(expected);
         await Expect(Items.Filter(new() { HasText = "Sobota" }).Locator(".event-program-number")).ToHaveCountAsync(0);
 
-        await Page.GotoAsync($"/Events/Detail/{id}", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/Events/Detail/{id}");
         await Expect(Page.Locator(".event-program-card .event-program-number")).ToHaveTextAsync(expected);
     }
 
@@ -356,7 +356,7 @@ public class EventProgramTests(E2EFixture fixture) : E2ETestBase(fixture)
         var card = Page.Locator(".event-program-card");
         await LoginAsMemberAsync();
 
-        await Page.GotoAsync($"/Events/Detail/{first}", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/Events/Detail/{first}");
         await Expect(card).ToContainTextAsync("Program první", new() { Timeout = 20_000 });
         await Page.EvaluateAsync($"Blazor.navigateTo('/Events/Detail/{second}')");
         await Expect(card).ToContainTextAsync("Program druhé");
@@ -379,7 +379,7 @@ public class EventProgramTests(E2EFixture fixture) : E2ETestBase(fixture)
     public async Task Program_neexistujici_akce_to_rekne()
     {
         await LoginAsMemberAsync();
-        await Page.GotoAsync("/Events/Detail/999999/Program", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Events/Detail/999999/Program");
         await Expect(Page.GetByText("Akce neexistuje.")).ToBeVisibleAsync(new() { Timeout = 20_000 });
     }
 
@@ -535,6 +535,8 @@ public class EventProgramTests(E2EFixture fixture) : E2ETestBase(fixture)
         await Page.GetByTitle("Zpět na akci").ClickAsync();
         await Expect(Page.Locator(".event-program-card")).ToBeVisibleAsync(new() { Timeout = 10_000 });
         await Page.GetByText("Otevřít program").ClickAsync();
+        await Page.WaitForURLAsync($"**/Events/Detail/{id}/Program");
+        await WaitForCircuitAsync(Page);
         await Button("Upravit").ClickAsync();
         await Button("Text").ClickAsync();
         await Dialog.GetByLabel("Text", new() { Exact = true }).FillAsync("Rozepsáno");
@@ -597,6 +599,7 @@ public class EventProgramTests(E2EFixture fixture) : E2ETestBase(fixture)
         };
         // Obnovení, ne druhé zavření: to by Playwright na stejné stránce už neudělal.
         await Page.ReloadAsync(new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await WaitForCircuitAsync(Page);
         await Expect(Items).ToHaveCountAsync(1);
         Assert.False(askedAgain);
     }
@@ -804,7 +807,7 @@ public class EventProgramTests(E2EFixture fixture) : E2ETestBase(fixture)
         {
             var response = await Page.GotoAsync(url, new() { WaitUntil = WaitUntilState.NetworkIdle });
             Assert.DoesNotContain(secret, await response!.TextAsync());
-            await Page.WaitForFunctionAsync("() => window.Blazor !== undefined");
+            await WaitForCircuitAsync(Page);
             Assert.DoesNotContain(secret, await Page.ContentAsync());
             await Expect(Page.Locator(".event-program-list")).ToHaveCountAsync(0);
         }

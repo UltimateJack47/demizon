@@ -223,7 +223,7 @@ public class PushSubscriptionRestoreTests(E2EFixture fixture) : E2ETestBase(fixt
         var (login, id) = SeedMember();
         await LoginAsync(login, OldPassword);
         var endpoint = await TurnOnAsync(id);
-        await Page.GotoAsync(page, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync(page);
 
         await SignOutAsync(link);
 
@@ -276,7 +276,7 @@ public class PushSubscriptionRestoreTests(E2EFixture fixture) : E2ETestBase(fixt
         {
             await LoginAsync(login, OldPassword);
             await TurnOnAsync(id);
-            await Page.GotoAsync($"/Events/Detail/{ev.Id}/Program", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+            await OpenAsync($"/Events/Detail/{ev.Id}/Program");
             ILocator Button(string name) => Page.GetByRole(AriaRole.Button, new() { Name = name, Exact = true });
             var dialog = Page.Locator(".mud-dialog");
             await Button("Upravit").ClickAsync();

@@ -161,7 +161,7 @@ public class AppSheetMusicTests(E2EFixture fixture) : E2ETestBase(fixture)
 
         await Page.SetViewportSizeAsync(webWidth, 844);
         await LoginAsMemberAsync();
-        await Page.GotoAsync($"/Dances/Detail/{dance.Id}/Notation", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/Dances/Detail/{dance.Id}/Notation");
         var web = Page.Locator(".sheet-music");
         await Expect(web.Locator("svg path").First).ToBeVisibleAsync(new() { Timeout = 20_000 });
         var width = await web.EvaluateAsync<int>("sheet => sheet.clientWidth");

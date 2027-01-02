@@ -41,7 +41,7 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
         const string part = "E2E vesta";
         const string code = "E2EV1";
         await LoginAsKeeperAsync();
-        await Page.GotoAsync("/Admin/Costumes/Catalog", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Costumes/Catalog");
 
         await Page.GetByRole(AriaRole.Button, new() { Name = "Součástka" }).ClickAsync();
         var dialog = Page.Locator(".mud-dialog").First;
@@ -61,7 +61,7 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
         // Kód se uloží velkými písmeny bez ohledu na to, jak ho správce napsal.
         await Expect(Page.GetByRole(AriaRole.Link, new() { Name = code, Exact = true })).ToBeVisibleAsync();
 
-        await Page.GotoAsync($"/Admin/Costumes/Labels?codes={code}", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/Admin/Costumes/Labels?codes={code}");
         var label = Page.Locator(".costume-label").First;
         await Expect(label.Locator("svg")).ToBeVisibleAsync(new() { Timeout = 10_000 });
         await Expect(label.Locator(".code")).ToHaveTextAsync(code);
@@ -93,18 +93,20 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
         }
 
         await LoginAsMemberAsync();
-        await Page.GotoAsync("/Admin/Costumes", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Costumes");
         await Page.GetByRole(AriaRole.Link, new() { Name = "Zkontrolovat a potvrdit" }).First.ClickAsync();
+        await Page.WaitForURLAsync("**/Admin/Costumes/Transfers/*");
+        await WaitForCircuitAsync(Page);
 
         await Expect(Page.Locator("img[alt='Fotka stavu']").First).ToBeVisibleAsync(new() { Timeout = 10_000 });
         await Page.GetByRole(AriaRole.Button, new() { Name = "Potvrzuji převzetí" }).ClickAsync();
         await Expect(Page.GetByText("Převzetí potvrzeno.")).ToBeVisibleAsync(new() { Timeout = 10_000 });
 
-        await Page.GotoAsync("/Admin/Costumes", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Costumes");
         await Expect(Page.GetByRole(AriaRole.Link, new() { Name = code, Exact = true })).ToBeVisibleAsync(new() { Timeout = 10_000 });
 
         // Adresa ze štítku ukáže, u koho kus je.
-        await Page.GotoAsync($"/k/{code}", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/k/{code}");
         await Expect(Page.GetByText("vel. 106")).ToBeVisibleAsync(new() { Timeout = 10_000 });
         await Expect(Page.GetByText(": 1 ks")).ToBeVisibleAsync();
 
@@ -116,12 +118,12 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
     {
         await LoginAsMemberAsync();
 
-        await Page.GotoAsync("/Admin/Costumes", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Costumes");
         await Expect(Page.GetByText("Můj QR pro krojárku")).ToBeVisibleAsync(new() { Timeout = 10_000 });
         await Expect(Page.Locator("svg").First).ToBeVisibleAsync();
         await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Katalog" })).ToHaveCountAsync(0);
 
-        await Page.GotoAsync("/Admin/Costumes/Catalog", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Costumes/Catalog");
         Assert.DoesNotContain("Štítky (", await Page.InnerTextAsync("body"));
     }
 
@@ -169,7 +171,7 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
     public async Task Skener_se_nacte_s_verzi_podle_obsahu()
     {
         await LoginAsKeeperAsync();
-        await Page.GotoAsync("/Admin/Costumes/Handover?mode=issue", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Costumes/Handover?mode=issue");
 
         var response = await Page.RunAndWaitForResponseAsync(
             () => Page.GetByRole(AriaRole.Button, new() { Name = "Skenovat kamerou" }).ClickAsync(),
@@ -185,15 +187,14 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
 
     private async Task PhotographAllAsync()
     {
-        var path = Path.Combine(Fixture.ArtifactDirectory, "stav-kusu.jpg");
-        await System.IO.File.WriteAllBytesAsync(path, Jpeg().ToArray());
+        var photo = new FilePayload { Name = "stav-kusu.jpg", MimeType = "image/jpeg", Buffer = Jpeg().ToArray() };
         var inputs = Page.Locator("input.costume-photo-input");
         // Krok s fotkami se vykreslí až po navigaci; bez čekání by smyčka proběhla nad nulou vstupů.
         await Expect(inputs.First).ToBeAttachedAsync(new() { Timeout = 10_000 });
         var count = await inputs.CountAsync();
         for (var i = 0; i < count; i++)
         {
-            await inputs.Nth(i).SetInputFilesAsync(path);
+            await SelectFileAsync(inputs.Nth(i), photo);
             await Expect(Page.Locator("img[alt='Fotka stavu']")).ToHaveCountAsync(i + 1, new() { Timeout = 15_000 });
         }
     }
@@ -206,7 +207,7 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
         var memberQr = MemberQrUrl(AppHost.MemberLogin);
 
         await LoginAsKeeperAsync();
-        await Page.GotoAsync("/Admin/Costumes/Handover?mode=issue", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Costumes/Handover?mode=issue");
         await ScanAsync($"https://demizon.cz/k/{code.ToLowerInvariant()}");
         await ScanAsync(memberQr);
         await Expect(Page.GetByText(code, new() { Exact = true })).ToBeVisibleAsync(new() { Timeout = 10_000 });
@@ -228,7 +229,7 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
         SeedItem(code, holderId: memberId);
 
         await LoginAsKeeperAsync();
-        await Page.GotoAsync("/Admin/Costumes/Handover?mode=return", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Costumes/Handover?mode=return");
         await ScanAsync(code);
         await Expect(Page.Locator("p", new() { HasText = "Vrací:" })).ToContainTextAsync(AppHost.MemberLogin, new() { Timeout = 10_000 });
 
@@ -248,7 +249,7 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
         SeedItem(code);
 
         await LoginAsMemberAsync();
-        await Page.GotoAsync("/Admin/Costumes/Handover?mode=peer", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Costumes/Handover?mode=peer");
         await ScanAsync(code);
 
         await Expect(Page.GetByText($"Kus {code} nemáš u sebe.")).ToBeVisibleAsync(new() { Timeout = 10_000 });
@@ -261,7 +262,7 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
         SeedItem(code);
 
         await LoginAsKeeperAsync();
-        await Page.GotoAsync($"/k/{code}", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/k/{code}");
         await Page.GetByRole(AriaRole.Button, new() { Name = "Dát do údržby" }).ClickAsync();
         await Expect(Page.GetByText($"{code} je v údržbě.")).ToBeVisibleAsync(new() { Timeout = 10_000 });
         await Expect(Page.Locator(".mud-chip", new() { HasText = "v údržbě" }).First).ToBeVisibleAsync();
@@ -279,7 +280,7 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
         SeedItem(code);
 
         await LoginAsKeeperAsync();
-        await Page.GotoAsync("/Admin/Costumes/Inventory", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Costumes/Inventory");
         await Page.GetByRole(AriaRole.Button, new() { Name = "Začít inventuru" }).ClickAsync();
         await Expect(Page.GetByText("(probíhá)")).ToBeVisibleAsync(new() { Timeout = 10_000 });
 
@@ -301,13 +302,10 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
     {
         await using var mobile = await Fixture.NewContextAsync(390, 844);
         var page = await mobile.NewPageAsync();
-        await page.GotoAsync("/Login", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-        await page.FillAsync("input[name='Login']", AppHost.KeeperLogin);
-        await page.FillAsync("input[name='Password']", AppHost.KeeperPassword);
-        await page.ClickAsync("button[type='submit']");
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await LoginAsync(page, AppHost.KeeperLogin, AppHost.KeeperPassword);
 
-        await page.GotoAsync(path, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync(page, path);
+        await ExpectAllowedAsync(page);
         var (overflow, culprits) = await MeasureOverflowAsync(page);
 
         Assert.True(overflow <= 2, $"{path} přetéká na 390 px o {overflow} px. Viníci: {string.Join(" | ", culprits)}");

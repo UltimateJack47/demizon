@@ -29,7 +29,7 @@ public class AuthFlowTests(E2EFixture fixture) : E2ETestBase(fixture)
     [Fact]
     public async Task Spatne_heslo_vrati_na_login_s_chybou()
     {
-        await LoginAsync(AppHost.AdminLogin, "tohle-heslo-neni-spravne");
+        await SubmitLoginAsync(Page, AppHost.AdminLogin, "tohle-heslo-neni-spravne");
 
         // Neúspěch se pozná podle /Login/true — ta stránka vypisuje InvalidSignIn.
         Assert.Contains("/Login", Page.Url);
@@ -39,7 +39,7 @@ public class AuthFlowTests(E2EFixture fixture) : E2ETestBase(fixture)
     [Fact]
     public async Task Neznamy_login_neprojde()
     {
-        await LoginAsync("nikdo-takovy-neexistuje", "cokoli-dost-dlouhe");
+        await SubmitLoginAsync(Page, "nikdo-takovy-neexistuje", "cokoli-dost-dlouhe");
 
         Assert.Contains("/Login", Page.Url);
         Assert.DoesNotContain("/Admin", Page.Url);
@@ -48,7 +48,7 @@ public class AuthFlowTests(E2EFixture fixture) : E2ETestBase(fixture)
     [Fact]
     public async Task Neprihlaseny_se_do_administrace_nedostane()
     {
-        await Page.GotoAsync("/Admin", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin");
 
         // Blazor stránku vyrenderuje, ale AuthorizeView admin obsah nepustí —
         // ověřuje se tedy nepřítomnost obsahu, ne redirect.
@@ -64,7 +64,7 @@ public class AuthFlowTests(E2EFixture fixture) : E2ETestBase(fixture)
 
         await Page.GotoAsync("/Logout", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
 
-        await Page.GotoAsync("/Admin", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin");
         var body = await Page.InnerTextAsync("body");
         Assert.DoesNotContain("Docházka", body);
     }
@@ -99,7 +99,7 @@ public class AuthFlowTests(E2EFixture fixture) : E2ETestBase(fixture)
         Assert.Contains("Videa", menu);
         Assert.DoesNotContain("Zkoušky", menu);
 
-        await Page.GotoAsync("/Admin/Photos", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Photos");
         Assert.Contains("Správa fotografií", await Page.InnerTextAsync("body"));
         Assert.Empty(RelevantConsoleErrors);
     }
@@ -125,7 +125,7 @@ public class AuthFlowTests(E2EFixture fixture) : E2ETestBase(fixture)
         }
 
         await LoginAsync(login, password);
-        await Page.GotoAsync("/Admin/Photos", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Photos");
         Assert.Contains("Správa fotografií", await Page.InnerTextAsync("body"));
 
         using (var db = Fixture.App.NewContext())
@@ -135,7 +135,7 @@ public class AuthFlowTests(E2EFixture fixture) : E2ETestBase(fixture)
             db.SaveChanges();
         }
 
-        await Page.GotoAsync("/Admin", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin");
         var body = await Page.InnerTextAsync("body");
         Assert.DoesNotContain("Docházka", body);
         Assert.DoesNotContain(await Context.CookiesAsync(), c => c.Name.Contains("Cookies"));

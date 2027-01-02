@@ -79,7 +79,7 @@ public class DanceNotationTests(E2EFixture fixture) : E2ETestBase(fixture)
 
     private async Task OpenAsync(int id)
     {
-        await Page.GotoAsync($"/Dances/Detail/{id}/Notation", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/Dances/Detail/{id}/Notation");
         await Expect(Page.Locator("h5")).ToContainTextAsync(_name, new() { Timeout = 20_000 });
     }
 
@@ -118,14 +118,14 @@ public class DanceNotationTests(E2EFixture fixture) : E2ETestBase(fixture)
         var without = SeedDance(null, " bez");
         await LoginAsync(login, password);
 
-        await Page.GotoAsync($"/Dances/Detail/{without}", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/Dances/Detail/{without}");
         await Expect(Page.GetByText("O tanci")).ToBeVisibleAsync(new() { Timeout = 20_000 });
         await Expect(Card).ToHaveCountAsync(edits ? 1 : 0);
         await Expect(Page.GetByText("Přidat noty")).ToHaveCountAsync(edits ? 1 : 0);
         await Page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         lock (requests) Assert.DoesNotContain(requests, url => url.Contains("abcjs"));
 
-        await Page.GotoAsync($"/Dances/Detail/{with}", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/Dances/Detail/{with}");
         await ExpectDrawnAsync(2);
         await Expect(Card).ToContainTextAsync("Žluťoučký kůň");
         lock (requests) Assert.Contains(requests, url => url.Contains("abcjs"));
@@ -190,7 +190,7 @@ public class DanceNotationTests(E2EFixture fixture) : E2ETestBase(fixture)
         await Expect(Page.GetByText("Noty zatím nejsou.")).ToBeVisibleAsync();
         await Expect(Button("Tisknout")).ToHaveCountAsync(0);
 
-        await Page.GotoAsync("/Dances/Detail/987654/Notation", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Dances/Detail/987654/Notation");
         await Expect(Page.GetByText("Tanec neexistuje.")).ToBeVisibleAsync(new() { Timeout = 20_000 });
     }
 
@@ -404,7 +404,7 @@ public class DanceNotationTests(E2EFixture fixture) : E2ETestBase(fixture)
     {
         var id = SeedDance(TwoTunes);
         await LoginAsEditorAsync();
-        await Page.GotoAsync($"/Dances/Detail/{id}", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/Dances/Detail/{id}");
         await ExpectDrawnAsync(2);
         var changed = TwoTunes.ReplaceLineEndings("\n").Replace("Druhá melodie", "Změněná melodie");
         using (var db = Fixture.App.NewContext())
@@ -518,7 +518,7 @@ public class DanceNotationTests(E2EFixture fixture) : E2ETestBase(fixture)
         var id = SeedDance(TwoTunes);
         var response = await Page.GotoAsync($"/Dances/Detail/{id}/Notation", new() { WaitUntil = WaitUntilState.NetworkIdle });
         Assert.DoesNotContain("Druhá melodie", await response!.TextAsync());
-        await Page.WaitForFunctionAsync("() => window.Blazor !== undefined");
+        await WaitForCircuitAsync(Page);
         Assert.DoesNotContain("Druhá melodie", await Page.ContentAsync());
     }
 
@@ -548,7 +548,7 @@ public class DanceNotationTests(E2EFixture fixture) : E2ETestBase(fixture)
         await Button("Zrušit úpravy").ClickAsync();
         await ExpectDrawnAsync(1);
         await AssertCleanAsync();
-        await Page.GotoAsync($"/Dances/Detail/{id}", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"/Dances/Detail/{id}");
         await ExpectDrawnAsync(1);
         await AssertCleanAsync();
 
