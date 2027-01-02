@@ -1,6 +1,6 @@
 # Přechod na PostgreSQL
 
-> Stav: schváleno Jožkou 2027-01-02 (Npgsql, nové migrace). Backlog #14. Začne po kroku 1 [deníku pilotu](../denik-pilotu/README.md).
+> Stav: schváleno Jožkou 2027-01-02 (Npgsql, nové migrace, v testech `Testcontainers.PostgreSql`). Backlog #14. Začne po kroku 1 [deníku pilotu](../denik-pilotu/README.md).
 
 Demizon poběží nad stejným PostgreSQL 17 jako mru.sk na `jacks-stardust`, s vlastní databází a uživatelem. `backup_db.sh`
 zálohuje všechny databáze v tom kontejneru, takže vlastní zálohování databáze odpadá.
@@ -28,7 +28,8 @@ Aplikace ještě nikde neběží: žádná data se nepřevádějí a dosavadní 
 - **AC-4** Čas uložený v UTC se vrátí jako UTC a místní čas beze změny, i když server běží v jiné zóně.
 - **AC-5** `Jana` a `jana` je jeden login v indexu, při přihlášení i v kontrole obsazeného loginu.
 - **AC-6** API vrací stejná data ve stejném tvaru, mobil se nemění.
-- **AC-7** Rychlá brána nepotřebuje ruční přípravu: databázi pro testy si zvedne sama, lokálně i v CI.
+- **AC-7** Rychlá brána nepotřebuje ruční přípravu: databázi pro testy si zvedne sama přes Testcontainers, lokálně i v CI.
+  Lokálně k tomu musí běžet Docker. Když neběží, testy to řeknou srozumitelně. Balíček je jen v testovacích projektech.
 
 Testy smazaných migrací zmizí s nimi. Žádný jiný test se nevynechává.
 
