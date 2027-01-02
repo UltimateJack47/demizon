@@ -26,7 +26,7 @@ public class ImageMemoryTests(ITestOutputHelper output)
         Assert.InRange(run.PeakMb, 1, AllocatorLimitMb);
     }
 
-    /// <summary>Zpracovává se jen jedna, ostatní čekají jako soubor v paměti.</summary>
+    /// <summary>Běžný případ po vystoupení. Vejde se i bez fronty, tu hlídá test čtyř PNG níž.</summary>
     [Fact]
     public async Task Ctyri_fotky_z_mobilu_naraz_se_vejdou_do_160_MB()
     {
@@ -62,10 +62,11 @@ public class ImageMemoryTests(ITestOutputHelper output)
         var run = await MeasureAsync("50 Mpx PNG", parallel: 1, path => TestPhotos.SavePng(path, 8192, 6144));
 
         Assert.Equal(0, run.Stored);
+        Assert.Contains("příliš", run.Error);
         Assert.InRange(run.GrowthMb, 0, 32);
     }
 
-    private sealed record Measurement(long BaselineMb, long PeakMb, int Stored)
+    private sealed record Measurement(long BaselineMb, long PeakMb, int Stored, string Error)
     {
         public long GrowthMb => PeakMb - BaselineMb;
     }
@@ -86,11 +87,22 @@ public class ImageMemoryTests(ITestOutputHelper output)
             })!;
             var stdout = worker.StandardOutput.ReadToEndAsync();
             var stderr = worker.StandardError.ReadToEndAsync();
-            await worker.WaitForExitAsync();
+            using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            try
+            {
+                await worker.WaitForExitAsync(limit.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                worker.Kill();
+                Assert.Fail("Měřený proces do minuty neskončil, nejspíš stojí fronta obrázků.");
+            }
+
             Assert.True(worker.ExitCode == 0, $"Měřený proces spadl: {await stderr}");
 
-            var values = (await stdout).Split(' ').Select(v => long.Parse(v, CultureInfo.InvariantCulture)).ToArray();
-            var run = new Measurement(values[0] >> 20, values[1] >> 20, (int)values[2]);
+            var lines = (await stdout).Split('\n', 2);
+            var values = lines[0].Split(' ').Select(v => long.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            var run = new Measurement(values[0] >> 20, values[1] >> 20, (int)values[2], lines[1].Trim());
             output.WriteLine($"{parallel}× {name}, {new FileInfo(photo).Length / 1e6:0.0} MB: " +
                              $"základ {run.BaselineMb} MB, špička {run.PeakMb} MB, uloženo {run.Stored}");
             return run;

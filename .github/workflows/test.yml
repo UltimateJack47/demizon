@@ -22,6 +22,7 @@ jobs:
   # Paměť zpracování fotek se měří na samostatném procesu. Linux je tu podstatný, produkce běží na něm.
   memory:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

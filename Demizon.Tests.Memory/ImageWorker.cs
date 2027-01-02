@@ -11,7 +11,7 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace Demizon.Tests.Memory;
 
 /// <summary>
-/// Měřený proces: zpracuje fotky stejnou cestou jako aplikace a vypíše špičku paměti. Argumenty: počet
+/// Měřený proces: zpracuje fotky stejnou cestou jako aplikace a vypíše špičku paměti a důvod odmítnutí. Argumenty: počet
 /// souběžných nahrání a cesta k fotce.
 /// </summary>
 internal static class ImageWorker
@@ -39,6 +39,7 @@ internal static class ImageWorker
 
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"{baseline} {WorkingSet().Peak} {results.Count(r => r.IsSuccessful)}"));
+        Console.WriteLine(results[0].ErrorMessage);
         return 0;
     }
 
