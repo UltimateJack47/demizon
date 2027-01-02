@@ -426,7 +426,7 @@ jež dělá až okruh.
 
 Test na vlastní stránce volá `LoginAsync(page, …)`, přihlášení znovu nepíše. `LoginAsync` čeká na odkaz „Odhlásit“, bez
 toho by testy administrace prošly i nad stránkou „jen pro přihlášené členy“. Nepovedené přihlášení zkouší
-`SubmitLoginAsync`.
+`SubmitLoginAsync`. Prázdná tabulka kontrolu popisků buněk shodí, řádek do každé sází `AppHost`.
 
 Obě pomůcky čtou interní značky z `blazor.server.js` (`_blazorEvents_*`, `_blazorInputFileNextFileId`). Kdyby je nová
 verze .NET přejmenovala, spadnou všechny testy naráz na čekání v `E2ETestBase`.

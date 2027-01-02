@@ -182,9 +182,8 @@ public class AdminWalkthroughTests(E2EFixture fixture) : E2ETestBase(fixture)
             new PageWaitForSelectorOptions { Timeout = 20_000 });
         await ExpectAllowedAsync(page);
 
-        var cells = await page.Locator("table tbody td").CountAsync();
-        if (cells == 0)
-            return; // prázdná tabulka — o popiscích nic neříká
+        // Prázdná tabulka by o popiscích nic neřekla, řádek do každé sází AppHost.
+        await Expect(page.Locator("table tbody td").First).ToBeVisibleAsync();
 
         var unlabeled = await page.EvaluateAsync<int>(
             "() => Array.from(document.querySelectorAll('table tbody td'))"
