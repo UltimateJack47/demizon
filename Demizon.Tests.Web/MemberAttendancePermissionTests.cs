@@ -101,7 +101,7 @@ public class MemberAttendancePermissionTests : IAsyncLifetime
     private async Task OpenAsAsync(params UserRole[] roles)
     {
         var claims = roles.Select(r => new Claim(ClaimTypes.Role, r.ToString()))
-            .Append(new Claim(ClaimTypes.Name, ActorLogin));
+            .Append(new Claim(ClaimTypes.PrimarySid, _actorId.ToString()));
         var user = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
         Property("AuthenticationState").SetValue(_page, Task.FromResult(new AuthenticationState(user)));
 
