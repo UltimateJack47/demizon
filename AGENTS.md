@@ -90,6 +90,8 @@
 ## Notifications and external integrations
 - FCM mobile push: `Demizon.Mvc/Services/FcmService.cs`, device tokens in `DeviceTokens` table, endpoints in `Controllers/Api/NotificationsController.cs`.
 - Web Push (browser): `Services/Notification/WebPushSender.cs` uses VAPID settings and `PushSubscriptions`; it is driven by `UnifiedNotificationService` (the only registered notification hosted service).
+- **The web push permission is requested only in the native listener at the end of `push-notifications.js`** (`[data-push-toggle]`), never from Blazor: iOS refuses a request that comes after a SignalR round trip. `demizonPush.subscribe` only waits for the answer. MudSwitch handles the keyboard without a click, hence the `keydown` listener.
+- Styles for the site opened from the home screen go under `.demi-installed` (set by `installed-app.js`) and use `--demi-inset-*`; a new bar stuck to the top or bottom needs them. Do not put `viewport-fit=cover` into `_Layout.cshtml`, it would change the site in a browser. Details: `docs/features/upozorneni-iphone/`.
 - Google Calendar sync is triggered by attendance updates (`AttendancesController`) and OAuth endpoints (`/google/connect`, `/google/callback`) in `Program.cs`.
 
 ## Configuration, secrets, and local setup
