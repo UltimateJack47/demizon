@@ -7,6 +7,7 @@ namespace Demizon.Dal.Interceptors;
 /// Nastaví connection-level PRAGMA po každém otevření SQLite spojení.
 /// PRAGMA journal_mode=WAL je persistentní (uloží se do souboru), ale tyto
 /// jsou connection-level — musí se aplikovat na každé nové spojení.
+/// Výjimka je <c>auto_vacuum</c>, ten se nastaví jednou, v prázdné databázi.
 /// </summary>
 public class SqliteBusyTimeoutInterceptor : DbConnectionInterceptor
 {
@@ -36,6 +37,15 @@ public class SqliteBusyTimeoutInterceptor : DbConnectionInterceptor
     /// </summary>
     private const string Synchronous = "NORMAL";
 
+    private static readonly string PragmaBatch =
+        $"PRAGMA busy_timeout={BusyTimeoutMs};" +
+        $"PRAGMA journal_size_limit={JournalSizeLimitBytes};" +
+        $"PRAGMA wal_autocheckpoint={WalAutoCheckpointPages};" +
+        $"PRAGMA synchronous={Synchronous};";
+
+    /// <summary>0 only for a database nobody has written to yet.</summary>
+    private const string PageCount = "PRAGMA page_count;";
+
     /// <summary>
     /// <c>auto_vacuum=INCREMENTAL</c> is database-level. Setting it on an existing DB
     /// that was created with <c>NONE</c> (EF Core default) has <b>no effect</b> until a
@@ -44,36 +54,39 @@ public class SqliteBusyTimeoutInterceptor : DbConnectionInterceptor
     /// <code>sqlite3 /data/demizon.sqlite "PRAGMA auto_vacuum=INCREMENTAL; VACUUM;"</code>
     /// After that, <c>PRAGMA incremental_vacuum(N)</c> (see DiskMaintenanceService)
     /// can reclaim free pages without a full rewrite.
+    /// <para>
+    /// Only for an empty database: on one that already has it, the statement takes the write lock, so every
+    /// opened connection waited until a write in progress finished.
+    /// </para>
     /// </summary>
-    private static readonly string PragmaBatch =
-        $"PRAGMA busy_timeout={BusyTimeoutMs};" +
-        $"PRAGMA journal_size_limit={JournalSizeLimitBytes};" +
-        $"PRAGMA wal_autocheckpoint={WalAutoCheckpointPages};" +
-        $"PRAGMA synchronous={Synchronous};" +
-        "PRAGMA auto_vacuum=INCREMENTAL;";
+    private const string AutoVacuum = "PRAGMA auto_vacuum=INCREMENTAL;";
 
     public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
     {
-        ApplyPragmas(connection);
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = PragmaBatch;
+        cmd.ExecuteNonQuery();
+
+        cmd.CommandText = PageCount;
+        if (cmd.ExecuteScalar() is not 0L)
+            return;
+
+        cmd.CommandText = AutoVacuum;
+        cmd.ExecuteNonQuery();
     }
 
     public override async Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData,
         CancellationToken cancellationToken = default)
     {
-        await ApplyPragmasAsync(connection, cancellationToken);
-    }
-
-    private static void ApplyPragmas(DbConnection connection)
-    {
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = PragmaBatch;
-        cmd.ExecuteNonQuery();
-    }
-
-    private static async Task ApplyPragmasAsync(DbConnection connection, CancellationToken ct)
-    {
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = PragmaBatch;
-        await cmd.ExecuteNonQueryAsync(ct);
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+
+        cmd.CommandText = PageCount;
+        if (await cmd.ExecuteScalarAsync(cancellationToken) is not 0L)
+            return;
+
+        cmd.CommandText = AutoVacuum;
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 }
