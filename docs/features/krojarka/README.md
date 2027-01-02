@@ -96,6 +96,8 @@ Draft ──(fotka u každého řádku)──► Pending ──(příjemce potvr
   něj předávající. Kus v `Draft`/`Pending` nejde dát do jiné předávky.
 - **Bez fotky u každého řádku nejde předávku odeslat** (platí i pro šarži —
   fotí se těch N kusů).
+- **Fotka přibude jen k rozpracované předávce.** Stav se ověřuje znovu po zpracování, protože nahrávání mohlo čekat
+  ve frontě a předávka se mezitím odeslat. Web po dobu nahrávání odeslání nepustí.
 - **Potvrzuje vždy příjemce, sám, svým přihlášením.** QR z profilu jen
   identifikuje, koho se předávka týká. Potvrzení dává teprve přihlášený
   příjemce — kdo by si QR vyfotil, předávku za něj nepotvrdí.
