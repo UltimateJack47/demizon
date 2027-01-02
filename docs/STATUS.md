@@ -28,8 +28,7 @@ nekopírují se sem, aby nezastaraly na dvou místech.
 Smazat, až to bude vyřízené.
 
 1. **Čeká na Jožku:**
-   - souhlas s vlastním podpisovým klíčem místo debug, se stažením APK na webu po přihlášení a s hláškou „je nová verze“
-     (přidá do API verzi a stažení).
+   - teď nic. Později vygeneruje podpisový klíč pro Android (#15) a vyzkouší appku na telefonu.
 2. **Adresa pro pilot:** `demizon.duckdns.org`, míří na server (ověřeno 2027-01-02). Na `demizon.cz` až po ověření v souboru
    na testovacích datech.
    **Změřeno na `jacks-stardust` 2027-01-02:** volná paměť 491 z 950 MB, swap 225 z 511 MB, volný disk 4,1 z 8,9 GB, OOM žádné.
@@ -37,7 +36,8 @@ Smazat, až to bude vyřízené.
    **Návrh provozu:** zálohy stejným rclone na OneDrive jako mru.sk, jen přidat šifrování. Google bude během roku 2027
    vyžadovat ověřeného vývojáře i u APK mimo Play: účet zdarma do 50 zařízení, neomezený 25 dolarů.
 3. **Běží:** [deník pilotu](features/denik-pilotu/README.md), krok 1 (#11). Hned po něm [PostgreSQL](features/postgresql/README.md) (#14), před prvním nasazením.
-   Potom mobil (#12) a „Nahlásit problém“ (#13).
+   Potom mobilní deník (#12), podpisový klíč a sestavení APK (#15), stažení z webu a hláška o nové verzi (#16, schváleno 2027-01-02)
+   a „Nahlásit problém“ (#13).
 4. Na počítači chybí Android SDK, APK tu nejde sestavit.
 
 ---
