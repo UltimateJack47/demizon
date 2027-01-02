@@ -39,8 +39,7 @@ public class EventsController(
         var memberId = User.GetMemberId();
 
         // Event.DateFrom je místní čas.
-        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(calendarOptions.Value.TimeZone);
-        var today = TimeZoneInfo.ConvertTimeFromUtc(timeProvider.GetUtcNow().UtcDateTime, timeZone).Date;
+        var today = timeProvider.GetEnsembleNow(calendarOptions.Value).Date;
 
         var events = await eventService.GetAll()
             .Where(e => e.DateFrom >= today)
