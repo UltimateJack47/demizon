@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace Demizon.Mvc.Pages;
@@ -8,19 +7,14 @@ namespace Demizon.Mvc.Pages;
 [IgnoreAntiforgeryToken]
 public class ErrorModel : PageModel
 {
-    public string? RequestId { get; set; }
+    private const int CodeMaxLength = 10;
 
-    public bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+    public string? Code { get; private set; }
 
-    private readonly ILogger<ErrorModel> _logger;
-
-    public ErrorModel(ILogger<ErrorModel> logger)
+    public void OnGet(string? code)
     {
-        _logger = logger;
-    }
-
-    public void OnGet()
-    {
-        RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier;
+        // Anyone can write anything into the address, the page shows only what looks like a code.
+        if (code is { Length: > 0 and <= CodeMaxLength } && code.All(char.IsAsciiLetterOrDigit))
+            Code = code;
     }
 }

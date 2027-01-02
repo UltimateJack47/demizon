@@ -39,6 +39,7 @@ public class AuditSaveChangesInterceptor(
         nameof(SentNotification),
         nameof(DeviceToken),
         nameof(AnnouncementRead),
+        nameof(ActivityEntry),
         "File",
     };
 

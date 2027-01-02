@@ -68,6 +68,11 @@
 - `Member.Login` is unique regardless of letter case (`NOCASE`, ASCII only), deleted members included; signing in ignores the case too. Before changing a login call `MemberService.CheckLoginAsync`: `UpdateAsync` itself only fails on the index.
 - **Find the signed-in member by `User.GetMemberId()`, never by the login in the cookie.** A cookie lives 30 days and its login may belong to someone else by now.
 - Member soft delete is implemented by EF global query filter (`Member.DeletedAt == null`) in `DemizonContext`; avoid bypassing with raw SQL unless intentional.
+- **Activity journal (`docs/features/denik-pilotu/`) never stores a password, token, body, query string or field value.**
+  A secret in a route must not be a number nor a parameter named `code`, those are stored (`ActivityPath`). At `LogError` with an
+  exception only the message template is stored, so put secrets neither into the template nor into `Exception.Message`.
+  `ActivityMiddleware` stays outside `UseExceptionHandler`, `AddActivityJournal` stays before all other hosted services, and
+  `ActivityRecorder` stays in `App.razor`, not in a layout.
 - Audit logging is automatic through `AuditSaveChangesInterceptor`; `ICurrentUserAccessor` is expected to be available in web hosts.
 - SQLite concurrency is intentional: app startup calls `EnableWalMode()` so the host and `sqlite3` backup can share the same file.
 - `SqliteBusyTimeoutInterceptor` runs on every connection open: never add a PRAGMA there that takes the write lock.

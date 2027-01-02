@@ -20,6 +20,7 @@ public class DemizonContext(DbContextOptions options) : DbContext(options)
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     public DbSet<DeviceToken> DeviceTokens { get; set; } = null!;
     public DbSet<AuditLog> AuditLogs { get; set; } = null!;
+    public DbSet<ActivityEntry> ActivityEntries { get; set; } = null!;
     public DbSet<SentNotification> SentNotifications { get; set; } = null!;
     public DbSet<RehearsalCancellation> RehearsalCancellations { get; set; } = null!;
 
@@ -403,8 +404,32 @@ public class DemizonContext(DbContextOptions options) : DbContext(options)
                 .HasForeignKey(x => x.ItemId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
+
+        modelBuilder.Entity<ActivityEntry>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.At);
+            b.HasIndex(x => new { x.MemberId, x.At });
+            b.HasIndex(x => x.ErrorCode);
+            b.HasIndex(x => x.Session);
+            // SQLite returns DateTime without Kind.
+            b.Property(x => x.At).HasConversion(at => at, at => DateTime.SpecifyKind(at, DateTimeKind.Utc));
+            b.Property(x => x.Source).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Name).HasMaxLength(ActivityNameMaxLength).IsRequired();
+            b.Property(x => x.Text).HasMaxLength(ActivityTextMaxLength);
+            b.Property(x => x.ErrorCode).HasMaxLength(ActivityCodeMaxLength);
+            b.Property(x => x.Details).HasMaxLength(ActivityDetailsMaxLength);
+            b.Property(x => x.Session).HasMaxLength(ActivityCodeMaxLength);
+            b.Property(x => x.Client).HasMaxLength(ActivityClientMaxLength);
+        });
     }
 
+    public const int ActivityNameMaxLength = 200;
+    public const int ActivityTextMaxLength = 500;
+    public const int ActivityDetailsMaxLength = 8000;
+    public const int ActivityCodeMaxLength = 32;
+    public const int ActivityClientMaxLength = 200;
     public const int RehearsalCancellationReasonMaxLength = 200;
     public const int DanceNotationMaxLength = 20_000;
     public const int AnnouncementTitleMaxLength = 100;

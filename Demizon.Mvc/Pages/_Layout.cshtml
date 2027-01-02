@@ -24,13 +24,9 @@
     @RenderBody()
 
     <div id="blazor-error-ui">
-        <environment include="Staging,Production">
-            An error has occurred. This application may no longer respond until reloaded.
-        </environment>
-        <environment include="Development">
-            An unhandled exception has occurred. See browser dev tools for details.
-        </environment>
-        <a href="" class="reload">Reload</a>
+        Něco se pokazilo a stránka přestala reagovat. Načti ji znovu. Když se to opakuje, pošli správci webu
+        kód <strong class="error-code">@Demizon.Mvc.Services.Activity.ActivityScope.Current?.Code</strong>.
+        <a href="" class="reload">Načíst znovu</a>
         <a class="dismiss">🗙</a>
     </div>
 
@@ -40,5 +36,6 @@
     <script src="~/js/gallery.js" asp-append-version="true"></script>
     <script src="~/js/push-notifications.js" asp-append-version="true"></script>
     <script src="~/js/sign-in.js" asp-append-version="true"></script>
+    <script src="~/js/activity.js" asp-append-version="true"></script>
 </body>
 </html>

@@ -452,13 +452,21 @@ a, .btn-link {
     background: lightyellow;
     bottom: 0;
     box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    box-sizing: border-box;
+    color: #4A3420;
     display: none;
     left: 0;
-    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    padding: 0.6rem 3rem 0.7rem 1.25rem;
     position: fixed;
     width: 100%;
-    z-index: 1000;
+    /* Above the drawer and dialogs of MudBlazor, the code in it is all the member has after a crash. */
+    z-index: 2000;
 }
+
+    #blazor-error-ui .reload {
+        color: inherit;
+        text-decoration: underline;
+    }
 
     #blazor-error-ui .dismiss {
         cursor: pointer;
@@ -798,4 +806,22 @@ a, .btn-link {
 
 .demi-installed .glightbox-container .gclose {
     margin: var(--demi-inset-top) var(--demi-inset-right) 0 0;
+}
+
+/* Activity journal: long addresses and stack traces must not widen the page on a phone. */
+.activity-text {
+    overflow-wrap: anywhere;
+}
+
+.activity-client {
+    font-size: 0.75rem;
+}
+
+.activity-details {
+    font-size: 0.75rem;
+    max-height: 400px;
+    overflow: auto;
+    text-align: left;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }

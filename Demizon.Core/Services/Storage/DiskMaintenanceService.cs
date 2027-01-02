@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Demizon.Core.Services.Storage;
 
 /// <summary>
-/// Purges stale AuditLog / RefreshToken / SentNotification rows and forces a WAL truncate.
+/// Purges stale AuditLog / RefreshToken / SentNotification / ActivityEntry rows and forces a WAL truncate.
 /// The hosted service in MVC schedules this hourly on a short-lived scope so checkpoint
 /// is not blocked by Blazor Server circuits holding a scoped <see cref="DemizonContext"/>.
 /// </summary>
@@ -16,6 +16,7 @@ public sealed class DiskMaintenanceService(
 {
     public static readonly TimeSpan AuditLogRetention = TimeSpan.FromDays(90);
     public static readonly TimeSpan SentNotificationRetention = TimeSpan.FromDays(180);
+    public static readonly TimeSpan ActivityRetention = TimeSpan.FromDays(30);
 
     public async Task RunCycleAsync(CancellationToken cancellationToken = default)
     {
@@ -43,11 +44,15 @@ public sealed class DiskMaintenanceService(
                         && !(n.NotificationType == NotificationType.NewEvent && n.EventId != null))
             .ExecuteDeleteAsync(ct);
 
-        if (auditDeleted > 0 || tokensDeleted > 0 || notifDeleted > 0)
+        var activityDeleted = await db.ActivityEntries
+            .Where(a => a.At < now - ActivityRetention)
+            .ExecuteDeleteAsync(ct);
+
+        if (auditDeleted > 0 || tokensDeleted > 0 || notifDeleted > 0 || activityDeleted > 0)
         {
             logger.LogInformation(
-                "Purged {Audit} audit logs, {Tokens} refresh tokens, {Notifs} sent notifications.",
-                auditDeleted, tokensDeleted, notifDeleted);
+                "Purged {Audit} audit logs, {Tokens} refresh tokens, {Notifs} sent notifications, {Activity} activity entries.",
+                auditDeleted, tokensDeleted, notifDeleted, activityDeleted);
         }
     }
 

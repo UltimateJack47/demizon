@@ -57,6 +57,12 @@
             Fotografie
         </MudNavLink>
     </AuthorizeView>
+    <AuthorizeView Roles="@RoleNames.Admin">
+        <MudNavLink Href="@(NavigationManager.BaseUri + "Admin/Activity")"
+                    Icon="@Icons.Material.Filled.History">
+            Deník
+        </MudNavLink>
+    </AuthorizeView>
     <MudNavLink Href="@(NavigationManager.BaseUri + "Admin/Profile")"
                 Icon="@Icons.Material.Filled.AccountCircle">
         Profil

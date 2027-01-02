@@ -12,6 +12,7 @@ using Demizon.Dal.Extensions;
 using Demizon.Core.Services.Authentication;
 using Demizon.Mvc.Extensions;
 using Demizon.Mvc.Services;
+using Demizon.Mvc.Services.Activity;
 using Demizon.Mvc.Services.Authentication;
 using Demizon.Mvc.Services.Extensions;
 using Demizon.Mvc.Services.Notification;
@@ -86,6 +87,7 @@ builder.Services.AddServerSideBlazor(options =>
 });
 builder.Services.AddMudServices();
 
+builder.Services.AddActivityJournal();
 builder.Services.AddCoreServices();
 builder.Services.AddMvcServices();
 builder.Services.AddAuthenticationServices(builder.Configuration, builder.Environment);
@@ -178,6 +180,8 @@ var app = builder.Build();
 // Secure cookies, rate limiter) — jinak vidí http a adresu proxy.
 app.UseForwardedHeaders();
 
+app.UseMiddleware<ActivityMiddleware>();
+
 // Configure the HTTP request pipeline.
 // R7.8: API endpointy jsou zdokumentovány jako Minimal API – strojově čitelný popis
 // Swagger UI vyžaduje Microsoft.AspNetCore.OpenApi, které je v konfliktu s UseRazorSourceGenerator=false.
@@ -208,23 +212,24 @@ if (!app.Environment.IsDevelopment())
     {
         errorApp.Run(async context =>
         {
+            var code = ActivityScope.Current?.Code;
             var exceptionFeature = context.Features.Get<IExceptionHandlerFeature>();
             if (exceptionFeature is not null)
             {
                 var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
-                logger.LogError(exceptionFeature.Error, "Neošetřená výjimka v požadavku {Method} {Path}",
-                    context.Request.Method, context.Request.Path);
+                logger.LogError(exceptionFeature.Error, "Neošetřená výjimka v požadavku {Method} {Path}, kód {Code}",
+                    context.Request.Method, context.Request.Path, code);
             }
 
             if (context.Request.Path.StartsWithSegments("/api"))
             {
                 context.Response.StatusCode = StatusCodes.Status500InternalServerError;
                 context.Response.ContentType = "application/json";
-                await context.Response.WriteAsJsonAsync(new { error = "An unexpected error occurred." });
+                await context.Response.WriteAsJsonAsync(new { error = "An unexpected error occurred.", code });
             }
             else
             {
-                context.Response.Redirect("/Error");
+                context.Response.Redirect($"/Error?code={code}");
             }
         });
     });
@@ -290,6 +295,7 @@ app.UseRouting();
 app.UseCookiePolicy();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseActivityMember();
 app.UseRateLimiter();
 
 app.MapControllers();
