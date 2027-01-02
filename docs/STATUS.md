@@ -29,15 +29,17 @@ Smazat, až to bude vyřízené.
 
 1. **Čeká na Jožku:**
    - adresa pro pilot. Na `demizon.cz` zatím ne (rozhodnuto 2027-01-02): nejdřív se ověří v souboru na testovacích datech.
-     Návrh `demizon.obrtlik.cz`;
-   - sledování pilotu: co uživatel dělal a jaké chyby viděl. Dnes ho pokrývá jen audit změn (90 dní) a log kontejneru;
+     Vlastní doména není. Návrh: bezplatná subdoména DuckDNS;
+   - přechod na PostgreSQL, který na serveru běží pro mru.sk. `backup_db.sh` zálohuje všechny databáze v něm, šifrovaně na
+     OneDrive. Dělat před prvním nasazením, dokud nejsou data;
    - souhlas s vlastním podpisovým klíčem místo debug, se stažením APK na webu po přihlášení a s hláškou „je nová verze“
      (přidá do API verzi a stažení).
 2. **Změřeno na `jacks-stardust` 2027-01-02:** volná paměť 491 z 950 MB, swap 225 z 511 MB, volný disk 4,1 z 8,9 GB, OOM žádné.
    Pilot se vejde, ale `--memory=768m` z `nasazeni.md` je moc, návrh 448 MB. Na hostiteli chybí `sqlite3` pro zálohy, rclone tam je.
    **Návrh provozu:** zálohy stejným rclone na OneDrive jako mru.sk, jen přidat šifrování. Google bude během roku 2027
    vyžadovat ověřeného vývojáře i u APK mimo Play: účet zdarma do 50 zařízení, neomezený 25 dolarů.
-3. Na počítači chybí Android SDK, APK tu nejde sestavit.
+3. **Běží:** [deník pilotu](features/denik-pilotu/README.md), krok 1 (#11). Potom mobil (#12) a „Nahlásit problém“ (#13).
+4. Na počítači chybí Android SDK, APK tu nejde sestavit.
 
 ---
 
