@@ -20,7 +20,7 @@
 ## Scope and current source of truth
 - Work primarily in `Demizon.Mvc` (Blazor Server + API in one host); this is the only web host. Flutter talks to it. There is no `Demizon.Api` project any more (removed in `71d9916`).
 - Shared layers: `Demizon.Contracts` (DTOs), `Demizon.Core` (business services), `Demizon.Dal` (EF Core + SQLite), `Demizon.Common` (settings/exceptions/helpers).
-- Mobile client: `demizon_flutter/` is the only maintained one. `Demizon.Maui` is **no longer maintained** (decided 2026-10-26): it is out of `Demizon.slnx`, does not compile against the current contracts, and API changes do not keep it working. The folder stays only as a historical reference. See `docs/features/flutter-prepis/`.
+- Mobile client: `demizon_flutter/`. Its predecessor `Demizon.Maui` was removed on 2027-01-02 (last present in `c7486aa`); Dart comments that name a MAUI file refer to that commit. See `docs/features/flutter-prepis/`.
 - Tests: `Demizon.Tests.Unit` (fast logic, must not reference `Demizon.Mvc`), `Demizon.Tests.Web` (anything that needs the web host project, HTTP via `WebApplicationFactory`), `Demizon.Tests.Integration` (real SQLite), `Demizon.Tests.E2E` (Playwright against the running app).
 
 ## Architecture map (how data flows)
@@ -28,7 +28,7 @@
 - Controllers in `Demizon.Mvc/Controllers/Api/*` call Core services, then map entities to DTOs via `Demizon.Mvc/Mapping/ContractMappingExtensions.cs`.
 - Core DI is centralized in `Demizon.Core/Extensions/CoreServicesRegistrationExtension.cs`; add service registrations there.
 - Persistence is centralized in `Demizon.Dal/DemizonContext.cs` + `Demizon.Dal/Extensions/DatabaseServiceConfigurationExtension.cs`.
-- Flutter consumes API contracts via dio + retrofit (`demizon_flutter/lib/api/api_client.dart`). MAUI's Refit `IApiClient.cs` is historical only.
+- Flutter consumes API contracts via dio + retrofit (`demizon_flutter/lib/api/api_client.dart`).
 
 ## Project-specific patterns you must follow
 - **Core write operations return `Result` / `Result<T>`, never `bool`.** `CreateAsync` and
@@ -99,7 +99,7 @@
 - Restore/build main solution: `dotnet restore Demizon.slnx` then `dotnet build Demizon.slnx`.
 - The solution is the **XML `.slnx` format** (migrated 2026-09-02); there is no `Demizon.sln` any more.
   Keeping both would make every solution-discovering tool ambiguous (`MSB1011`).
-- `dotnet build Demizon.slnx` builds everything (no MAUI since 2026-10-26). For tests use the filters:
+- `dotnet build Demizon.slnx` builds everything. For tests use the filters:
   - `dotnet test Demizon.Backend.slnf` — unit + web + integration. The fast gate; no external dependency.
   - `dotnet test Demizon.E2E.slnf` — Playwright in a real browser. Needs Chromium once:
     `pwsh Demizon.Tests.E2E/bin/Release/net10.0/playwright.ps1 install chromium`.
