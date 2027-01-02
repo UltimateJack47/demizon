@@ -25,6 +25,7 @@ LICENSE
 README.md
 graft/
 docs/
+# Removed from git, but its ignored Firebase secrets stay in older checkouts.
 Demizon.Maui/
 demizon_flutter/
 **/*.sqlite

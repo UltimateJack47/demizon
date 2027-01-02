@@ -1,11 +1,14 @@
 @page "/Admin/Rehearsals"
 @using System.Globalization
 @using System.Security.Claims
+@using Demizon.Common.Configuration
 @using Demizon.Core.Services.Member
 @using Demizon.Core.Services.Rehearsal
 @using Demizon.Dal.Entities
+@using Demizon.Mvc.Extensions
 @using Demizon.Mvc.Pages.Admin.Attendance.Components
 @using Demizon.Mvc.Services.Rehearsal
+@using Microsoft.Extensions.Options
 
 @attribute [Authorize(Roles = RoleNames.RehearsalManagers)]
 @layout AdminMainLayout
@@ -15,6 +18,8 @@
 @inject IMemberService MemberService
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject IOptions<GoogleCalendarSettings> CalendarOptions
+@inject TimeProvider TimeProvider
 
 <PageTitle>@PageService.GetTitle()</PageTitle>
 
@@ -127,7 +132,7 @@
 
     private async Task LoadAsync()
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = DateOnly.FromDateTime(TimeProvider.GetEnsembleNow(CalendarOptions.Value));
         _upcoming = await RehearsalService.GetRangeAsync(today, today.AddDays(7 * UpcomingWeeks));
         // Od začátku minulého měsíce: čerstvě proběhlé výjimky se ještě hodí vidět.
         var since = new DateOnly(today.Year, today.Month, 1).AddMonths(-1);

@@ -348,10 +348,8 @@ bez konzole a zařízení dál nejde. Až bude čas, jdi shora dolů.
        `main.dart` volá `Firebase.initializeApp()` bez options, takže Android bere
        nativní config a `firebase_options.dart` se neimportuje (nebyl by na CI).
        iOS vynechán — konfigurace chce Mac.
-2. [ ] **Ikony a splash** ze `Demizon.Maui/Resources/AppIcon/` a
-       `demizon_flutter/assets/images/demizon_logo.jpg`:
-       `flutter_launcher_icons` + `flutter_native_splash`, pak
-       `dart run flutter_launcher_icons` a `dart run flutter_native_splash:create`.
+2. [x] **Ikony a úvodní obrazovka** (2027-01-02), viz
+       [poslední sekce](#ikony-zpět-z-notifikace-a-konec-maui-2027-01-02-hotovo). Zbývá pohled na telefonu.
 3. [ ] **Release podpis.** `android/app/build.gradle.kts` zatím podepisuje
        release debug klíčem. Aby Flutter build šel nainstalovat jako update přes
        rozdanou MAUI appku, musí mít **stejný keystore jako distribuovaná MAUI
@@ -367,7 +365,7 @@ bez konzole a zařízení dál nejde. Až bude čas, jdi shora dolů.
        foreground), auth refresh po 5 min / 401.
 5. [x] `Demizon.Maui` vyřazená z `Demizon.slnx` dřív, než se čekalo (2026-10-26):
        **MAUI se už neudržuje**, Flutter ji nahradil. Kontrakt `roles` ji rozbil
-       ([`role-clenu`](../role-clenu/README.md)), složka zůstává jen jako historie.
+       ([`role-clenu`](../role-clenu/README.md)). Složka je od 2027-01-02 z repa pryč.
 
 Offline cache se záměrně nedělá (MAUI ji neměla).
 
@@ -380,7 +378,7 @@ Offline cache se záměrně nedělá (MAUI ji neměla).
 - [x] ~~Zkopírovat `assets/images/demizon_logo.jpg`~~ — hotovo, včetně `.svg` varianty
 - [x] ~~`applicationId` na `com.demizon.administrace`~~ — hotovo
 - [x] ~~Spustit na zařízení~~ — běží na emulátoru Pixel 9 / API 36
-- [ ] Firebase, ikony, fyzický telefon — **odloženo**, postup nahoře
+- [ ] Firebase, fyzický telefon — **odloženo**, postup nahoře
       v *Až budeš mít Firebase a telefon*.
 
 ### Zbývá dopsat
@@ -414,7 +412,7 @@ Offline cache se záměrně nedělá (MAUI ji neměla).
       `/events/0?rehearsalDate=` jako zkoušku, `MemberAttendanceTarget` taky.
       Z tabulky ověřeno na emulátoru; z notifikace zbývá na telefonu.
 
-## Ikony, zpět z notifikace a konec MAUI (2027-01-02, probíhá)
+## Ikony, zpět z notifikace a konec MAUI (2027-01-02, hotovo)
 
 Soubory: `demizon_flutter/`, `Demizon.Maui/`, zmínky o MAUI v `AGENTS.md`, `.dockerignore`, `.gitignore`. Bez nové závislosti.
 
@@ -423,3 +421,22 @@ Soubory: `demizon_flutter/`, `Demizon.Maui/`, zmínky o MAUI v `AGENTS.md`, `.do
 - **AC-2** Detail předávky krojů otevřený z notifikace má cestu zpět, i když appku spustila notifikace.
   Stejně se ověří ostatní cíle notifikací.
 - **AC-3** Složka `Demizon.Maui` je z gitu pryč a nic na ni neodkazuje jako na existující.
+
+### Výsledek
+
+**Ikona a úvodní obrazovka.** Zdroj je `demizon_flutter/tool/app_icon/appicon.svg` (přesunutý z MAUI), obrázky z něj
+vyrobí `render.dart` vedle něj; postup je v jeho hlavičce. Podklad ikony je bílý jako v MAUI, v obou režimech.
+Barvu úvodní obrazovky MAUI nemělo, bere se pozadí stránky z `theme.dart`, aby start neproblikl; logo je ve světlém
+režimu černé, v tmavém světlé. Android má navíc jednobarevnou ikonu pro motiv podle tapety a vlastní styly pro
+Android 12+. iOS má stejnou ikonu a úvodní obrazovku. Shodu barev a velikostí hlídá `test/app_icon_test.dart`.
+
+**Zpět z notifikace.** Chybělo jen u předávky krojů. Detail otevřený z notifikace teď vede zpět na „Moje kroje“,
+správce krojárky na tab „Krojárka“, šipkou i systémovým tlačítkem. Akce, program, zkouška, „Moje kroje“ a oznámení
+byly v pořádku. Všechny cíle ve třech situacích (notifikace appku spustí, přivede z pozadí, přijde do otevřené)
+prochází `test/notification_targets_test.dart` přes skutečný router.
+
+**MAUI.** Poslední commit se složkou je `c7486aa`. V `.gitignore` a `.dockerignore` zůstala schválně: ve starších
+checkoutech po ní zbyly ignorované soubory s klíči Firebase.
+
+**Neověřeno:** APK ani iOS build se nestavěl (chybí Android SDK a Mac). Zdroje Androidu prošly nástrojem `aapt2`
+(compile i link), obrázky kontrolou v kruhové masce. Zbývá pohled na telefonu.

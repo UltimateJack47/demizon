@@ -10,7 +10,7 @@ riderModule.iml
 /Demizon.Mvc/files
 /Demizon.Mvc/dp-keys/
 
-# Firebase secrets — copy FirebaseConfig.template.cs → FirebaseConfig.cs and fill in values
+# Firebase secrets of the removed MAUI client. The ignored files outlive the folder in older checkouts.
 /Demizon.Maui/Platforms/Android/FirebaseConfig.cs
 /Demizon.Maui/Platforms/Android/google-services.json
 /Demizon.Mvc/demizon.sqlite-shm

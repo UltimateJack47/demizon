@@ -49,7 +49,7 @@ Vlastněné soubory: `Demizon.Mvc` kromě `Controllers/`, `Services/` a stránek
 [`opravy-z-auditu`](../opravy-z-auditu/README.md); testy v `Demizon.Tests.Web` a `Demizon.Tests.E2E` v nových souborech.
 
 - **AC-1** Web má manifest (`display: standalone`, název Demižón, `start_url` na docházku, ikony 192, 512 a maskable)
-  a `apple-touch-icon` 180 px bez průhlednosti. Zdroj ikony je `Demizon.Maui/Resources/AppIcon/appicon.svg`.
+  a `apple-touch-icon` 180 px bez průhlednosti. Zdroj ikony je `demizon_flutter/tool/app_icon/appicon.svg`.
   Všechny odkazované soubory existují a vracejí správný typ, i nepřihlášenému.
 - **AC-2** `service-worker.js` ukazuje na existující ikonu i odznak.
 - **AC-3** Povolení se v prohlížeči vyžádá přímo v obsluze klepnutí, bez předchozí cesty na server a bez čekání na jiný

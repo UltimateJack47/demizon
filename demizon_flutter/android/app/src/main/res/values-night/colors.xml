@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DemizonColors.pageBackgroundDark a DemizonPalette.dark.textPrimary. -->
+    <color name="launch_background">#1A1008</color>
+    <color name="launch_logo">#FBF6EE</color>
+</resources>

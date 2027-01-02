@@ -22,17 +22,30 @@ class CostumeTransferScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final transfer = ref.watch(costumeTransferProvider(transferId));
+    final isKeeper = ref.watch(authControllerProvider).session?.roles.contains(kCostumeKeeperRole) ?? false;
+    // Z notifikace se otevře jen detail, pod ním nic není.
+    final isFirst = ModalRoute.of(context)?.isFirst ?? false;
+    void leave() => context.go(isKeeper ? AppRoutes.costumeStore : AppRoutes.myCostumes);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Předávka')),
-      body: transfer.when(
-        data: (t) => _Body(transfer: t),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Text(apiErrorText(e, 'Předávku se nepodařilo načíst.'),
-                style: const TextStyle(color: DemizonColors.error)),
+    return PopScope(
+      canPop: !isFirst,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) leave();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: isFirst ? BackButton(onPressed: leave) : null,
+          title: const Text('Předávka'),
+        ),
+        body: transfer.when(
+          data: (t) => _Body(transfer: t),
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Text(apiErrorText(e, 'Předávku se nepodařilo načíst.'),
+                  style: const TextStyle(color: DemizonColors.error)),
+            ),
           ),
         ),
       ),

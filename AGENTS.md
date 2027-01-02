@@ -20,7 +20,7 @@
 ## Scope and current source of truth
 - Work primarily in `Demizon.Mvc` (Blazor Server + API in one host); this is the only web host. Flutter talks to it. There is no `Demizon.Api` project any more (removed in `71d9916`).
 - Shared layers: `Demizon.Contracts` (DTOs), `Demizon.Core` (business services), `Demizon.Dal` (EF Core + SQLite), `Demizon.Common` (settings/exceptions/helpers).
-- Mobile client: `demizon_flutter/` is the only maintained one. `Demizon.Maui` is **no longer maintained** (decided 2026-10-26): it is out of `Demizon.slnx`, does not compile against the current contracts, and API changes do not keep it working. The folder stays only as a historical reference. See `docs/features/flutter-prepis/`.
+- Mobile client: `demizon_flutter/`. Its predecessor `Demizon.Maui` was removed on 2027-01-02 (last present in `c7486aa`); Dart comments that name a MAUI file refer to that commit. See `docs/features/flutter-prepis/`.
 - Tests: `Demizon.Tests.Unit` (fast logic, must not reference `Demizon.Mvc`), `Demizon.Tests.Web` (anything that needs the web host project, HTTP via `WebApplicationFactory`), `Demizon.Tests.Integration` (real SQLite), `Demizon.Tests.E2E` (Playwright against the running app).
 
 ## Architecture map (how data flows)
@@ -28,7 +28,7 @@
 - Controllers in `Demizon.Mvc/Controllers/Api/*` call Core services, then map entities to DTOs via `Demizon.Mvc/Mapping/ContractMappingExtensions.cs`.
 - Core DI is centralized in `Demizon.Core/Extensions/CoreServicesRegistrationExtension.cs`; add service registrations there.
 - Persistence is centralized in `Demizon.Dal/DemizonContext.cs` + `Demizon.Dal/Extensions/DatabaseServiceConfigurationExtension.cs`.
-- Flutter consumes API contracts via dio + retrofit (`demizon_flutter/lib/api/api_client.dart`). MAUI's Refit `IApiClient.cs` is historical only.
+- Flutter consumes API contracts via dio + retrofit (`demizon_flutter/lib/api/api_client.dart`).
 
 ## Project-specific patterns you must follow
 - **Core write operations return `Result` / `Result<T>`, never `bool`.** `CreateAsync` and
@@ -63,15 +63,18 @@
 - **An announcement is created only through `AnnouncementWorkflow.CreateAsync`**, which sends the push in the background; `AnnouncementService.CreateAsync` alone notifies nobody. On the web go through `UnreadAnnouncements` when marking as read or counting: it has its own scope, because the menu and the page load at the same time on one circuit context. What is a link in the text is decided in `AnnouncementText.cs` and `text_links.dart`; change both.
 - Who is expected to answer attendance (visible in attendance, not external) is `WhereAttendanceExpected()`; whether a member plays or dances is `EventLineupService.Plays`. Do not repeat either condition elsewhere.
 - `Event.DateFrom`/`DateTo` are **local Prague wall-clock time**, not UTC (clients send them without offset; `UtcDateConvertExtension` is not applied). Do not convert them from UTC. `Event.MeetingAt` follows the same rule.
+- "Today" is `timeProvider.GetEnsembleNow(calendarOptions.Value)`, never `DateTime.Today`: the server runs in UTC.
 - Member soft delete is implemented by EF global query filter (`Member.DeletedAt == null`) in `DemizonContext`; avoid bypassing with raw SQL unless intentional.
 - Audit logging is automatic through `AuditSaveChangesInterceptor`; `ICurrentUserAccessor` is expected to be available in web hosts.
 - SQLite concurrency is intentional: app startup calls `EnableWalMode()` so the host and `sqlite3` backup can share the same file.
+- `SqliteBusyTimeoutInterceptor` runs on every connection open: never add a PRAGMA there that takes the write lock.
 
 ## Auth and client integration details
 - MVC host uses cookie auth as default (Blazor) and JWT bearer for `/api/*` (`MvcAuthenticationServicesRegistrationExtension.cs`).
 - JWT member id is stored in `ClaimTypes.PrimarySid`; use `User.GetMemberId()` extension. Every role is its own `ClaimTypes.Role` claim; the token response carries them as `roles: string[]`.
 - The cookie and the JWT also carry `PasswordFingerprint` (shortened SHA-256 of the stored `PasswordHash`). Sessions are re-checked against the DB (`MemberSessionValidator`): a cookie whose roles or fingerprint no longer match is signed out, a JWT gets 401 (the client refreshes into current roles). A missing fingerprint is invalid. A test that hand-crafts a JWT must therefore use a member that exists in the DB with exactly those roles and that `PasswordHash`; the simplest way is `TokenService.GenerateToken(member)`.
 - **A password is changed only through `MemberService.UpdateAsync`**, which revokes the member's refresh tokens and deletes their `DeviceTokens` and `PushSubscriptions` in the same transaction. The device that stays signed in registers again: Flutter in `AuthController.changePassword`, the browser in `PushSubscriptionRestore.razor`. An empty `PasswordHash` in the passed member means "keep the stored one". New passwords go through `ValidationHelpers.ValidateNewPassword` (8 characters; the seed endpoint asks for 12); signing in never checks the length.
+- A change that verified the current password goes through `MemberService.ChangePasswordAsync`, which calls `UpdateAsync` and is rejected when the stored hash has changed since. The web profile and the admin do not prove the current password, they call `UpdateAsync`.
 - A member may be signed in on several devices: issuing a refresh token does not revoke the others, each one works once. Issue tokens through `TokenIssuer`, not `RefreshTokenService` directly.
 - **Refresh token reuse:** a refresh stores `RefreshToken.RotatedAt`; using that token again within a minute only gets 401, later it revokes all refresh tokens of the member. `RotatedAt` is therefore set only by a refresh, never by a logout. Anything that ends all sessions of a member goes through `RefreshTokenService.RevokeAllAsync`, which clears `RotatedAt` so that an older token cannot trigger it again. The hourly cleanup keeps rotated tokens until they expire.
 - On the web link to `/SignOut`, not `/Logout`: the page first deletes the push subscription of the browser. In the app register and revoke the device token only through `device_registration.dart`.
@@ -87,6 +90,8 @@
 ## Notifications and external integrations
 - FCM mobile push: `Demizon.Mvc/Services/FcmService.cs`, device tokens in `DeviceTokens` table, endpoints in `Controllers/Api/NotificationsController.cs`.
 - Web Push (browser): `Services/Notification/WebPushSender.cs` uses VAPID settings and `PushSubscriptions`; it is driven by `UnifiedNotificationService` (the only registered notification hosted service).
+- **The web push permission is requested only in the native listener at the end of `push-notifications.js`** (`[data-push-toggle]`), never from Blazor: iOS refuses a request that comes after a SignalR round trip. `demizonPush.subscribe` only waits for the answer. MudSwitch handles the keyboard without a click, hence the `keydown` listener.
+- Styles for the site opened from the home screen go under `.demi-installed` (set by `installed-app.js`) and use `--demi-inset-*`; a new bar stuck to the top or bottom needs them. Do not put `viewport-fit=cover` into `_Layout.cshtml`, it would change the site in a browser. Details: `docs/features/upozorneni-iphone/`.
 - Google Calendar sync is triggered by attendance updates (`AttendancesController`) and OAuth endpoints (`/google/connect`, `/google/callback`) in `Program.cs`.
 
 ## Configuration, secrets, and local setup
@@ -99,7 +104,7 @@
 - Restore/build main solution: `dotnet restore Demizon.slnx` then `dotnet build Demizon.slnx`.
 - The solution is the **XML `.slnx` format** (migrated 2026-09-02); there is no `Demizon.sln` any more.
   Keeping both would make every solution-discovering tool ambiguous (`MSB1011`).
-- `dotnet build Demizon.slnx` builds everything (no MAUI since 2026-10-26). For tests use the filters:
+- `dotnet build Demizon.slnx` builds everything. For tests use the filters:
   - `dotnet test Demizon.Backend.slnf` — unit + web + integration. The fast gate; no external dependency.
   - `dotnet test Demizon.E2E.slnf` — Playwright in a real browser. Needs Chromium once:
     `pwsh Demizon.Tests.E2E/bin/Release/net10.0/playwright.ps1 install chromium`.
