@@ -13,8 +13,9 @@ namespace Demizon.Tests.Integration.Infrastructure;
 
 public static class CostumeTestData
 {
-    public static CostumePhotoProcessor PhotoProcessor(DemizonContext db, CostumeSettings? settings = null) =>
-        new(db, Options.Create(settings ?? new CostumeSettings()),
+    public static CostumePhotoProcessor PhotoProcessor(DemizonContext db, CostumeSettings? settings = null,
+        UploadSettings? uploads = null) =>
+        new(db, Options.Create(settings ?? new CostumeSettings()), Options.Create(uploads ?? new UploadSettings()),
             Options.Create(new GoogleCalendarSettings { RedirectUri = "http://localhost", TimeZone = "Europe/Prague" }),
             NullLogger<CostumePhotoProcessor>.Instance);
 

@@ -16,7 +16,7 @@ public class FileUploadService(
     {
         var quota = await EnsureQuotaAsync(fileRequest.FileSize);
         if (quota is not null)
-            return QuotaFailed(fileRequest, quota);
+            return Failed(fileRequest, quota);
 
         // Sized up front: a growing buffer costs twice the file while the upload waits for its turn.
         using var ms = new MemoryStream((int)fileRequest.FileSize);
@@ -27,17 +27,23 @@ public class FileUploadService(
         byte[] thumbData;
         try
         {
-            var optimized = await ImageOptimizer.OptimizeAsync(ms, ct);
+            var optimized = await ImageOptimizer.OptimizeAsync(ms, UploadSettings.ImageQueueTimeout, ct);
             (fullData, thumbData) = (optimized.Full, optimized.Thumbnail);
         }
         catch (Exception ex) when (ImageOptimizer.IsDecodeFailure(ex))
         {
             return FailedImage(fileRequest, ex);
         }
+        catch (TimeoutException ex)
+        {
+            logger?.LogError(ex, "Image {FileName}{FileExtension} was not processed, the queue is stuck or overloaded.",
+                fileRequest.FileName, fileRequest.FileExtension);
+            return Failed(fileRequest, ImageOptimizer.QueueTimeoutMessage);
+        }
 
         var postQuota = await EnsureQuotaAsync(fullData.Length + (thumbData?.Length ?? 0));
         if (postQuota is not null)
-            return QuotaFailed(fileRequest, postQuota);
+            return Failed(fileRequest, postQuota);
 
         return new FileUploadResult
         {
@@ -56,7 +62,7 @@ public class FileUploadService(
     {
         var quota = await EnsureQuotaAsync(fileRequest.FileSize);
         if (quota is not null)
-            return QuotaFailed(fileRequest, quota);
+            return Failed(fileRequest, quota);
 
         using var ms = new MemoryStream();
         await fileRequest.Stream.CopyToAsync(ms);
@@ -90,7 +96,7 @@ public class FileUploadService(
         return allowed ? null : reason;
     }
 
-    private static FileUploadResult QuotaFailed(FileUploadRequest fileRequest, string reason) =>
+    private static FileUploadResult Failed(FileUploadRequest fileRequest, string reason) =>
         new()
         {
             IsSuccessful = false,
@@ -111,17 +117,8 @@ public class FileUploadService(
             fileRequest.FileName, fileRequest.FileExtension, fileRequest.FileSize,
             isTooLarge ? "nad stropem alokátoru" : "nedekódovatelný vstup");
 
-        return new FileUploadResult
-        {
-            IsSuccessful = false,
-            ErrorMessage = isTooLarge
-                ? "Obrázek má příliš mnoho pixelů na zpracování. Zmenši rozlišení a nahraj ho znovu."
-                : "Soubor není platný obrázek.",
-            FileName = fileRequest.FileName,
-            FileExtension = fileRequest.FileExtension,
-            ContentType = fileRequest.ContentType,
-            RelativePath = string.Empty,
-            FileSize = 0
-        };
+        return Failed(fileRequest, isTooLarge
+            ? "Obrázek má příliš mnoho pixelů na zpracování. Zmenši rozlišení a nahraj ho znovu."
+            : "Soubor není platný obrázek.");
     }
 }

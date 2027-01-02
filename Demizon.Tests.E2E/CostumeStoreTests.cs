@@ -21,7 +21,7 @@ public class CostumeStoreTests(E2EFixture fixture) : E2ETestBase(fixture)
     private Task LoginAsKeeperAsync() => LoginAsync(AppHost.KeeperLogin, AppHost.KeeperPassword);
 
     private CostumeTransferService Transfers(DemizonContext db) =>
-        new(db, new CostumePhotoProcessor(db, Options.Create(new CostumeSettings()),
+        new(db, new CostumePhotoProcessor(db, Options.Create(new CostumeSettings()), Options.Create(new UploadSettings()),
                 Options.Create(new GoogleCalendarSettings { RedirectUri = "http://localhost" }),
                 NullLogger<CostumePhotoProcessor>.Instance),
             NullLogger<CostumeTransferService>.Instance);

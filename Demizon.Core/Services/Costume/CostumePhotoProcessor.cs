@@ -16,6 +16,7 @@ namespace Demizon.Core.Services.Costume;
 public sealed class CostumePhotoProcessor(
     DemizonContext db,
     IOptions<CostumeSettings> costumeOptions,
+    IOptions<UploadSettings> uploadOptions,
     IOptions<GoogleCalendarSettings> calendarOptions,
     ILogger<CostumePhotoProcessor> logger)
 {
@@ -34,7 +35,7 @@ public sealed class CostumePhotoProcessor(
         OptimizedImage optimized;
         try
         {
-            optimized = await ImageOptimizer.OptimizeAsync(buffer, ct);
+            optimized = await ImageOptimizer.OptimizeAsync(buffer, uploadOptions.Value.ImageQueueTimeout, ct);
         }
         catch (Exception ex) when (ImageOptimizer.IsDecodeFailure(ex))
         {
@@ -42,6 +43,12 @@ public sealed class CostumePhotoProcessor(
             return Result<CostumePhoto>.Rejected(ImageOptimizer.IsTooLarge(ex)
                 ? "Fotka má příliš mnoho pixelů na zpracování. Zmenši rozlišení a nahraj ji znovu."
                 : "Soubor není fotka ve formátu JPEG, PNG, WebP ani GIF.");
+        }
+        catch (TimeoutException ex)
+        {
+            logger.LogError(ex, "Costume photo from member {MemberId} was not processed, the queue is stuck or overloaded.",
+                uploadedById);
+            return Result<CostumePhoto>.Rejected(ImageOptimizer.QueueTimeoutMessage);
         }
 
         var size = optimized.Full.LongLength + optimized.Thumbnail.LongLength;

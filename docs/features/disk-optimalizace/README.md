@@ -174,6 +174,9 @@ proto pustí dovnitř vždy jen jeden obrázek (statický `SemaphoreSlim`). Jin�
   takže nahrání po odchodu ze stránky ve frontě zůstane a na řadě se zpracuje.
 - **AC-3** Souběžná nahrání projdou všechna se stejnými výsledky a hláškami.
 - **AC-4** Čtyři PNG po 42 Mpx naráz stojí 186 MB, skoro jako jedno (176). Hlídá `Demizon.Tests.Memory`.
+- **AC-5** Ve frontě se čeká nejvýš minutu (`ImageQueueTimeout` v nastavení uploadu), pak se nahrání odmítne hláškou, ať to člen
+  zkusí za chvíli, a do logu jde chyba. Jeden zaseknutý obrázek tak nenechá ostatní čekat donekonečna, samotné
+  zpracování ale přerušit nejde: když se zasekne, pomůže až restart. Mobil čekání sám vzdá po 30 s.
 
 **Čekající nahrání** drží celý soubor v paměti, u limitu 25 MB tedy asi 25 MB (naměřeno 24 na soubor 23,5 MB; před
 přednastavením velikosti bufferu 50). Vedle nejhoršího změřeného obrázku

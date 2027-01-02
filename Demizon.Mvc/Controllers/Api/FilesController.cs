@@ -126,7 +126,7 @@ public class GalleryController(IFileService fileService, IFileUploadService file
             ContentType = file.ContentType
         }, ct);
 
-        // Neúspěch tady znamená nedekódovatelný nebo příliš velký obrázek — chyba klienta.
+        // Nedekódovatelný nebo příliš velký obrázek, plné úložiště nebo přetížená fronta. Text chyby klient ukáže.
         if (!result.IsSuccessful)
             return BadRequest(new { error = result.ErrorMessage ?? "Nahrání se nezdařilo." });
 

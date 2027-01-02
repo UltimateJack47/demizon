@@ -34,6 +34,8 @@ public static class ImageOptimizer
     /// </summary>
     private static readonly SemaphoreSlim OneAtATime = new(1, 1);
 
+    public const string QueueTimeoutMessage = "Právě se zpracovává moc fotek najednou. Zkus to za chvíli znovu.";
+
     /// <summary>Výjimky, které znamenají „tohle není obrázek, který umíme“, ne chybu serveru.</summary>
     public static bool IsDecodeFailure(Exception ex) =>
         ex is ImageFormatException or InvalidMemoryOperationException or ImageProcessingException
@@ -60,10 +62,13 @@ public static class ImageOptimizer
     /// Počká, až na obrázek přijde řada, a zpracuje ho. Výjimky viz <see cref="IsDecodeFailure"/>; stream musí jít
     /// přetočit na začátek a už ležet na serveru, pomalé nahrávání by zdrželo ostatní.
     /// </summary>
-    public static async Task<OptimizedImage> OptimizeAsync(Stream source, CancellationToken ct = default)
+    /// <param name="queueTimeout">Nejdelší čekání ve frontě, samotné zpracování se do něj nepočítá.</param>
+    /// <exception cref="TimeoutException">Na obrázek nepřišla řada včas.</exception>
+    public static async Task<OptimizedImage> OptimizeAsync(Stream source, TimeSpan queueTimeout, CancellationToken ct = default)
     {
         // Without the Blazor context, so that a busy circuit cannot hold up the others.
-        await OneAtATime.WaitAsync(ct).ConfigureAwait(false);
+        if (!await OneAtATime.WaitAsync(queueTimeout, ct).ConfigureAwait(false))
+            throw new TimeoutException($"The image waited in the queue for more than {queueTimeout}.");
         try
         {
             return Optimize(source);

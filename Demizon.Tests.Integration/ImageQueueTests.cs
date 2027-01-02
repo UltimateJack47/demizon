@@ -21,9 +21,9 @@ public sealed class ImageQueueTests : IDisposable
 
     public void Dispose() => _database.Dispose();
 
-    private static FileUploadService Uploads(DemizonContext db)
+    private static FileUploadService Uploads(DemizonContext db, UploadSettings? settings = null)
     {
-        var options = new StubOptionsSnapshot<UploadSettings>(new UploadSettings());
+        var options = new StubOptionsSnapshot<UploadSettings>(settings ?? new UploadSettings());
         return new FileUploadService(options, new StorageQuotaService(db, options));
     }
 
@@ -47,7 +47,7 @@ public sealed class ImageQueueTests : IDisposable
         var members = new MemberPhotoService(memberDb, Uploads(memberDb), NullLogger<MemberPhotoService>.Instance);
 
         using var first = new BlockingImage();
-        var processing = Task.Run(() => ImageOptimizer.OptimizeAsync(first));
+        var processing = Task.Run(() => ImageOptimizer.OptimizeAsync(first, Limit));
         await first.Started.WaitAsync(Limit);
 
         var gallery = Uploads(galleryDb).UploadImageToDbAsync(Jpeg());
@@ -75,13 +75,13 @@ public sealed class ImageQueueTests : IDisposable
         await using var db = _database.NewContext();
         await using var costumeDb = _database.NewContext();
         using var first = new BlockingImage();
-        var processing = Task.Run(() => ImageOptimizer.OptimizeAsync(first));
+        var processing = Task.Run(() => ImageOptimizer.OptimizeAsync(first, Limit));
         await first.Started.WaitAsync(Limit);
 
         using var left = new CancellationTokenSource();
         var gallery = Uploads(db).UploadImageToDbAsync(Jpeg(), left.Token);
         var costume = CostumeTestData.PhotoProcessor(costumeDb).ProcessAsync(CostumeTestData.Jpeg(), 1, ct: left.Token);
-        var next = ImageOptimizer.OptimizeAsync(CostumeTestData.Jpeg());
+        var next = ImageOptimizer.OptimizeAsync(CostumeTestData.Jpeg(), Limit);
         await left.CancelAsync();
 
         // Skončí hned, první obrázek se pořád zpracovává.
@@ -96,6 +96,33 @@ public sealed class ImageQueueTests : IDisposable
     }
 
     [Fact]
+    public async Task Kdo_ceka_moc_dlouho_dostane_hlasku_a_frontu_neposkodi()
+    {
+        await using var db = _database.NewContext();
+        await using var costumeDb = _database.NewContext();
+        var impatient = new UploadSettings { ImageQueueTimeout = TimeSpan.FromMilliseconds(200) };
+        using var stuck = new BlockingImage();
+        var processing = Task.Run(() => ImageOptimizer.OptimizeAsync(stuck, Limit));
+        await stuck.Started.WaitAsync(Limit);
+
+        var gallery = await Uploads(db, impatient).UploadImageToDbAsync(Jpeg()).WaitAsync(Limit);
+        var costume = await CostumeTestData.PhotoProcessor(costumeDb, uploads: impatient)
+            .ProcessAsync(CostumeTestData.Jpeg(), 1).WaitAsync(Limit);
+
+        Assert.False(processing.IsCompleted);
+        Assert.Equal(ImageOptimizer.QueueTimeoutMessage, gallery.ErrorMessage);
+        Assert.Equal(ImageOptimizer.QueueTimeoutMessage, costume.Error);
+
+        // Kdo to vzdal, nesmí zámek uvolnit za toho, kdo ho drží.
+        var next = ImageOptimizer.OptimizeAsync(CostumeTestData.Jpeg(), Limit);
+        await Task.Delay(300);
+        Assert.False(next.IsCompleted);
+        stuck.Continue();
+        await processing.WaitAsync(Limit);
+        await next.WaitAsync(Limit);
+    }
+
+    [Fact]
     public async Task Po_odmitnutem_obrazku_i_vyjimce_zpracuje_dalsi()
     {
         await using var db = _database.NewContext();
@@ -105,7 +132,7 @@ public sealed class ImageQueueTests : IDisposable
 
         using var broken = new BlockingImage(fail: true);
         broken.Continue();
-        await Assert.ThrowsAsync<IOException>(() => ImageOptimizer.OptimizeAsync(broken).WaitAsync(Limit));
+        await Assert.ThrowsAsync<IOException>(() => ImageOptimizer.OptimizeAsync(broken, Limit).WaitAsync(Limit));
 
         Assert.True((await Uploads(db).UploadImageToDbAsync(Jpeg()).WaitAsync(Limit)).IsSuccessful);
     }
