@@ -34,7 +34,7 @@ public sealed class CostumePhotoProcessor(
         OptimizedImage optimized;
         try
         {
-            optimized = ImageOptimizer.Optimize(buffer);
+            optimized = await ImageOptimizer.OptimizeAsync(buffer, ct);
         }
         catch (Exception ex) when (ImageOptimizer.IsDecodeFailure(ex))
         {

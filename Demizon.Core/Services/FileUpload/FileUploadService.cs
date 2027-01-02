@@ -12,21 +12,22 @@ public class FileUploadService(
 {
     private UploadSettings UploadSettings { get; } = uploadSettings.Value;
 
-    public async Task<FileUploadResult> UploadImageToDbAsync(FileUploadRequest fileRequest)
+    public async Task<FileUploadResult> UploadImageToDbAsync(FileUploadRequest fileRequest, CancellationToken ct = default)
     {
         var quota = await EnsureQuotaAsync(fileRequest.FileSize);
         if (quota is not null)
             return QuotaFailed(fileRequest, quota);
 
-        using var ms = new MemoryStream();
-        await fileRequest.Stream.CopyToAsync(ms);
+        // Sized up front: a growing buffer costs twice the file while the upload waits for its turn.
+        using var ms = new MemoryStream((int)fileRequest.FileSize);
+        await fileRequest.Stream.CopyToAsync(ms, ct);
         ms.Position = 0;
 
         byte[] fullData;
         byte[] thumbData;
         try
         {
-            var optimized = ImageOptimizer.Optimize(ms);
+            var optimized = await ImageOptimizer.OptimizeAsync(ms, ct);
             (fullData, thumbData) = (optimized.Full, optimized.Thumbnail);
         }
         catch (Exception ex) when (ImageOptimizer.IsDecodeFailure(ex))

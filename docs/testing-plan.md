@@ -28,7 +28,7 @@ neprosakování hashů do auditu a jednorázovost refresh tokenů.
 | `Demizon.Tests.Web` | Vše, co potřebuje `Demizon.Mvc`: HTTP přes `WebApplicationFactory` (přihlášení, práva, limity, kalendář, upozornění), mapování na DTO, kontrakt docházky a logika stránek | ~2 min / 435 testů |
 | `Demizon.Tests.Integration` | Chování nad **skutečnou SQLite** — služby, interceptory, EF model, migrace, soft delete napříč relacemi, kontrakt „služba nevyhodí výjimku“ | ~3 s / 169 testů |
 | `Demizon.Tests.E2E` | Skutečný prohlížeč nad **běžící aplikací** — cookie přihlášení, Blazor okruh, layout MudBlazoru, validace dialogových formulářů | ~85 s / 53 testů |
-| `Demizon.Tests.Memory` | Špička paměti při zpracování fotek, měřená na samostatném procesu. Není v žádném `.slnf`, spouští se zvlášť | ~10 s / 4 testy |
+| `Demizon.Tests.Memory` | Špička paměti při zpracování fotek, měřená na samostatném procesu. Není v žádném `.slnf`, spouští se zvlášť | ~10 s / 5 testů |
 | `demizon_flutter/test` | Kontrakt mobilního klienta s API (statusy, data, deep-link z notifikace). Není v `Demizon.Backend.slnf` — spouští se `flutter test` v `demizon_flutter/` | ~1 s / 26 testů |
 
 ### Proč skutečná SQLite a ne EF InMemory
@@ -422,25 +422,29 @@ verze .NET přejmenovala, spadnou všechny testy naráz na čekání v `E2ETestB
 
 ### Paměť zpracování fotek
 
-Strop 128 MB (`AllocationLimitMegabytes`) platí pro **jeden buffer** ImageSharpu. Neomezuje paměť procesu ani součet
-souběžných nahrání a počet souběžných nahrání neomezuje ani aplikace. Špička paměti celého procesu v MB, včetně
-základu 55 až 58 MB (proces bez webového hostu, soubory do limitu 25 MB):
+Strop 128 MB (`AllocationLimitMegabytes`) platí pro **jeden buffer** ImageSharpu. Součet drží až fronta
+v `ImageOptimizer`: zpracovává se jeden obrázek, ostatní čekají jako soubor v paměti. Špička paměti celého procesu v MB,
+včetně základu 55 až 57 MB (proces bez webového hostu):
 
-| Vstup | Windows, 16 jader | Linux, 4 jádra | Alpine, 1 jádro | V testu |
+| Vstup | Windows, 16 jader | Alpine, 1 jádro | Dřív bez fronty, Windows | Limit v testu |
 |---|---:|---:|---:|---|
-| 24 Mpx JPEG (9 MB) | 82 | 85 | 81 | do 128 |
-| 4× 24 Mpx JPEG naráz | 152 | 177 | 128 | do 256 |
-| 50 Mpx JPEG | 96 | 99 | 95 | ne |
-| 24 Mpx PNG | 124 | 127 | 122 | ne |
-| 42 Mpx PNG (rastr 120 MB) | 177 | 185 | 180 | nárůst do 160 |
-| 4× 42 Mpx PNG naráz | 554 | 555 | 303 | ne |
-| 50 Mpx PNG (rastr 150 MB) | 60, odmítnuto | 63, odmítnuto | 59, odmítnuto | odmítnutí, nárůst do 32 |
-| 50 Mpx progresivní JPEG (13 MB) | 221 | 221 | 217 | ne |
-| 4× 24 Mpx progresivní JPEG naráz | 405 | 388 | 294 | ne |
+| 24 Mpx JPEG (9 MB) | 71 | 69 | 82 | 128 |
+| 4× 24 Mpx JPEG naráz | 103 | 100 | 152 | 160 |
+| 50 Mpx JPEG (17 MB) | 80 | 78 | 96 | ne |
+| 24 Mpx PNG | 123 | 122 | 124 | ne |
+| 42 Mpx PNG (rastr 120 MB) | 176 | 179 | 177 | nárůst 160 |
+| 4× 42 Mpx PNG naráz | 186 | 183 | 554 | nárůst 192 |
+| 50 Mpx PNG (rastr 150 MB) | 59, odmítnuto | 58, odmítnuto | 60, odmítnuto | nárůst 32 |
+| 50 Mpx progresivní JPEG (13 MB) | 221 | 217 | 221 | ne |
+| 4× 24 Mpx progresivní JPEG naráz | 167 | 161 | 405 | ne |
+| 8× JPEG po 23,5 MB naráz | 256 | 254 | neměřeno | ne |
 
-Linux a Alpine měřené v kontejneru s `--memory=768m`. Zmenšení při dekódování šetří jen u běžného JPEGu: PNG drží
-celý rastr a progresivní JPEG všechny koeficienty. Progresivní JPEG ImageSharp 3.1 vyrobit neumí, proto je změřený
-jen ručně a automatický test ho nemá.
+Alpine je měřený v kontejneru s `--memory=768m`. Zmenšení při dekódování šetří jen u běžného JPEGu: PNG drží celý rastr
+a progresivní JPEG všechny koeficienty. Progresivní JPEG ImageSharp 3.1 vyrobit neumí, proto je změřený jen ručně.
+
+Na Linuxu s glibc (i v CI) by čtyři PNG vyšla na 308 až 341 MB, protože glibc si velké uvolněné bloky nechává pro každé
+vlákno zvlášť. Produkční Alpine (musl) to nedělá, ani na čtyřech jádrech (185). Test proto měřenému procesu nastavuje
+`MALLOC_MMAP_THRESHOLD_`, se kterým glibc bloky vrací. **Kdyby se produkce vrátila na glibc, platí vyšší čísla.**
 
 ### Nejcennější jednotlivý test
 

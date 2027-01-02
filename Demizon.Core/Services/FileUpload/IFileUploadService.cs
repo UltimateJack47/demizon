@@ -2,7 +2,7 @@
 
 public interface IFileUploadService
 {
-    public Task<FileUploadResult> UploadImageToDbAsync(FileUploadRequest file);
+    public Task<FileUploadResult> UploadImageToDbAsync(FileUploadRequest file, CancellationToken ct = default);
 
     public Task<FileUploadResult> UploadDocumentToDbAsync(FileUploadRequest file);
 }

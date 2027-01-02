@@ -1,7 +1,7 @@
 # Optimalizace backendu a nasazení na Scaleway Stardust
 
 > **Živý dokument.** Průběžně aktualizovat při každé dokončené položce.
-> Založeno: 2026-09-01. Poslední aktualizace: 2026-12-29.
+> Založeno: 2026-09-01. Poslední aktualizace: 2027-01-02.
 
 ## Kontext
 
@@ -33,8 +33,9 @@ ops při nasazení): [`STATUS.md`](../../STATUS.md).
 
 **Proč ImageSharp:** ImageMagick alokuje pixel buffery **mimo .NET GC haldu**, takže GC
 o té paměti neví a nemůže na tlak reagovat — proces prostě narazí do stropu a jádro ho zabije.
-ImageSharp alokuje spravovaně. Navíc `DecoderOptions.TargetSize` u JPEGu spustí škálovaný
-IDCT, takže se plný raster zdrojové fotky nikdy nealokuje.
+ImageSharp 3.1 má na velké buffery taky nespravovanou paměť (vlastní fond), ne GC haldu, ale mezi obrázky ji
+používá znovu a velikost jednoho bufferu jde omezit. Hlavní úsporu dělá `DecoderOptions.TargetSize`: u běžného
+JPEGu spustí škálovaný IDCT, takže se plný rastr zdrojové fotky nealokuje. U PNG a progresivního JPEGu to neplatí.
 
 **Verze je připnutá zápisem `[3.1.12]`** (hranaté závorky = přesně tato verze). ImageSharp 4.x
 vyžaduje při buildu licenční soubor `sixlabors.lic`; řada 3.1.x je čistě Apache 2.0.
@@ -49,6 +50,9 @@ Souboru se to týká jen pod 1 M USD ročního obratu — což platí, ale za pi
 | 100 Mpx (43 MB) — peak RSS | **710 MB** | **104 MB** | **7× méně** |
 | 100 Mpx — čas | 13 000 ms | **2 000 ms** | 6,5× rychleji |
 | Velikost `dotnet publish` | 284 MB | **60 MB** | −224 MB (−79 %) |
+
+Fotka 100 Mpx je jen srovnání knihoven: se 43 MB by neprošla limitem 25 MB na soubor. Aktuální čísla jsou
+v [`testing-plan.md`](../../testing-plan.md), *Paměť zpracování fotek*.
 
 Těch 224 MB byly nativní knihovny `Magick.Native` pro **všechny** platformy
 (linux-x64, linux-musl, linux-arm64, osx-x64, osx-arm64, win-x64/x86/arm64), protože
@@ -155,11 +159,30 @@ a po nasazení by přestaly fungovat (projeví se jako „špatné heslo", řeš
 ### ✅ 4. Strop alokátoru ImageSharpu
 
 `CoreServicesRegistrationExtension.cs` — `AllocationLimitMegabytes = 128`.
-Pojistka pro případ, že by dorazil obrázek, na který nestačí ani škálovaný dekód;
-místo vyčerpání paměti kontejneru skončí zpracování výjimkou.
+Omezuje velikost **jednoho bufferu**, ne paměť procesu: obrázek, který by potřeboval větší, skončí výjimkou a hláškou
+o příliš mnoha pixelech. Několik obrázků naráz by kontejner vyčerpat mohlo, to řeší až fronta níž.
 
-Ověřeno, že limit nerozbíjí běžný provoz: 24 Mpx fotka projde na 69 MB RSS,
-100 Mpx na 104 MB RSS, obě produkují platný výstup.
+### ✅ 7. Obrázky po jednom (2027-01-02)
+
+Čtyři PNG po 42 Mpx naráz zabraly 554 MB, aplikace má v klidu 159 MB a kontejner 768 MB. `ImageOptimizer.OptimizeAsync`
+proto pustí dovnitř vždy jen jeden obrázek (statický `SemaphoreSlim`). Jiná cesta k dekódování v aplikaci není.
+
+- **AC-1** V celém procesu se dekóduje a zmenšuje nejvýš jeden obrázek, ať přijde odkudkoli. Mimo frontu zůstává jen
+  čtení času pořízení z hlavičky (`ReadCaptureTime`), pixely nedekóduje.
+- **AC-2** Zámek se uvolní po úspěchu, odmítnutí, výjimce i zrušení. Kdo z fronty odejde, nikoho nezdrží. Při čekání
+  ani zpracování není otevřená transakce. Token předává API galerie a krojárky, stránky v Blazoru žádný nemají,
+  takže nahrání po odchodu ze stránky ve frontě zůstane a na řadě se zpracuje.
+- **AC-3** Souběžná nahrání projdou všechna se stejnými výsledky a hláškami.
+- **AC-4** Čtyři PNG po 42 Mpx naráz stojí 186 MB, skoro jako jedno (176). Hlídá `Demizon.Tests.Memory`.
+
+**Čekající nahrání** drží celý soubor v paměti, u limitu 25 MB tedy asi 25 MB (naměřeno 24 na soubor 23,5 MB; před
+přednastavením velikosti bufferu 50). Vedle nejhoršího změřeného obrázku
+(progresivní JPEG 50 Mpx, 164 MB navíc) se do kontejneru vejde asi 17 takových, počet čekajících omezený není.
+V krojárce se velikost předem neví, tam může být až 50 MB, klienti ale fotku zmenšují předem.
+
+**Kvóta** nezačíná rezervací: čekající nahrání o sobě nevědí. Kontroluje se před čekáním velikostí originálu, po
+zpracování velikostí výsledku a v galerii a u tanců ještě těsně před uložením. Dvě nahrání, která kontrolu stihnou
+dřív, než se první uloží, můžou celkový limit přetáhnout o velikost výsledků (stovky kB). Platilo to i před frontou.
 
 ---
 

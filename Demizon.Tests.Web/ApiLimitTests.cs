@@ -69,6 +69,25 @@ public class ApiLimitTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    /// <summary>Obrázky se zpracovávají po jednom, souběžná nahrání ale musí projít všechna.</summary>
+    [Fact]
+    public async Task Soubezna_nahrani_se_ulozi_vsechna()
+    {
+        using var factory = new TunedApiFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", factory.AdminToken());
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 6)
+            .Select(_ => client.PostAsync("/api/gallery/upload", ImageContent())));
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        using var scope = factory.Services.CreateScope();
+        var stored = scope.ServiceProvider.GetRequiredService<Demizon.Dal.DemizonContext>().Files.ToList();
+        Assert.Equal(6, stored.Count);
+        Assert.All(stored, f => Assert.Equal(stored[0].Data, f.Data));
+    }
+
     /// <summary>
     /// Rate limiter na <c>/api/auth/token</c>. Ostatní testy ho mají zvednutý,
     /// aby se do něj suite netrefila, takže bez vlastního hosta by 429 nikdo
