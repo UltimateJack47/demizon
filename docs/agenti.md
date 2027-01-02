@@ -34,7 +34,7 @@ Flutter `flutter pub get`, `dart run build_runner build`, `flutter analyze`, `fl
 
 ## Souběh
 
-Nejvýš dva píšící agenti, každý ve vlastním worktree (sdílené `bin/obj` se zamykají). Souběžné kroky
+Nejvýš dva píšící agenti (čtyři, když to Jožka pro danou práci povolí), každý ve vlastním worktree (sdílené `bin/obj` se zamykají). Souběžné kroky
 nesmí vlastnit stejný soubor. Jen jeden agent naráz smí měnit: migrace v `Demizon.Dal`, `Demizon.Contracts`,
 `Program.cs`, `CoreServicesRegistrationExtension.cs`, resx, `*.csproj`, `pubspec.*`.
 `STATUS.md` mění jen hlavní session.

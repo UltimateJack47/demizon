@@ -134,6 +134,25 @@ Rozhodnuto 2026-12-29 (Jožka). AC-G1 je bez migrace. AC-G2 a G3 přidávají ne
   a `MemberAttendance.razor.cs` (`DateTime.Today`). Vadí jen první hodinu nebo dvě po půlnoci.
 - Když Google jednou selže při mazání akce, událost v kalendáři člena zůstane, `EventWorkflow` ji podruhé nezkouší.
 
+## Kroky H a I (2027-01-02, probíhá)
+
+Bez změny schématu, API a závislostí.
+
+**H, server.** Soubory: `Demizon.Dal/Interceptors`, `Demizon.Core`, `Demizon.Mvc/Services`, `Demizon.Mvc/Controllers`,
+stránky `Rehearsals.razor`, `Public/Events.razor`, `MemberAttendance.razor.cs`, `AttendanceStats.razor`.
+
+- **AC-H1** Otevření spojení nečeká na zápisový zámek: čtení projde, i když jiné spojení drží dlouhý zápis. Nejdřív test,
+  který dnešní chování v aplikaci prokáže. Nová databáze má dál `auto_vacuum=INCREMENTAL`.
+- **AC-H2** „Dnešek“ se na těchto stránkách a v `RehearsalsController` počítá podle Prahy, ne podle serveru.
+- **AC-H3** Počet členů, kterým upozornění odešlo, nezahrnuje ty, u nichž odeslání do prohlížeče selhalo.
+- **AC-H4** Ze dvou souběžných změn hesla se stejným starým heslem projde jen jedna.
+
+**I, testy.** Soubory: `Demizon.Tests.E2E/MemberPhotoTests.cs`, infrastruktura E2E, nový zátěžový test, `testing-plan.md`.
+
+- **AC-I1** Známe příčinu jednoho pádu `Admin_nastavi_fotku_jinemu_clenovi` při souběhu sad a je opravená. Když se
+  nenajde, zapíše se, co je vyloučené. Delší čekání naslepo není oprava.
+- **AC-I2** Zátěžový test zpracování obrázků ve vlastním procesu změří paměť proti stropu 128 MB. V rychlé bráně neběží.
+
 ## Výsledek
 
 Kroky A až G jsou sloučené v `master`. Testy: 350 unit, 273 integračních, 85 E2E, 125 Flutter.

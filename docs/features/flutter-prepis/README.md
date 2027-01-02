@@ -413,3 +413,13 @@ Offline cache se záměrně nedělá (MAUI ji neměla).
 - [x] Duální režim akce/zkouška — `EventDetailArgs.fromRoute` bere
       `/events/0?rehearsalDate=` jako zkoušku, `MemberAttendanceTarget` taky.
       Z tabulky ověřeno na emulátoru; z notifikace zbývá na telefonu.
+
+## Ikony, zpět z notifikace a konec MAUI (2027-01-02, probíhá)
+
+Soubory: `demizon_flutter/`, `Demizon.Maui/`, zmínky o MAUI v `AGENTS.md`, `.dockerignore`, `.gitignore`. Bez nové závislosti.
+
+- **AC-1** Appka má vlastní ikonu (i adaptivní) a úvodní obrazovku podle `Demizon.Maui/Resources/AppIcon/appicon.svg`
+  ve světlém i tmavém režimu. Zdroj ikony a postup výroby zůstanou v `demizon_flutter/`.
+- **AC-2** Detail předávky krojů otevřený z notifikace má cestu zpět, i když appku spustila notifikace.
+  Stejně se ověří ostatní cíle notifikací.
+- **AC-3** Složka `Demizon.Maui` je z gitu pryč a nic na ni neodkazuje jako na existující.
