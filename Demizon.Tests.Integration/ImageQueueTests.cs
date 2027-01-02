@@ -12,13 +12,14 @@ namespace Demizon.Tests.Integration;
 /// Obrázky se v celém procesu zpracovávají po jednom. Kritéria: <c>docs/features/disk-optimalizace/README.md</c>.
 /// </summary>
 /// <remarks>Zámek je statický, takže na něj chvíli čekají i ostatní testy, které nahrávají fotku.</remarks>
-public class ImageQueueTests : IAsyncDisposable
+public sealed class ImageQueueTests : IDisposable
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
-    private readonly DatabaseFixture _fixture = new();
+    /// <summary>A connection for each context as in the app, the uploads run at the same time.</summary>
+    private readonly FileDatabase _database = new();
 
-    public ValueTask DisposeAsync() => _fixture.DisposeAsync();
+    public void Dispose() => _database.Dispose();
 
     private static FileUploadService Uploads(DemizonContext db)
     {
@@ -37,9 +38,9 @@ public class ImageQueueTests : IAsyncDisposable
     [Fact]
     public async Task Galerie_fotka_clena_i_krojarka_cekaji_ve_stejne_fronte_a_bez_transakce()
     {
-        await using var galleryDb = _fixture.NewContext();
-        await using var memberDb = _fixture.NewContext();
-        await using var costumeDb = _fixture.NewContext();
+        await using var galleryDb = _database.NewContext();
+        await using var memberDb = _database.NewContext();
+        await using var costumeDb = _database.NewContext();
         var member = TestData.Member(login: "fronta");
         memberDb.Members.Add(member);
         await memberDb.SaveChangesAsync();
@@ -71,8 +72,8 @@ public class ImageQueueTests : IAsyncDisposable
     [Fact]
     public async Task Kdo_odejde_z_fronty_nikoho_nezdrzi()
     {
-        await using var db = _fixture.NewContext();
-        await using var costumeDb = _fixture.NewContext();
+        await using var db = _database.NewContext();
+        await using var costumeDb = _database.NewContext();
         using var first = new BlockingImage();
         var processing = Task.Run(() => ImageOptimizer.OptimizeAsync(first));
         await first.Started.WaitAsync(Limit);
@@ -97,7 +98,7 @@ public class ImageQueueTests : IAsyncDisposable
     [Fact]
     public async Task Po_odmitnutem_obrazku_i_vyjimce_zpracuje_dalsi()
     {
-        await using var db = _fixture.NewContext();
+        await using var db = _database.NewContext();
 
         var rejected = await Uploads(db).UploadImageToDbAsync(Request("tohle neni obrazek"u8.ToArray())).WaitAsync(Limit);
         Assert.Equal("Soubor není platný obrázek.", rejected.ErrorMessage);
