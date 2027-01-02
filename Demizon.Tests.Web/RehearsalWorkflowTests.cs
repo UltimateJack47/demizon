@@ -133,7 +133,7 @@ public class RehearsalWorkflowTests : IAsyncLifetime
     private async Task<int> CreateFridayEventAsync()
     {
         var response = await _client.PostAsJsonAsync("/api/events", new CreateEventRequest(
-            "Vystoupení", Friday.AddHours(18), Friday.AddHours(22), null, "none"));
+            "Vystoupení", Friday.AddHours(18), Friday.AddHours(22), null));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<EventDto>())!.Id;
     }

@@ -28,8 +28,7 @@ public class ContractMappingExtensionsTests
             CostumeNote = "Ženy kopanický",
             IsCancelled = true,
             IsPublic = true,
-            NotifyBeforeDays = 7,
-            Recurrence = RecurrenceType.Weekly
+            NotifyBeforeDays = 7
         };
 
         var dto = entity.ToDto();
@@ -46,7 +45,6 @@ public class ContractMappingExtensionsTests
         Assert.True(dto.IsCancelled);
         Assert.True(dto.IsPublic);
         Assert.Equal(7, dto.NotifyBeforeDays);
-        Assert.Equal("Weekly", dto.Recurrence);
         Assert.Null(dto.MyAttendance);
     }
 
@@ -58,17 +56,6 @@ public class ContractMappingExtensionsTests
         var dto = new Event { Id = 1, Name = "Zkouška" }.ToDto(attendance);
 
         Assert.Same(attendance, dto.MyAttendance);
-    }
-
-    [Theory]
-    [InlineData(RecurrenceType.None, "None")]
-    [InlineData(RecurrenceType.Weekly, "Weekly")]
-    [InlineData(RecurrenceType.Monthly, "Monthly")]
-    public void Event_ToDto_serializuje_opakovani_jako_nazev_enumu(RecurrenceType recurrence, string expected)
-    {
-        var dto = new Event { Name = "x", Recurrence = recurrence }.ToDto();
-
-        Assert.Equal(expected, dto.Recurrence);
     }
 
     // ---------------------------------------------------------------- Attendance

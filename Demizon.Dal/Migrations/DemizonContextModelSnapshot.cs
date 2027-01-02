@@ -642,15 +642,6 @@ namespace Demizon.Dal.Migrations
                     b.Property<string>("Place")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Recurrence")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("None");
-
-                    b.Property<DateTime?>("RecurrenceEndDate")
-                        .HasColumnType("TEXT");
-
                     b.HasKey("Id");
 
                     b.ToTable("Events");

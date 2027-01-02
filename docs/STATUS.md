@@ -209,8 +209,8 @@ Google Calendar a volitelný push řeší `RehearsalWorkflow`.
 - [x] D–G: tabulka `RehearsalCancellation`, admin UI, úklid Google Calendar, Flutter
 - [x] Rušení a obnovení zkoušky z appky, smí i vůdce (2026-10-29).
 - [ ] Flutter část (zrušená zkouška, zamčená docházka) ověřit na telefonu spolu s B. Stejně pokyny a obsazení akce (H).
-- [ ] `Event.Recurrence` / `RecurrenceEndDate` jsou kandidáti na odstranění
-      (rozhodnutí 7), ale až samostatně, protože pole nese `EventDto`.
+- [x] Opakování akcí (`Recurrence`, `RecurrenceEndDate`) je pryč z databáze, API i mobilu (2027-01-02, rozhodnutí 7).
+      Mobil sestavený dřív akce nenačte, na telefonu je potřeba nová verze.
 
 **Pozor:** časy akcí jsou v DB **místní** (Europe/Prague), ne UTC. Podrobnosti
 v záznamu featury, sekce *Současný stav*.

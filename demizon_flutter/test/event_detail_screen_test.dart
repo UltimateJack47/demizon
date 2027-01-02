@@ -48,7 +48,6 @@ class _Api implements ApiClient {
         dateFrom: DateTime(2027, 1, 8, 18),
         dateTo: DateTime(2027, 1, 8, 21),
         isCancelled: false,
-        recurrence: 'None',
         myAttendance: myAttendance,
         meetingAt: withInstructions ? DateTime(2027, 1, 7, 16, 30) : null,
         meetingPlace: withInstructions ? 'U kulturáku' : null,

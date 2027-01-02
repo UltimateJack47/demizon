@@ -219,7 +219,6 @@ void main() {
           'dateTo': '${date}T21:30:00',
           'place': null,
           'isCancelled': isCancelled,
-          'recurrence': 'none',
           'myAttendance': null,
           'isRehearsal': true,
           'isPublic': false,
@@ -313,7 +312,6 @@ void main() {
             dateFrom: start,
             dateTo: start.add(const Duration(hours: 2)),
             isCancelled: false,
-            recurrence: 'none',
             isRehearsal: true,
           ),
         );

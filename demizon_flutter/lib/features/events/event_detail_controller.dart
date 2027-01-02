@@ -177,7 +177,6 @@ Event rehearsalPlaceholder(DateTime date) {
     dateTo: start.add(const Duration(hours: 2, minutes: 30)),
     place: null,
     isCancelled: false,
-    recurrence: 'none',
     isRehearsal: true,
   );
 }
@@ -193,7 +192,6 @@ Event noRehearsalOn(DateTime date) {
     dateTo: placeholder.dateTo,
     place: null,
     isCancelled: true,
-    recurrence: placeholder.recurrence,
     isRehearsal: true,
     cancellationReason: 'V tento den zkouška není.',
   );

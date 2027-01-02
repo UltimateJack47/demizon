@@ -11,7 +11,6 @@ public sealed record UpdateEventRequest(
     DateTime DateFrom,
     DateTime DateTo,
     string? Place,
-    string Recurrence,
     bool IsPublic,
     bool IsCancelled,
     string? Information = null,

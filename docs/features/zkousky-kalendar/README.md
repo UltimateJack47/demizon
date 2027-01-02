@@ -289,7 +289,6 @@ Rozhodnuto 2026-09-30:
    Tabulka výjimek tedy umí jen rušit, `Kind = Extra` se nezavádí.
 7. **Týdně se opakující akce se nepoužívají.** Jediné, co se opakuje, jsou virtuální zkoušky.
    `IsEvent` v `MonthlyColumnDto` bude prostě `EventId != null`. `Event.Recurrence`
-   a `RecurrenceEndDate` jsou kandidáti na odstranění, ale až samostatně: pole nese
-   i `EventDto` a Flutter/MAUI ho čtou.
+   a `RecurrenceEndDate` zrušila 2027-01-02 migrace `RemoveEventRecurrence`.
 
 Otevřené otázky nezbývají.

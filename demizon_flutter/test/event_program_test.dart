@@ -102,7 +102,6 @@ class _Server implements HttpClientAdapter {
         'dateFrom': '2027-01-08T18:00:00',
         'dateTo': '2027-01-08T21:00:00',
         'isCancelled': false,
-        'recurrence': 'None',
       };
 
   @override

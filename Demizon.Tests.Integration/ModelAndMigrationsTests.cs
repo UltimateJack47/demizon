@@ -181,6 +181,47 @@ public class ModelAndMigrationsTests : IAsyncDisposable
         Assert.Null(stored.CostumeNote);
     }
 
+    /// <summary>
+    /// SQLite kvůli zrušenému sloupci tabulku akcí staví znovu. Docházka i program na ní visí s kaskádou, takže by je
+    /// smazání staré tabulky vzalo s sebou.
+    /// </summary>
+    [Fact]
+    public async Task Migrace_opakovani_zrusi_jen_sve_sloupce_a_necha_akce_dochazku_i_program()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<DemizonContext>().UseSqlite(connection).Options;
+        await using var db = new DemizonContext(options);
+        var migrator = db.GetService<IMigrator>();
+        const string eventColumns = "SELECT name AS Value FROM pragma_table_info('Events')";
+
+        await migrator.MigrateAsync("20261229232254_AddAnnouncements");
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO Members (Id, Name, Surname, Login, PasswordHash, Gender, IsVisible,
+                                 IsAttendanceVisible, IsDancer, IsMusician, IsExternal)
+            VALUES (1, 'A', 'Clen', 'clen', 'x', 'Male', 0, 1, 0, 0, 0);
+            INSERT INTO Events (Id, Name, DateFrom, DateTo, Information, IsPublic, CreatedAt, MeetingPlace, Recurrence, RecurrenceEndDate)
+            VALUES (1, 'Hody', '2026-06-01 18:00:00', '2026-06-01 21:00:00', 'Kroje s sebou', 1, '2026-01-01 00:00:00',
+                    'U sokolovny', 'Weekly', '2026-12-31 00:00:00');
+            INSERT INTO Attendances (Id, Status, Date, MemberId, EventId, LastUpdated)
+            VALUES (1, 'Yes', '2026-06-01 18:00:00', 1, 1, '2026-05-01 00:00:00');
+            INSERT INTO EventProgramItems (Id, EventId, Position, Kind, Title)
+            VALUES (1, 1, 0, 'Heading', 'Přestávka');
+            """);
+        var columns = await db.Database.SqlQueryRaw<string>(eventColumns).ToListAsync();
+
+        await migrator.MigrateAsync();
+
+        Assert.Equal(["Recurrence", "RecurrenceEndDate"],
+            columns.Except(await db.Database.SqlQueryRaw<string>(eventColumns).ToListAsync()).Order());
+        var stored = await db.Events.SingleAsync();
+        Assert.Equal(("Hody", "Kroje s sebou", "U sokolovny", true),
+            (stored.Name, stored.Information, stored.MeetingPlace, stored.IsPublic));
+        Assert.Equal(1, (await db.Attendances.SingleAsync()).EventId);
+        Assert.Equal(1, (await db.EventProgramItems.SingleAsync()).EventId);
+        Assert.Empty(await db.Database.SqlQueryRaw<string>("SELECT \"table\" AS Value FROM pragma_foreign_key_check").ToListAsync());
+    }
+
     /// <summary>Přibude jen tabulka programu: ostatní tabulky mají stejnou definici i stejné řádky.</summary>
     [Fact]
     public async Task Migrace_programu_prida_jen_svoji_tabulku_a_data_necha()

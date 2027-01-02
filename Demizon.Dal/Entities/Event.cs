@@ -33,18 +33,7 @@ public class Event
     /// </summary>
     public int? NotifyBeforeDays { get; set; }
 
-    public RecurrenceType Recurrence { get; set; } = RecurrenceType.None;
-
-    public DateTime? RecurrenceEndDate { get; set; }
-
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public virtual List<Attendance> Attendances { get; set; } = [];
-}
-
-public enum RecurrenceType
-{
-    None = 0,
-    Weekly = 1,
-    Monthly = 2,
 }

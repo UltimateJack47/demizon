@@ -122,11 +122,11 @@ public class EventsApiTests : IAsyncLifetime
 
     private static UpdateEventRequest Update(string? information = null) => new(
         "Přejmenovaná akce", new DateTime(2026, 6, 1, 18, 0, 0), new DateTime(2026, 6, 1, 21, 0, 0),
-        null, "None", IsPublic: false, IsCancelled: false, Information: information);
+        null, IsPublic: false, IsCancelled: false, Information: information);
 
     private static CreateEventRequest Create(string? information = null) => new(
         "Nová akce", new DateTime(2026, 6, 3, 18, 0, 0), new DateTime(2026, 6, 3, 21, 0, 0),
-        null, "None", information);
+        null, information);
 
     // ------------------------------------------------------- kdo zakládá
 
@@ -555,7 +555,6 @@ public class EventsApiTests : IAsyncLifetime
             dateFrom = "2026-06-01T18:00:00",
             dateTo = "2026-06-01T21:00:00",
             place = (string?)null,
-            recurrence = "None",
             isPublic = false,
             isCancelled = false,
         });

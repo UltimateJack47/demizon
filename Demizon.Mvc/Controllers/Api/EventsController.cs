@@ -97,7 +97,7 @@ public class EventsController(
         {
             var myAttendance = rehearsalAttendances.FirstOrDefault(a => a.Date == r.Day);
             return new EventDto(0, "Zkouška", r.StartsAt, r.EndsAt,
-                null, r.IsCancelled, "none", myAttendance?.ToDto(), IsRehearsal: true,
+                null, r.IsCancelled, myAttendance?.ToDto(), IsRehearsal: true,
                 CancellationReason: r.CancellationReason);
         }));
 
@@ -135,20 +135,12 @@ public class EventsController(
         if (!meeting.IsSuccess)
             return meeting.ToErrorResponse();
 
-        var recurrence = request.Recurrence?.ToLowerInvariant() switch
-        {
-            "weekly" => Dal.Entities.RecurrenceType.Weekly,
-            "monthly" => Dal.Entities.RecurrenceType.Monthly,
-            _ => Dal.Entities.RecurrenceType.None
-        };
-
         var ev = new Dal.Entities.Event
         {
             Name = request.Name,
             DateFrom = request.DateFrom,
             DateTo = request.DateTo,
             Place = request.Place,
-            Recurrence = recurrence,
             Information = string.IsNullOrWhiteSpace(request.Information) ? null : request.Information,
             MeetingAt = request.MeetingAt,
             MeetingPlace = request.MeetingPlace,
@@ -194,18 +186,10 @@ public class EventsController(
             var ev = await eventService.GetOneAsync(id);
             var before = Span(ev);
 
-            var recurrence = request.Recurrence?.ToLowerInvariant() switch
-            {
-                "weekly" => RecurrenceType.Weekly,
-                "monthly" => RecurrenceType.Monthly,
-                _ => RecurrenceType.None
-            };
-
             ev.Name = request.Name;
             ev.DateFrom = request.DateFrom;
             ev.DateTo = request.DateTo;
             ev.Place = request.Place;
-            ev.Recurrence = recurrence;
             ev.IsPublic = request.IsPublic;
             ev.IsCancelled = request.IsCancelled;
             if (request.Information is not null)

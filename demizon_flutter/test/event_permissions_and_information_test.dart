@@ -81,7 +81,6 @@ class _Api implements ApiClient {
       dateFrom: dateFrom,
       dateTo: dateFrom.add(const Duration(hours: 3)),
       isCancelled: false,
-      recurrence: 'None',
       information: 'Sraz v 17:00\nKroje s sebou',
       meetingAt: DateTime(2026, 6, 1, 16, 30),
       meetingPlace: 'U kulturáku',
@@ -276,7 +275,6 @@ void main() {
         'dateFrom': '2027-01-08T18:00:00',
         'dateTo': '2027-01-08T21:00:00',
         'isCancelled': false,
-        'recurrence': 'None',
         'meetingAt': '2027-01-08T16:30:00',
         'meetingPlace': 'U kulturáku',
         'costumeNote': 'Ženy kopanický',
@@ -289,7 +287,6 @@ void main() {
         name: event.name,
         dateFrom: event.dateFrom,
         dateTo: event.dateTo,
-        recurrence: 'None',
         meetingAt: event.meetingAt,
       ).toJson();
       expect(json['meetingAt'], '2027-01-08T16:30:00.000');
@@ -548,7 +545,6 @@ void main() {
           name: 'Hody',
           dateFrom: DateTime(2027, 1, 8, 18),
           dateTo: DateTime(2027, 1, 8, 21),
-          recurrence: 'None',
           isPublic: false,
           isCancelled: false,
         ),
@@ -576,7 +572,6 @@ void main() {
         'dateFrom': '2026-06-01T18:00:00',
         'dateTo': '2026-06-01T21:00:00',
         'isCancelled': false,
-        'recurrence': 'None',
         'information': 'Sraz v 17:00',
       });
       expect(event.information, 'Sraz v 17:00');

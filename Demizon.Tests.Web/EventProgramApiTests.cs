@@ -373,7 +373,7 @@ public class EventProgramApiTests : IAsyncLifetime
         var messages = await CaptureFirebaseAsync(async () =>
         {
             var response = await leader.PutAsJsonAsync($"/api/events/{_factory.EventId}?notify=true", new UpdateEventRequest(
-                "Slavnosti", start, start.AddHours(3), null, "None", IsPublic: false, IsCancelled: false));
+                "Slavnosti", start, start.AddHours(3), null, IsPublic: false, IsCancelled: false));
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         });
 

@@ -17,7 +17,6 @@ class Event {
     required this.dateTo,
     this.place,
     required this.isCancelled,
-    required this.recurrence,
     this.myAttendance,
     this.isRehearsal = false,
     this.isPublic = false,
@@ -35,7 +34,6 @@ class Event {
   final DateTime dateTo;
   final String? place;
   final bool isCancelled;
-  final String recurrence;
   final Attendance? myAttendance;
   final bool isRehearsal;
   final bool isPublic;

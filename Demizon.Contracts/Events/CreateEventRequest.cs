@@ -6,7 +6,6 @@ public sealed record CreateEventRequest(
     DateTime DateFrom,
     DateTime DateTo,
     string? Place,
-    string Recurrence,
     string? Information = null,
     DateTime? MeetingAt = null,
     string? MeetingPlace = null,

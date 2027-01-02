@@ -72,7 +72,6 @@ class _AnswerApi implements ApiClient {
         dateFrom: DateTime(2027, 1, 8, 18),
         dateTo: DateTime(2027, 1, 8, 21),
         isCancelled: false,
-        recurrence: 'None',
       );
 
   @override

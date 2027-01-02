@@ -130,7 +130,6 @@ class _EditEventScreenState extends ConsumerState<EditEventScreen> {
               dateFrom: _dateFrom,
               dateTo: _dateTo,
               place: place.isEmpty ? null : place,
-              recurrence: 'None',
               isPublic: _isPublic,
               isCancelled: _isCancelled,
               // Prázdný řetězec, ne null: ten by na serveru nechal starý text.

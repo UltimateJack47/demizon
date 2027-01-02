@@ -125,8 +125,8 @@ Rozhodnuto 2026-12-29 (Jožka). AC-G1 je bez migrace. AC-G2 a G3 přidávají ne
 - Admin nemá na webu pole pro heslo jiného člena, AC-E2 je pro tenhle případ splněné jen ve službě.
 
 - Role v mobilu se čtou při přihlášení a startu, nový vůdce uvidí „+“ až po restartu appky.
-- Úprava akce na webu přepíše `Recurrence` a `RecurrenceEndDate`, protože je formulář nenese. Pole jsou
-  kandidáti na odstranění.
+- Úprava akce na webu přepisovala `Recurrence` a `RecurrenceEndDate`, protože je formulář nenesl. Pole jsou od
+  2027-01-02 odstraněná.
 - Přechod Flutteru z `package:flutter/material.dart` na `material_ui` (nová závislost).
 - Když Google jednou selže při mazání akce, událost v kalendáři člena zůstane, `EventWorkflow` ji podruhé nezkouší.
 

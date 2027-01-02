@@ -10,7 +10,7 @@ public static class ContractMappingExtensions
 {
     public static EventDto ToDto(this Dal.Entities.Event e, AttendanceDto? myAttendance = null) =>
         new(e.Id, e.Name, e.DateFrom, e.DateTo, e.Place, e.IsCancelled,
-            e.Recurrence.ToString(), myAttendance,
+            myAttendance,
             IsPublic: e.IsPublic, NotifyBeforeDays: e.NotifyBeforeDays, Information: e.Information,
             MeetingAt: e.MeetingAt, MeetingPlace: e.MeetingPlace, CostumeNote: e.CostumeNote);
 

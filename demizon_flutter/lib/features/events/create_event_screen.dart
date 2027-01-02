@@ -91,7 +91,6 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
               dateFrom: _dateFrom,
               dateTo: _dateTo,
               place: place.isEmpty ? null : place,
-              recurrence: 'None',
               information: information.isEmpty ? null : information,
               meetingAt: _meetingAt,
               meetingPlace: meetingPlace.isEmpty ? null : meetingPlace,

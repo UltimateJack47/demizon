@@ -12,7 +12,6 @@ class CreateEventRequest {
     required this.dateFrom,
     required this.dateTo,
     this.place,
-    required this.recurrence,
     this.information,
     this.meetingAt,
     this.meetingPlace,
@@ -23,7 +22,6 @@ class CreateEventRequest {
   final DateTime dateFrom;
   final DateTime dateTo;
   final String? place;
-  final String recurrence;
   final String? information;
   final DateTime? meetingAt;
   final String? meetingPlace;
@@ -45,7 +43,6 @@ class UpdateEventRequest {
     required this.dateFrom,
     required this.dateTo,
     this.place,
-    required this.recurrence,
     required this.isPublic,
     required this.isCancelled,
     this.information,
@@ -58,7 +55,6 @@ class UpdateEventRequest {
   final DateTime dateFrom;
   final DateTime dateTo;
   final String? place;
-  final String recurrence;
   final bool isPublic;
   final bool isCancelled;
 
