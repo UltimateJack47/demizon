@@ -130,7 +130,7 @@ Rozhodnuto 2026-12-29 (Jožka). AC-G1 je bez migrace. AC-G2 a G3 přidávají ne
 - Přechod Flutteru z `package:flutter/material.dart` na `material_ui` (nová závislost).
 - Když Google jednou selže při mazání akce, událost v kalendáři člena zůstane, `EventWorkflow` ji podruhé nezkouší.
 
-## Kroky H a I (2027-01-02, probíhá)
+## Kroky H a I (2027-01-02, hotovo)
 
 Bez změny schématu, API a závislostí.
 

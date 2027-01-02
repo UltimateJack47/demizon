@@ -21,7 +21,7 @@
 - Work primarily in `Demizon.Mvc` (Blazor Server + API in one host); this is the only web host. Flutter talks to it. There is no `Demizon.Api` project any more (removed in `71d9916`).
 - Shared layers: `Demizon.Contracts` (DTOs), `Demizon.Core` (business services), `Demizon.Dal` (EF Core + SQLite), `Demizon.Common` (settings/exceptions/helpers).
 - Mobile client: `demizon_flutter/`. Its predecessor `Demizon.Maui` was removed on 2027-01-02 (last present in `c7486aa`); Dart comments that name a MAUI file refer to that commit. See `docs/features/flutter-prepis/`.
-- Tests: `Demizon.Tests.Unit` (fast logic, must not reference `Demizon.Mvc`), `Demizon.Tests.Web` (anything that needs the web host project, HTTP via `WebApplicationFactory`), `Demizon.Tests.Integration` (real SQLite), `Demizon.Tests.E2E` (Playwright against the running app).
+- Tests: `Demizon.Tests.Unit` (fast logic, must not reference `Demizon.Mvc`), `Demizon.Tests.Web` (anything that needs the web host project, HTTP via `WebApplicationFactory`), `Demizon.Tests.Integration` (real SQLite), `Demizon.Tests.E2E` (Playwright against the running app; open pages with `OpenAsync` and pick files with `SelectFileAsync`, `NetworkIdle` alone does not wait for the circuit), `Demizon.Tests.Memory` (peak memory of the image pipeline, in no `.slnf`, own CI job).
 
 ## Architecture map (how data flows)
 - UI/API entrypoint: `Demizon.Mvc/Program.cs` wires Razor, Blazor, JWT+cookie auth, hosted services, DB, migrations, WAL mode.
@@ -109,7 +109,7 @@
   - `dotnet test Demizon.E2E.slnf` — Playwright in a real browser. Needs Chromium once:
     `pwsh Demizon.Tests.E2E/bin/Release/net10.0/playwright.ps1 install chromium`.
   E2E is a separate filter on purpose, so the fast gate does not pull a 150 MB browser. CI runs them
-  as two jobs (`.github/workflows/test.yml`).
+  as separate jobs (`.github/workflows/test.yml`).
 - Run primary host (UI + API): `dotnet run --project Demizon.Mvc/Demizon.Mvc.csproj` (ports from `Demizon.Mvc/Properties/launchSettings.json`).
 - EF migrations: use MVC as startup host, e.g. `dotnet ef migrations add <Name> --project Demizon.Dal --startup-project Demizon.Mvc`.
 
