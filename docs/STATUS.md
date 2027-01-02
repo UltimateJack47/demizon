@@ -28,7 +28,8 @@ nekopírují se sem, aby nezastaraly na dvou místech.
 Smazat, až to bude vyřízené.
 
 1. **Čeká na Jožku:**
-   - založit subdoménu na DuckDNS (rozhodnuto 2027-01-02). Na `demizon.cz` až po ověření v souboru na testovacích datech;
+   - u `demizon.duckdns.org` nastavit IP serveru `51.15.119.199`. Adresa pro pilot je založená (2027-01-02), na `demizon.cz`
+     se přejde až po ověření v souboru na testovacích datech;
    - souhlas s vlastním podpisovým klíčem místo debug, se stažením APK na webu po přihlášení a s hláškou „je nová verze“
      (přidá do API verzi a stažení).
 2. **Změřeno na `jacks-stardust` 2027-01-02:** volná paměť 491 z 950 MB, swap 225 z 511 MB, volný disk 4,1 z 8,9 GB, OOM žádné.
