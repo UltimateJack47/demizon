@@ -15,7 +15,7 @@
 | | Stav |
 |---|---|
 | Testy | **1089** — 72 unit + 435 web + 364 integration + 218 E2E; Flutter 285 (2026-12-30 zelené) |
-| CI | [`test.yml`](../.github/workflows/test.yml) — tři úlohy: `Demizon.Backend.slnf`, `Demizon.E2E.slnf` a Flutter |
+| CI | [`test.yml`](../.github/workflows/test.yml) — čtyři úlohy: `Demizon.Backend.slnf`, `Demizon.Tests.Memory`, `Demizon.E2E.slnf` a Flutter |
 | Docker image | 30 MB publish payload, 190 MB image (`aspnet:10.0-alpine` + ICU + tzdata, stejný base jako mru.sk) |
 
 Kontrakty, pasti prostředí a příkazy jsou v [`../AGENTS.md`](../AGENTS.md) —
@@ -269,8 +269,10 @@ Práci dělají subagenti podle [`agenti.md`](agenti.md).
       ověřit po nasazení na HTTPS s platnými VAPID klíči, před pilotem.
 - [x] Serverové opravy (2027-01-02): čtení nečeká na cizí zápis, „dnešek“ podle Prahy, počet doručených upozornění,
       souběžná změna hesla. [Kroky H a I](features/opravy-z-auditu/README.md#kroky-h-a-i-2027-01-02-hotovo).
-- [ ] Souběžné nahrání velkých obrázků může vyčerpat paměť kontejneru: čtyři PNG po 42 Mpx přidají asi 500 MB, limit je
-      768 MB. Návrh: zpracovávat je po jednom. Před pilotem.
+- [x] Nahrané obrázky se zpracovávají po jednom a ve frontě čekají nejvýš minutu, souběh už nevyčerpá paměť (2027-01-02):
+      [`disk-optimalizace`](features/disk-optimalizace/README.md), část 7.
+- [x] Nepřihlášený dostane na stránkách pro členy tlačítko k přihlášení a vrátí se, kam chtěl (2027-01-02):
+      [`upozorneni-iphone`](features/upozorneni-iphone/README.md).
 
 Další nápady bez termínu: odběr kalendáře (.ics), prezenčka, poptávka vystoupení a nábor, kdo co tančí.
 
