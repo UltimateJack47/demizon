@@ -30,6 +30,7 @@ public class AdminWalkthroughTests(E2EFixture fixture) : E2ETestBase(fixture)
         { "/Admin/AttendanceStats", "admin-attendance-stats" },
         { "/Admin/Rehearsals", "admin-rehearsals" },
         { "/Admin/Announcements", "admin-announcements" },
+        { "/Admin/Activity", "admin-activity" },
         { "/Admin/Profile", "admin-profile" },
     };
 

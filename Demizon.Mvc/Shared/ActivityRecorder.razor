@@ -1,0 +1,63 @@
+@using Demizon.Dal.Entities
+@using Demizon.Mvc.Services.Activity
+
+@implements IDisposable
+@inject ActivityJournal Journal
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@inject ILogger<ActivityRecorder> Logger
+
+@* Records what the member clicks and the messages they see. It belongs to the root component, not to a layout: a layout
+   is created anew when the member goes from the public web to the administration. *@
+
+@code {
+    private const int ClickMaxLength = 80;
+
+    private readonly Lock _lock = new();
+    private HashSet<Snackbar> _shown = [];
+    private DotNetObjectReference<ActivityRecorder>? _self;
+
+    protected override void OnInitialized()
+    {
+        if (RendererInfo.IsInteractive && Journal.Enabled)
+            Snackbar.OnSnackbarsUpdated += RecordMessages;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !Journal.Enabled || ActivityScope.Current?.MemberId is null)
+            return;
+
+        try
+        {
+            _self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("demizonActivity.start", _self);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Clicks are not recorded in this circuit.");
+        }
+    }
+
+    [JSInvokable]
+    public void RecordClick(string label) =>
+        Journal.RecordMember(ActivityKind.Click, label.Length > ClickMaxLength ? label[..ClickMaxLength] : label);
+
+    // The event comes for every message that appears or disappears, and the timer that hides one runs on another thread.
+    private void RecordMessages()
+    {
+        lock (_lock)
+        {
+            var shown = Snackbar.ShownSnackbars.ToHashSet();
+            foreach (var message in shown.Where(m => !_shown.Contains(m)))
+                Journal.RecordMember(ActivityKind.Message, message.Severity.ToString(), message.Message);
+            _shown = shown;
+        }
+    }
+
+    public void Dispose()
+    {
+        Snackbar.OnSnackbarsUpdated -= RecordMessages;
+        _self?.Dispose();
+    }
+}

@@ -1,0 +1,153 @@
+@page "/Admin/Activity"
+@using Demizon.Common.Configuration
+@using Demizon.Core.Services.Activity
+@using Demizon.Dal.Entities
+@using Microsoft.Extensions.Options
+
+@inject IServiceScopeFactory ScopeFactory
+@inject IOptions<ActivitySettings> Settings
+@inject IOptions<GoogleCalendarSettings> CalendarOptions
+@layout AdminMainLayout
+@attribute [Authorize(Roles = RoleNames.Admin)]
+
+<PageTitle>@PageService.GetTitle()</PageTitle>
+
+<MudText Typo="Typo.h6" Class="mb-2">Deník</MudText>
+
+@if (!Settings.Value.Enabled)
+{
+    <MudAlert Severity="Severity.Info" Class="mb-3">Deník je vypnutý, nové záznamy nepřibývají.</MudAlert>
+}
+
+<MudPaper Class="pa-4 mb-4" Elevation="1">
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="6" md="3">
+            <MudAutocomplete T="ActivityMember" Value="_member" ValueChanged="m => Apply(() => _member = m)" Label="Člen"
+                             SearchFunc="FindMembersAsync" ToStringFunc="@(m => m?.FullName)" Clearable="true" MaxItems="null"/>
+        </MudItem>
+        <MudItem xs="6" sm="3" md="2">
+            <MudDatePicker Date="_from" DateChanged="d => Apply(() => _from = d)" Label="Od" Clearable="true"/>
+        </MudItem>
+        <MudItem xs="6" sm="3" md="2">
+            <MudDatePicker Date="_to" DateChanged="d => Apply(() => _to = d)" Label="Do (včetně)" Clearable="true"/>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudTextField T="string" Value="_code" ValueChanged="c => Apply(() => _code = c)" Label="Kód chyby nebo okruhu"
+                          Clearable="true"/>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="2" Class="d-flex align-center">
+            <MudSwitch T="bool" Value="_errorsOnly" ValueChanged="v => Apply(() => _errorsOnly = v)" Label="Jen chyby"
+                       Color="Color.Error"/>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<MudTable @ref="_table" T="ActivityEntry" ServerData="LoadAsync" Hover="true" Dense="true" RowsPerPage="50">
+    <HeaderContent>
+        <MudTh>Čas</MudTh>
+        <MudTh>Člen</MudTh>
+        <MudTh>Co</MudTh>
+        <MudTh>Podrobnosti</MudTh>
+        <MudTh>Kód</MudTh>
+        <MudTh>Klient</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Čas" Style="white-space: nowrap;">@Local(context.At)</MudTd>
+        <MudTd DataLabel="Člen">@MemberName(context.MemberId)</MudTd>
+        <MudTd DataLabel="Co">
+            <MudChip T="string" Size="Size.Small" Color="@KindColor(context)" Class="my-0">@KindLabel(context.Kind)</MudChip>
+            <span class="activity-text">@context.Name</span>
+        </MudTd>
+        <MudTd DataLabel="Podrobnosti">
+            @if (context.StatusCode is not null)
+            {
+                <span>@context.StatusCode · @context.DurationMs ms</span>
+            }
+            <span class="activity-text">@context.Text</span>
+            @if (context.Details is not null)
+            {
+                <details>
+                    <summary>Výpis chyby</summary>
+                    <pre class="activity-details">@context.Details</pre>
+                </details>
+            }
+        </MudTd>
+        <MudTd DataLabel="Kód">@(context.ErrorCode ?? context.Session)</MudTd>
+        <MudTd DataLabel="Klient"><span class="activity-text activity-client">@context.Client</span></MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>Nic tu není.</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="[50, 100, 200]" RowsPerPageString="Na stránku:" InfoFormat="{first_item}–{last_item} z {all_items}"/>
+    </PagerContent>
+</MudTable>
+
+@code {
+    private MudTable<ActivityEntry> _table = null!;
+    private List<ActivityMember> _members = [];
+    private ActivityMember? _member;
+    private DateTime? _from;
+    private DateTime? _to;
+    private string? _code;
+    private bool _errorsOnly;
+
+    protected override async Task OnInitializedAsync()
+    {
+        PageService.SetTitle("Deník");
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        _members = await scope.ServiceProvider.GetRequiredService<ActivityLogService>().GetMembersAsync();
+    }
+
+    private async Task Apply(Action change)
+    {
+        change();
+        _table.NavigateTo(0);
+        await _table.ReloadServerData();
+    }
+
+    private async Task<TableData<ActivityEntry>> LoadAsync(TableState state, CancellationToken cancellationToken)
+    {
+        // Own scope: a changed filter starts another load before the previous one ends, and the context of the circuit
+        // does not allow that.
+        await using var scope = ScopeFactory.CreateAsyncScope();
+        var (items, total) = await scope.ServiceProvider.GetRequiredService<ActivityLogService>()
+            .GetPageAsync(CurrentFilter(), state.Page, state.PageSize, cancellationToken);
+        return new TableData<ActivityEntry> { Items = items, TotalItems = total };
+    }
+
+    private ActivityFilter CurrentFilter() =>
+        new(_member?.Id, ToUtc(_from), ToUtc(_to?.AddDays(1)), _errorsOnly, _code);
+
+    private TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(CalendarOptions.Value.TimeZone);
+
+    private DateTime? ToUtc(DateTime? localDay) => localDay is { } day
+        ? TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(day.Date, DateTimeKind.Unspecified), Zone)
+        : null;
+
+    private string Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(utc, Zone).ToString("d. M. yyyy H:mm:ss");
+
+    private Task<IEnumerable<ActivityMember>> FindMembersAsync(string? text, CancellationToken cancellationToken) =>
+        Task.FromResult(_members.Where(m => string.IsNullOrWhiteSpace(text)
+                                            || m.FullName.Contains(text.Trim(), StringComparison.CurrentCultureIgnoreCase)));
+
+    private string MemberName(int? memberId) => memberId is { } id
+        ? _members.FirstOrDefault(m => m.Id == id)?.FullName ?? $"Člen {id}"
+        : "—";
+
+    private static string KindLabel(ActivityKind kind) => kind switch
+    {
+        ActivityKind.Page => "Stránka",
+        ActivityKind.Click => "Klepnutí",
+        ActivityKind.Message => "Hláška",
+        ActivityKind.Request => "Požadavek",
+        _ => "Chyba",
+    };
+
+    private static Color KindColor(ActivityEntry entry) => entry switch
+    {
+        { Kind: ActivityKind.Error } or { StatusCode: >= 500 } => Color.Error,
+        { StatusCode: >= 400 } => Color.Warning,
+        _ => Color.Default,
+    };
+}

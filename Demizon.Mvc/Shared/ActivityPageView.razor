@@ -1,0 +1,25 @@
+@using Demizon.Dal.Entities
+@using Demizon.Mvc.Services.Activity
+
+@inject ActivityJournal Journal
+
+@* Records the opened page. It sits in the router, the only place that knows which route the address matched. *@
+
+@code {
+    /// <summary><c>null</c> = no page has this address.</summary>
+    [Parameter, EditorRequired] public RouteData? RouteData { get; set; }
+
+    private string? _recorded;
+
+    protected override void OnParametersSet()
+    {
+        // The prerendered page opens once more in the circuit, and the router renders again without a navigation too.
+        if (!RendererInfo.IsInteractive || _recorded == NavigationManager.Uri)
+            return;
+
+        _recorded = NavigationManager.Uri;
+        Journal.RecordMember(ActivityKind.Page, RouteData?.Template is { } template
+            ? ActivityPath.Describe(template, RouteData.RouteValues)
+            : ActivityPath.DescribeUnknown(new Uri(NavigationManager.Uri).AbsolutePath));
+    }
+}
