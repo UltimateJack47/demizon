@@ -35,6 +35,7 @@ public class PublicPageTests(E2EFixture fixture) : E2ETestBase(fixture)
 
         Assert.NotNull(response);
         Assert.True(response!.Ok, $"{route} vrátila HTTP {response.Status}");
+        await WaitForCircuitAsync(Page);
 
         var body = await Page.InnerTextAsync("body");
         Assert.False(string.IsNullOrWhiteSpace(body), $"{route} se vykreslila prázdná");
@@ -50,7 +51,7 @@ public class PublicPageTests(E2EFixture fixture) : E2ETestBase(fixture)
     [MemberData(nameof(PublicPages))]
     public async Task Stranka_nepretece_do_strany(string route, string name)
     {
-        await Page.GotoAsync(route, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync(route);
 
         var (overflow, culprits) = await MeasureOverflowAsync(Page);
 
@@ -62,7 +63,7 @@ public class PublicPageTests(E2EFixture fixture) : E2ETestBase(fixture)
     [Fact]
     public async Task Blazor_okruh_nabehne_a_stranka_je_interaktivni()
     {
-        await Page.GotoAsync("/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/");
 
         // Prerender vypadá jako hotová stránka i bez SignalR, takže samotný
         // HTML výstup o funkčnosti okruhu nic neříká. Blazor po připojení

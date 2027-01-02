@@ -417,6 +417,12 @@ Blazor okruh. Do té doby se:
 zahodí. Delší timeout nic z toho neřeší, ztracená událost už nepřijde. Ověřeno uměle zpožděným WebSocketem
 a zpožděným `InputFile.init`: starý postup pokaždé spadl, nový pokaždé prošel.
 
+Převedené jsou všechny třídy. Test s vlastní stránkou nebo s kontrolou odpovědi volá `GotoAsync` a hned po něm
+`WaitForCircuitAsync(page)`. Po kliknutí na odkaz nebo odeslání formuláře se nejdřív čeká na novou adresu: dokud prohlížeč
+nenačte nový dokument, nese značky okruhu ještě ten starý. Bez čekání na okruh zůstaly jen stránky, na kterých test
+s Blazorem nepracuje (service worker, čistý skript, noty appky z disku, `/Logout` a `/SignOut`, čtení adresy a menu
+hned po přihlášení), a profil v `PushSubscriptionRestoreTests`, který čeká na volání, jež dělá až okruh.
+
 Obě pomůcky čtou interní značky z `blazor.server.js` (`_blazorEvents_*`, `_blazorInputFileNextFileId`). Kdyby je nová
 verze .NET přejmenovala, spadnou všechny testy naráz na čekání v `E2ETestBase`.
 

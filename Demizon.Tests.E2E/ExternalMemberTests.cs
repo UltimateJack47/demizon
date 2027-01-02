@@ -16,7 +16,7 @@ public class ExternalMemberTests(E2EFixture fixture) : E2ETestBase(fixture)
     private async Task OpenMembersAsync()
     {
         await LoginAsAdminAsync();
-        await Page.GotoAsync("/Admin/Members", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Members");
     }
 
     private async Task MarkExternalAndSubmitAsync(string button)

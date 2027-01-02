@@ -160,9 +160,8 @@ Výsledek H (hotovo 2027-01-02):
   nenajde, zapíše se, co je vyloučené. Delší čekání naslepo není oprava.
   **Hotovo:** test nečekal na Blazor okruh, `NetworkIdle` WebSocket nevidí. Ztratilo se kliknutí na úpravu, soubor
   vybraný dřív, než mu `InputFile` začal naslouchat, nebo vyplněné přihlášení. Pod zátěží starý test spadl 8× z 10,
-  opravený prošel 12× z 12. Pomůcky `OpenAsync` a `SelectFileAsync` jsou v `E2ETestBase`, ostatní testy na ně zbývá
-  převést, zatím mají opravené jen `LoginAsync`. Viz [`testing-plan.md`](../../testing-plan.md), *Otevírání stránek
-  v E2E*.
+  opravený prošel 12× z 12. Pomůcky `OpenAsync` a `SelectFileAsync` jsou v `E2ETestBase` a používají je
+  všechny třídy E2E. Viz [`testing-plan.md`](../../testing-plan.md), *Otevírání stránek v E2E*.
 - **AC-I2** Zátěžový test zpracování obrázků ve vlastním procesu změří paměť proti stropu 128 MB. V rychlé bráně neběží.
   **Hotovo:** `Demizon.Tests.Memory`, v CI vlastní úloha. Strop platí pro jeden buffer, ne pro proces: jedna fotka
   24 Mpx 82 MB, čtyři naráz 152 MB, čtyři PNG po 42 Mpx 554 MB. Souběh nahrání aplikace neomezuje, viz

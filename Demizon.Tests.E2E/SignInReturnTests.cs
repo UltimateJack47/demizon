@@ -15,9 +15,6 @@ public class SignInReturnTests(E2EFixture fixture) : E2ETestBase(fixture)
 
     private ILocator SignIn => Page.GetByText("Přihlásit se", new() { Exact = true });
 
-    private Task GotoAsync(string url) =>
-        Page.GotoAsync(url, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
-
     private async Task SubmitAsync(string login, string password)
     {
         await Page.FillAsync("input[name='Login']", login);
@@ -35,16 +32,16 @@ public class SignInReturnTests(E2EFixture fixture) : E2ETestBase(fixture)
             eventId = db.Events.First().Id;
         var target = string.Format(template, eventId);
 
-        await GotoAsync(target);
+        await OpenAsync(target);
         await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Stránka je jen pro přihlášené členy" })).ToBeVisibleAsync();
         await Page.ScreenshotAsync(new() { Path = Path.Combine(Fixture.ArtifactDirectory, "signed-out.png") });
         await SignIn.ClickAsync();
         await Page.WaitForURLAsync("**/Login?returnUrl=*");
-        await Page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await WaitForCircuitAsync(Page);
 
         await SubmitAsync(AppHost.MemberLogin, "spatne-heslo");
         await Page.WaitForURLAsync("**/Login/true?returnUrl=*");
-        await Page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await WaitForCircuitAsync(Page);
 
         await SubmitAsync(AppHost.MemberLogin, AppHost.MemberPassword);
         await Page.WaitForURLAsync(Fixture.App.BaseUrl + target);
@@ -55,10 +52,11 @@ public class SignInReturnTests(E2EFixture fixture) : E2ETestBase(fixture)
     [Fact]
     public async Task Prihlaseni_ikonou_v_liste_vede_do_administrace()
     {
-        await GotoAsync("/Admin/Events");
+        await OpenAsync("/Admin/Events");
         await Page.Locator("a[title='Přihlásit']").ClickAsync();
+        await Page.WaitForURLAsync("**/Login");
         await Expect(Page.Locator("input[name='Password']")).ToBeVisibleAsync();
-        await Page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await WaitForCircuitAsync(Page);
 
         await SubmitAsync(AppHost.MemberLogin, AppHost.MemberPassword);
 
@@ -69,7 +67,7 @@ public class SignInReturnTests(E2EFixture fixture) : E2ETestBase(fixture)
     public async Task Clen_bez_role_vidi_ze_nema_opravneni()
     {
         await LoginAsMemberAsync();
-        await GotoAsync("/Admin/Photos");
+        await OpenAsync("/Admin/Photos");
 
         await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Na tuhle stránku nemáš oprávnění" })).ToBeVisibleAsync();
         await Expect(SignIn).ToHaveCountAsync(0);

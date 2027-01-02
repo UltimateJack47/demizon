@@ -38,6 +38,7 @@ public class PasswordChangeTests(E2EFixture fixture) : E2ETestBase(fixture)
     private static async Task SignInAsync(IPage page, string login, string password, bool rememberMe = false)
     {
         await page.GotoAsync("/Login", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await WaitForCircuitAsync(page);
         await page.FillAsync("input[name='Login']", login);
         await page.FillAsync("input[name='Password']", password);
         if (rememberMe)
@@ -49,6 +50,7 @@ public class PasswordChangeTests(E2EFixture fixture) : E2ETestBase(fixture)
     private static async Task ExpectSignedInAsync(IPage page, bool signedIn)
     {
         await page.GotoAsync("/Admin", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await WaitForCircuitAsync(page);
         if (signedIn)
             await Expect(page.Locator("body")).ToContainTextAsync("Docházka");
         else
@@ -60,7 +62,7 @@ public class PasswordChangeTests(E2EFixture fixture) : E2ETestBase(fixture)
 
     private async Task FillNewPasswordOnProfileAsync(string password, bool withConfirmation = true)
     {
-        await Page.GotoAsync("/Admin/Profile", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Profile");
         await FillAsync(Page.GetByLabel("Nové heslo (ponech prázdné pro zachování)"), password);
         var confirm = Page.GetByLabel("Nové heslo znovu");
         await Expect(confirm).ToBeEnabledAsync();
@@ -108,7 +110,7 @@ public class PasswordChangeTests(E2EFixture fixture) : E2ETestBase(fixture)
         var other = await otherContext.NewPageAsync();
         await SignInAsync(other, login, OldPassword);
 
-        await Page.GotoAsync("/Admin/Profile", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Profile");
         await FillAsync(Page.GetByLabel("Příjmení"), "Upravene");
         await Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Uložit změny" }).ClickAsync();
         await Expect(Page.Locator("body")).ToContainTextAsync("Profil uložen.");
@@ -147,7 +149,7 @@ public class PasswordChangeTests(E2EFixture fixture) : E2ETestBase(fixture)
     {
         var login = SeedMember();
         await SignInAsync(Page, login, OldPassword);
-        await Page.GotoAsync("/Admin/Members", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Members");
         await Page.Locator("tr", new PageLocatorOptions { HasText = $"{login}@demizon.test" })
             .GetByRole(AriaRole.Button).Last.ClickAsync();
         var dialog = Page.Locator(".mud-dialog").First;

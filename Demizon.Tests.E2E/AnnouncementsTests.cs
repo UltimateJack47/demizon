@@ -112,11 +112,11 @@ public class AnnouncementsTests(E2EFixture fixture) : E2ETestBase(fixture)
     private Task ExpectErrorAsync(ILocator parent, string text) =>
         Expect(parent.Locator(".mud-alert")).ToContainTextAsync(text, new() { Timeout = 10_000 });
 
-    private Task OpenListAsync() => Page.GotoAsync(ListUrl, new() { WaitUntil = WaitUntilState.NetworkIdle });
+    private Task OpenListAsync() => OpenAsync(ListUrl);
 
     private async Task OpenAsync(int id)
     {
-        await Page.GotoAsync($"{ListUrl}/{id}", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"{ListUrl}/{id}");
         await Expect(Page.Locator("h5")).ToContainTextAsync(_name, new() { Timeout = 20_000 });
     }
 
@@ -147,7 +147,11 @@ public class AnnouncementsTests(E2EFixture fixture) : E2ETestBase(fixture)
         var newest = Seed(" nové");
         await QueryAsync(s => s.MarkReadAsync(older, memberId));
         await LoginAsync(login, Password);
+        await Page.WaitForURLAsync("**/Admin");
+        await WaitForCircuitAsync(Page);
         await Page.GetByRole(AriaRole.Link, new() { Name = "Oznámení" }).ClickAsync();
+        await Page.WaitForURLAsync("**/Admin/Announcements");
+        await WaitForCircuitAsync(Page);
 
         await Expect(Items.Locator(".announcement-title > span")).ToHaveTextAsync(
             [$"{_name} připnuté", $"{_name} nové", $"{_name} starší"], new() { Timeout = 10_000 });
@@ -477,8 +481,10 @@ public class AnnouncementsTests(E2EFixture fixture) : E2ETestBase(fixture)
     public async Task Tlacitko_zpet_v_prohlizeci_se_na_rozepsany_text_zepta()
     {
         await LoginAsync(AppHost.LeaderLogin, AppHost.LeaderPassword);
-        await Page.GotoAsync("/Admin/Profile", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Profile");
         await Page.GetByRole(AriaRole.Link, new() { Name = "Oznámení" }).ClickAsync();
+        await Page.WaitForURLAsync("**/Admin/Announcements");
+        await WaitForCircuitAsync(Page);
         await Button("Nové oznámení").ClickAsync();
         await Text.FillAsync("Rozepsaný text");
 
@@ -498,7 +504,7 @@ public class AnnouncementsTests(E2EFixture fixture) : E2ETestBase(fixture)
     public async Task Zpet_ve_formulari_se_na_rozepsany_text_zepta()
     {
         await LoginAsync(AppHost.LeaderLogin, AppHost.LeaderPassword);
-        await Page.GotoAsync("/Admin/Announcements", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync("/Admin/Announcements");
         await Button("Nové oznámení").ClickAsync();
         await DialogButton("Zpět").ClickAsync();
         await ExpectNoDialogAsync();
@@ -587,7 +593,7 @@ public class AnnouncementsTests(E2EFixture fixture) : E2ETestBase(fixture)
         await ExpectNoDialogAsync();
         await Expect(Page.GetByText("Oznámení už neexistuje.")).ToBeVisibleAsync();
 
-        await Page.GotoAsync($"{ListUrl}/{id}", new() { WaitUntil = WaitUntilState.NetworkIdle });
+        await OpenAsync($"{ListUrl}/{id}");
         await Expect(Page.GetByText("Oznámení už neexistuje.")).ToBeVisibleAsync();
         await Expect(Button("Upravit")).ToHaveCountAsync(0);
         Assert.Empty(RelevantConsoleErrors);
@@ -630,7 +636,7 @@ public class AnnouncementsTests(E2EFixture fixture) : E2ETestBase(fixture)
         {
             var response = await Page.GotoAsync(url, new() { WaitUntil = WaitUntilState.NetworkIdle });
             var html = System.Net.WebUtility.HtmlDecode(await response!.TextAsync());
-            await Page.WaitForFunctionAsync("() => window.Blazor !== undefined");
+            await WaitForCircuitAsync(Page);
             foreach (var content in new[] { html, await Page.ContentAsync() })
             {
                 Assert.DoesNotContain(_name, content);
