@@ -17,6 +17,7 @@ Před touhle feature web na plochu přidat nešel a dotaz na povolení šel okli
 | Klepnutí na upozornění | `service-worker.js` (`openPage`) a `onmessage` v `push-notifications.js` |
 | Hláška místo stránky, na kterou návštěvník nesmí | `Shared/AccessDenied.razor`, použitá v `App.razor` a `AdminMainLayout.razor` |
 | Návrat po přihlášení a kontrola adresy | `Services/Authentication/SignInReturnUrl.cs`, `Login.razor`, `AuthenticationService.Login` |
+| Stejný návrat z propojení Google Kalendáře (`/google/*`) | `LoginPath` v `MvcAuthenticationServicesRegistrationExtension` |
 
 - **Povolení:** přepínač v profilu je v prvku s `data-push-toggle`. Klepnutí i klávesy na něm odchytí posluchač přímo
   v prohlížeči a hned zavolá `Notification.requestPermission()`. Blazor pak přes `demizonPush.subscribe` jen počká na

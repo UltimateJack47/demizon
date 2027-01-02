@@ -96,7 +96,7 @@ public class PasswordChangeApiTests(AuthApiFactory factory)
     private static async Task<bool> IsSignedInAsync(HttpClient browser)
     {
         using var response = await browser.GetAsync("/google/connect");
-        return response.Headers.Location?.OriginalString.Contains("/Account/Login") != true;
+        return response.Headers.Location?.OriginalString.Contains("/Login?") != true;
     }
 
     // ---------------------------------------------------------------- AC-E1

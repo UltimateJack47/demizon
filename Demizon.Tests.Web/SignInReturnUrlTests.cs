@@ -158,6 +158,23 @@ public class SignInReturnUrlTests(AuthApiFactory factory)
         Assert.Equal(expected, field.Success ? field.Groups[1].Value : null);
     }
 
+    /// <summary>Endpoints outside Blazor are guarded by the cookie scheme, which redirects by itself.</summary>
+    [Theory]
+    [InlineData("/google/connect")]
+    [InlineData("/google/callback?code=a&state=b")]
+    public async Task Neprihlaseny_se_z_propojeni_kalendare_dostane_na_prihlaseni_a_zpet(string url)
+    {
+        using var browser = Browser();
+
+        using var response = await browser.GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var login = response.Headers.Location!.PathAndQuery;
+        Assert.Equal($"/Login?returnUrl={Uri.EscapeDataString(url)}", login);
+        Assert.Contains($"name=\"returnUrl\" value=\"{url}\"", await PageAsync(browser, login));
+        Assert.Equal(url, await SignInAsync(browser, SeedMember(), Password, url));
+    }
+
     // ---------------------------------------------------------------- AC-7
 
     private static async Task<string> PageAsync(HttpClient browser, string url) =>

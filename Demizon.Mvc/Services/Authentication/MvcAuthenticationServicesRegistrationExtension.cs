@@ -45,6 +45,8 @@ public static class MvcAuthenticationServicesRegistrationExtension
             })
             .AddCookie(options =>
             {
+                options.LoginPath = "/Login";
+                options.ReturnUrlParameter = SignInReturnUrl.FieldName;
                 options.ExpireTimeSpan = TimeSpan.FromDays(30);
                 options.SlidingExpiration = true;
                 // Changed roles, a changed password or a deleted member end the web session.
