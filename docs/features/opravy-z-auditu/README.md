@@ -149,7 +149,8 @@ Výsledek H (hotovo 2027-01-02):
   prázdné databáze (`page_count` = 0). Databáze s `NONE` potřebuje dál jednorázový `VACUUM` podle `docs/nasazeni.md`.
 - **H2** společný výpočet je `TimeProviderExtensions.GetEnsembleNow`, používá ho i `EventsController` a `RehearsalWorkflow`.
 - **H3** člen se počítá, když push přijala služba aspoň jednoho jeho prohlížeče nebo telefonu. Záznam v `SentNotifications`
-  vzniká dál i po neúspěchu, takže se připomínka neopakuje. Mobil tyto členy ukáže mezi „nemá povolené notifikace“.
+  vzniká dál i po neúspěchu, takže se připomínka neopakuje. Mobil u nich píše, že notifikace
+  nemají zapnuté, nebo odeslání selhalo.
 - **H4** nová `MemberService.ChangePasswordAsync` porovná ověřený hash s uloženým až pod zápisovým zámkem. Druhá změna
   dostane 400 „Aktuální heslo je nesprávné.“ Web se na současné heslo neptá, jeho změna projde vždy jako dřív.
 

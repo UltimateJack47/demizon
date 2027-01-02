@@ -60,6 +60,7 @@ class _Wire implements HttpClientAdapter {
 
 class _Api implements ApiClient {
   bool eventFails = false;
+  DateTime dateFrom = DateTime(2026, 6, 1, 18);
   CreateEventRequest? created;
   UpdateEventRequest? updated;
   bool? notified;
@@ -77,8 +78,8 @@ class _Api implements ApiClient {
     return Event(
       id: id,
       name: 'Hody',
-      dateFrom: DateTime(2026, 6, 1, 18),
-      dateTo: DateTime(2026, 6, 1, 21),
+      dateFrom: dateFrom,
+      dateTo: dateFrom.add(const Duration(hours: 3)),
       isCancelled: false,
       recurrence: 'None',
       information: 'Sraz v 17:00\nKroje s sebou',
@@ -90,6 +91,14 @@ class _Api implements ApiClient {
 
   @override
   Future<EventAttendees> getEventAttendees(int id) async => const EventAttendees(members: []);
+
+  @override
+  Future<NotifyMissingAttendanceResponse> notifyMissingAttendance(int id) async =>
+      const NotifyMissingAttendanceResponse(
+        notifiedCount: 3,
+        skippedWithAttendance: 0,
+        skippedWithoutNotifications: 2,
+      );
 
   @override
   Future<Event> createEvent(CreateEventRequest request) async {
@@ -216,6 +225,22 @@ void main() {
         expect(find.text('Smazat akci'), canDelete ? findsOneWidget : findsNothing);
       });
     }
+  });
+
+  testWidgets('připomínka netvrdí o členech, kterým neodešla, že nemají povolené notifikace', (tester) async {
+    api.dateFrom = DateTime.now().add(const Duration(days: 2));
+    await open(tester, const EventDetailScreen(eventId: 1));
+
+    await tester.tap(find.text('🔔 Upozornit na docházku'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Odeslat'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Notifikace odeslána 3 členům. '
+          '2 se upozornit nepodařilo: nemá zapnuté notifikace, nebo odeslání selhalo.'),
+      findsOneWidget,
+    );
   });
 
   group('sraz, místo srazu a kroj', () {
