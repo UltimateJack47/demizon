@@ -162,7 +162,7 @@
                                     V novějším iOS je pod tlačítkem <b>•••</b>.
                                 </li>
                                 <li>Vyber <b>Přidat na plochu</b> a potvrď <b>Přidat</b>.</li>
-                                <li>Otevři Demižón z plochy a přihlas se ikonou vpravo nahoře. Zaškrtni <b>Zapamatovat mě</b>, ať to nemusíš opakovat.</li>
+                                <li>Otevři Demižón z plochy a klepni na <b>Přihlásit se</b>. Zaškrtni <b>Zapamatovat mě</b>, ať to nemusíš opakovat.</li>
                                 <li>V profilu zapni notifikace a povol je.</li>
                             </ol>
                         </MudAlert>
@@ -355,6 +355,8 @@
     {
         if (_member is null) return;
         _pushLoading = true;
+        // Rendered before the browser answers. Otherwise a failure changes nothing for MudSwitch and it stays on.
+        _notificationsEnabled = enabled;
 
         try
         {
@@ -389,7 +391,6 @@
                 Snackbar.Add("Notifikace vypnuty.", Severity.Info);
             }
 
-            _notificationsEnabled = enabled;
             _pushPermission = await JS.InvokeAsync<string>("demizonPush.getNotificationPermission");
         }
         catch (Exception ex)

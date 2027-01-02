@@ -44,7 +44,7 @@ public class InstalledAppTests(E2EFixture fixture) : E2ETestBase(fixture)
             let current = null;
             const registration = { pushManager: {
                 getSubscription: async () => current,
-                subscribe: async () => { pushLog.push('subscribe'); return current = subscription; },
+                subscribe: async () => { pushLog.push('subscribe'); if (window.subscribeFails) throw new Error('E2E'); return current = subscription; },
             } };
             Object.defineProperty(navigator, 'serviceWorker', { value: {
                 ready: Promise.resolve(registration),
@@ -168,6 +168,26 @@ public class InstalledAppTests(E2EFixture fixture) : E2ETestBase(fixture)
 
         await Expect(Page.GetByText("Notifikace jsou zablokované")).ToBeVisibleAsync(new() { Timeout = 10_000 });
         Assert.Equal(["ask in click"], await Page.EvaluateAsync<string[]>("pushLog"));
+        Assert.Equal(0, Subscriptions(id));
+    }
+
+    /// <summary>The member closed the prompt without a choice, or the push service refused the subscription.</summary>
+    [Theory]
+    [InlineData("default", "", new[] { "ask in click" })]
+    [InlineData("granted", "window.subscribeFails = true;", new[] { "ask in click", "register", "subscribe" })]
+    public async Task Nezdarene_zapnuti_prepinac_vrati_a_dalsi_klepnuti_se_zepta_znovu(string answer, string script, string[] calls)
+    {
+        var id = await OpenProfileAsync(FakePush(answer) + script);
+
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            await Page.Locator(".mud-switch").ClickAsync();
+            await Page.WaitForFunctionAsync($"pushLog.length === {attempt * calls.Length}", null, new() { Timeout = 5_000 });
+            await Expect(Toggle).Not.ToBeCheckedAsync();
+            await Expect(Page.GetByText("Notifikace vypnuty", new() { Exact = true })).ToBeVisibleAsync();
+        }
+
+        Assert.Equal(Enumerable.Repeat(calls, 3).SelectMany(c => c), await Page.EvaluateAsync<string[]>("pushLog"));
         Assert.Equal(0, Subscriptions(id));
     }
 
@@ -338,7 +358,7 @@ public class InstalledAppTests(E2EFixture fixture) : E2ETestBase(fixture)
         await SetNotchAsync(InsetTop, 0, InsetBottom, 0);
         await GotoAsync("/Admin/MemberAttendance/");
 
-        var signIn = Page.Locator("a[title='Přihlásit']");
+        var signIn = Page.GetByText("Přihlásit se", new() { Exact = true });
         Assert.True((await signIn.BoundingBoxAsync())!.Y >= InsetTop);
         await signIn.ClickAsync();
         await Expect(Page.Locator("input[name='Password']")).ToBeVisibleAsync();
@@ -364,6 +384,34 @@ public class InstalledAppTests(E2EFixture fixture) : E2ETestBase(fixture)
         Assert.Equal(expectedNewTab, opened);
         await Page.WaitForURLAsync(u => new Uri(u).AbsolutePath == expectedPage && u.StartsWith(Fixture.App.BaseUrl));
         Assert.Single(Context.Pages);
+    }
+
+    /// <summary>
+    /// The page is busy for longer than the service worker waits, so a new window was already requested. Only the iPhone
+    /// has a single window and wakes the page up to show it; elsewhere the first window must stay where it is.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "/Dances")]
+    [InlineData(false, "/Photos")]
+    public async Task Opozdena_odpoved_presune_puvodni_okno_jen_na_iPhonu(bool iPhone, string expectedPage)
+    {
+        await Context.AddInitScriptAsync(Installed + (iPhone ? IPhone : ""));
+        await GotoAsync("/Photos");
+        await Page.EvaluateAsync("async () => { await navigator.serviceWorker.register('/service-worker.js'); await navigator.serviceWorker.ready; }");
+        await Page.EvaluateAsync("""
+            () => {
+                navigator.serviceWorker.addEventListener('message', () => sessionStorage.setItem('delivered', '1'));
+                setTimeout(() => { const end = Date.now() + 2500; while (Date.now() < end); }, 50);
+            }
+            """);
+        await Task.Delay(200);
+
+        Assert.Equal("/Dances", await TapNotificationAsync("/Dances"));
+
+        await Page.WaitForFunctionAsync("sessionStorage.getItem('delivered')");
+        await Task.Delay(500);
+        await Page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        Assert.Equal(expectedPage, new Uri(Page.Url).AbsolutePath);
     }
 
     [Fact]

@@ -14,6 +14,10 @@
     <NotAuthorized>
         <MudText Typo="Typo.h3">@Localizer[nameof(DemizonLocales.SignIn)]</MudText>
         <form action="/ProcessLogin" method="post">
+            @if (!string.IsNullOrEmpty(ReturnUrl))
+            {
+                <input type="hidden" name="@SignInReturnUrl.FieldName" value="@ReturnUrl"/>
+            }
             <MudTextField @bind-Value="Model.Login" name="Login" Required="true"
                           Label="@Localizer[nameof(DemizonLocales.Login)]">
             </MudTextField>
@@ -39,5 +43,8 @@
     private MemberViewModel Model { get; set; } = new();
 
     [Parameter] public bool E { get; set; } = false;
+
+    /// <summary>Not trusted here, the server validates it when redirecting.</summary>
+    [SupplyParameterFromQuery(Name = SignInReturnUrl.FieldName)] public string? ReturnUrl { get; set; }
 
 }

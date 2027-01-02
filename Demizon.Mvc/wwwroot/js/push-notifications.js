@@ -98,8 +98,10 @@ document.addEventListener('keydown', askForPushPermission, true);
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.onmessage = event => {
         if (event.data?.type !== 'open') return;
-        const installed = demizonApp.isInstalled();
-        event.ports[0].postMessage(installed);
-        if (installed) location.assign(event.data.url);
+        // After the deadline the service worker has opened a new window. Only iOS has a single one, so the page it has
+        // just woken up must go there itself.
+        const open = demizonApp.isInstalled() && (demizonApp.isIos() || Date.now() < event.data.deadline);
+        event.ports[0].postMessage(open);
+        if (open) location.assign(event.data.url);
     };
 }

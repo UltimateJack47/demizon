@@ -1,0 +1,23 @@
+@using System.Security.Claims
+
+@* Shown instead of a page the visitor may not see. In Czech only, like the administration itself. *@
+
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <MudText Typo="Typo.h5" HtmlTag="h1">Na tuhle stránku nemáš oprávnění</MudText>
+    <MudText Class="mt-2">Když ji potřebuješ, napiš správci webu.</MudText>
+}
+else
+{
+    <MudText Typo="Typo.h5" HtmlTag="h1">Stránka je jen pro přihlášené členy</MudText>
+    <MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Large"
+               StartIcon="@Icons.Material.Filled.Login" Href="@SignInReturnUrl.LoginPage(CurrentPage)">
+        Přihlásit se
+    </MudButton>
+}
+
+@code {
+    [Parameter, EditorRequired] public ClaimsPrincipal User { get; set; } = null!;
+
+    private string CurrentPage => "/" + NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+}
