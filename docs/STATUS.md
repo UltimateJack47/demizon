@@ -192,8 +192,7 @@ Podrobnosti, konvence a co která sada hlídá: [`testing-plan.md`](testing-plan
 
 - [x] **Oddělit HTTP testy do `Demizon.Tests.Web`** (2026-12-30). Čistá logika v `Demizon.Tests.Unit` běží 5 s.
 - [x] **Zátěžový test paměti** obrazového pipeline (2027-01-02), `Demizon.Tests.Memory`.
-- [ ] **bUnit** — nízká priorita, E2E pokrývá, proč byl na seznamu. Zbývá pro
-      případ izolované komponenty s vnucenými parametry.
+- [x] **bUnit** (2027-01-02): 28 testů dialogů bez prohlížeče, `Demizon.Tests.Web/Components`.
 
 ---
 
@@ -286,7 +285,7 @@ Další nápady bez termínu: odběr kalendáře (.ics), prezenčka, poptávka v
    [`nasazeni.md`](nasazeni.md) → *Až budeš nasazovat*. nginx vhost, secrets, seed,
    VAPID, `VACUUM`, cron záloh + vyzkoušená obnova, CI.
 
-Bez telefonu a bez domény zbývají otevřené body v **H**. bUnit v E je úklid s nízkou prioritou.
+Bez telefonu a bez domény zbývá jen offline cache v mobilu (B), a ta je k zvážení.
 
 Nezačínej další diskovou optimalizaci ani per-page render mode.
 
