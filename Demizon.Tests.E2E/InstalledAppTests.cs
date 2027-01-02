@@ -358,7 +358,7 @@ public class InstalledAppTests(E2EFixture fixture) : E2ETestBase(fixture)
         await SetNotchAsync(InsetTop, 0, InsetBottom, 0);
         await GotoAsync("/Admin/MemberAttendance/");
 
-        var signIn = Page.Locator("a[title='Přihlásit']");
+        var signIn = Page.GetByText("Přihlásit se", new() { Exact = true });
         Assert.True((await signIn.BoundingBoxAsync())!.Y >= InsetTop);
         await signIn.ClickAsync();
         await Expect(Page.Locator("input[name='Password']")).ToBeVisibleAsync();

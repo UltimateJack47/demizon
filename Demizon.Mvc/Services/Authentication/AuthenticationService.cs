@@ -16,18 +16,21 @@ public sealed class AuthenticationService(IMemberService memberService) : IAuthe
 
     public async Task Login(HttpContext context)
     {
+        var returnUrl = SignInReturnUrl.Validate(context.Request.Form[SignInReturnUrl.FieldName]);
+        var failedUrl = returnUrl is null ? "/Login/true" : SignInReturnUrl.LoginPage(returnUrl, failed: true);
+
         var userAccount = MemberService.GetOneByLogin(context.Request.Form["Login"].ToString());
         var isPasswordCorrect =
             PasswordHasher.VerifyHashedPassword(userAccount?.PasswordHash ?? DummyHash, context.Request.Form["Password"]);
         if (userAccount is null || !isPasswordCorrect)
         {
-            context.Response.Redirect("/Login/true");
+            context.Response.Redirect(failedUrl);
             return;
         }
 
         if (userAccount.IsExternal)
         {
-            context.Response.Redirect("/Login/true");
+            context.Response.Redirect(failedUrl);
             return;
         }
 
@@ -52,7 +55,7 @@ public sealed class AuthenticationService(IMemberService memberService) : IAuthe
 
         context.Response.Redirect(context.Request.Form.ContainsKey(PasswordChangeSignIn.FormField)
             ? "/Admin/Profile?passwordChanged=true"
-            : "/Admin");
+            : returnUrl ?? SignInReturnUrl.Default);
     }
 
     public async Task Logout(HttpContext context)
