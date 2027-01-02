@@ -151,7 +151,23 @@
                         Zde nastavuješ pouze notifikace pro tento prohlížeč. Mobilní notifikace se spravují v aplikaci.
                     </MudAlert>
 
-                    @if (!_pushSupported)
+                    @if (_pushPermission == "install")
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true" Icon="@Icons.Material.Filled.AddToHomeScreen">
+                            Na iPhonu a iPadu fungují upozornění, až když si web přidáš na plochu (od iOS 16.4):
+                            <ol class="demi-install-steps">
+                                <li>
+                                    Otevři tuhle stránku v Safari a klepni na <b>Sdílet</b>
+                                    <MudIcon Icon="@Icons.Material.Filled.IosShare" Size="Size.Small"/>.
+                                    V novějším iOS je pod tlačítkem <b>•••</b>.
+                                </li>
+                                <li>Vyber <b>Přidat na plochu</b> a potvrď <b>Přidat</b>.</li>
+                                <li>Otevři Demižón z plochy a přihlas se ikonou vpravo nahoře. Zaškrtni <b>Zapamatovat mě</b>, ať to nemusíš opakovat.</li>
+                                <li>V profilu zapni notifikace a povol je.</li>
+                            </ol>
+                        </MudAlert>
+                    }
+                    else if (!_pushSupported)
                     {
                         <MudAlert Severity="Severity.Warning" Dense="true">
                             Tvůj prohlížeč nepodporuje push notifikace.
@@ -165,9 +181,11 @@
                     }
                     else
                     {
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        @* data-push-toggle: push-notifications.js asks for the permission right in the click. *@
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" data-push-toggle="">
                             <MudSwitch Value="_notificationsEnabled"
                                        ValueChanged="OnNotificationToggle"
+                                       Disabled="@(!_pushStateKnown)"
                                        T="bool"
                                        Color="Color.Success"
                                        Label="@(_notificationsEnabled ? "Notifikace zapnuty" : "Notifikace vypnuty")"
@@ -229,6 +247,7 @@
     private string _pushPermission = "default";
     private bool _notificationsEnabled;
     private bool _pushLoading;
+    private bool _pushStateKnown;
     private List<PushSubscription> _subscriptions = [];
 
     protected override async Task OnInitializedAsync()
@@ -272,6 +291,7 @@
             _pushSupported = false;
         }
 
+        _pushStateKnown = true;
         StateHasChanged();
     }
 
@@ -345,6 +365,7 @@
                 if (subJson is null)
                 {
                     _notificationsEnabled = false;
+                    _pushPermission = await JS.InvokeAsync<string>("demizonPush.getNotificationPermission");
                     Snackbar.Add("Notifikace nebyly povoleny.", Severity.Warning);
                     return;
                 }
