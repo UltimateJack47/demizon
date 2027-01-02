@@ -175,6 +175,44 @@ public class CostumeTransferServiceTests : IAsyncDisposable
         Assert.Equal(6, await HeldAsync("K0100", _janaId));
     }
 
+    /// <summary>Katalog a předávka běží v okruhu nad jedním kontextem, kusy se v něm nesmí zdvojit.</summary>
+    [Fact]
+    public async Task Katalog_po_predavce_ukaze_kazdy_kus_jednou_a_aktualne()
+    {
+        await SeedMembersAsync();
+        await using var db = _fixture.NewContext();
+        await CostumeTestData.SeedItemAsync(db, "K0001");
+        await CostumeTestData.SeedItemAsync(db, "K0002");
+        var id = await PhotographedDraftAsync();
+        await using var page = _fixture.NewContext();
+        var catalog = CostumeTestData.CatalogService(page);
+        await catalog.GetPartsAsync();
+        await db.CostumeItems.Where(i => i.Code == "K0001")
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.State, CostumeItemState.Lost));
+
+        ResultAssert.Ok(await Service(page).SubmitAsync(id, Keeper));
+
+        var items = (await catalog.GetPartsAsync()).SelectMany(p => p.Items).OrderBy(i => i.Code).ToList();
+        Assert.Equal([("K0001", CostumeItemState.Lost), ("K0002", CostumeItemState.Available)], items.Select(i => (i.Code, i.State)));
+    }
+
+    [Fact]
+    public async Task Kus_odebrany_jinde_stara_stranka_neodesle()
+    {
+        await SeedMembersAsync();
+        await using var db = _fixture.NewContext();
+        await CostumeTestData.SeedItemAsync(db, "K0001");
+        await CostumeTestData.SeedItemAsync(db, "K0002");
+        var id = await PhotographedDraftAsync();
+        var extra = ResultAssert.Ok(await Service(db).AddLineAsync(id, Keeper, new CostumeLineInput("K0002")));
+        await using var page = await OpenPageAsync();
+        ResultAssert.Ok(await Service(db).RemoveLineAsync(id, extra, Keeper));
+
+        ResultAssert.Ok(await Service(page).SubmitAsync(id, Keeper));
+
+        Assert.Equal(CostumeTransferStatus.Pending, await StatusAsync(id));
+    }
+
     [Fact]
     public async Task Kus_mezitim_poslany_do_udrzby_stara_stranka_nepotvrdi()
     {

@@ -95,6 +95,7 @@ public sealed class CostumeTransferService(
         var item = await db.CostumeItems.Include(i => i.Part).FirstOrDefaultAsync(i => i.Code == code, ct);
         if (item is null)
             return Result<CostumeTransferLine>.Rejected($"Kus {code} neexistuje.");
+        await db.Entry(item).ReloadAsync(ct);
         if (transfer.Lines.Any(l => l.ItemId == item.Id))
             return Result<CostumeTransferLine>.Rejected($"Kus {code} už v předávce je.");
 
@@ -152,6 +153,7 @@ public sealed class CostumeTransferService(
     {
         try
         {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var transfer = await LoadDraftAsync(transferId, actor, ct);
             if (!transfer.IsSuccess)
                 return Result<int>.Fail(transfer.Error!, transfer.ErrorKind);
@@ -162,6 +164,7 @@ public sealed class CostumeTransferService(
 
             transfer.Value!.Lines.Add(built.Value!);
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Result<int>.Ok(built.Value!.Id);
         }
         catch (Exception ex)
@@ -176,6 +179,7 @@ public sealed class CostumeTransferService(
     {
         try
         {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var transfer = await LoadDraftAsync(transferId, actor, ct);
             if (!transfer.IsSuccess)
                 return Result.Fail(transfer.Error!, transfer.ErrorKind);
@@ -188,6 +192,7 @@ public sealed class CostumeTransferService(
 
             db.CostumeTransferLines.Remove(line);
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Result.Ok();
         }
         catch (Exception ex)
@@ -206,6 +211,7 @@ public sealed class CostumeTransferService(
 
         try
         {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var transfer = await LoadDraftAsync(transferId, actor, ct);
             if (!transfer.IsSuccess)
                 return Result.Fail(transfer.Error!, transfer.ErrorKind);
@@ -216,6 +222,7 @@ public sealed class CostumeTransferService(
 
             line.ConditionNote = string.IsNullOrWhiteSpace(conditionNote) ? null : conditionNote.Trim();
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Result.Ok();
         }
         catch (Exception ex)
@@ -272,6 +279,7 @@ public sealed class CostumeTransferService(
     {
         try
         {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var transfer = await LoadDraftAsync(transferId, actor, ct);
             if (!transfer.IsSuccess)
                 return Result.Fail(transfer.Error!, transfer.ErrorKind);
@@ -279,6 +287,7 @@ public sealed class CostumeTransferService(
             var deleted = await db.CostumePhotos
                 .Where(p => p.Id == photoId && p.TransferLine!.TransferId == transferId)
                 .ExecuteDeleteAsync(ct);
+            await tx.CommitAsync(ct);
             return deleted == 0 ? Result.NotFound("Fotka v předávce není.") : Result.Ok();
         }
         catch (Exception ex)
@@ -293,16 +302,28 @@ public sealed class CostumeTransferService(
     /// The context lives as long as a Blazor circuit and a query keeps the values it already tracks. A transfer
     /// resolved on another device would still look open here, and the quantities held would be old as well.
     /// </summary>
-    private Task<CostumeTransfer?> LoadFreshAsync(int transferId, CancellationToken ct)
+    /// <remarks>
+    /// Reloaded in place, not detached: detached items would stay in <c>CostumePart.Items</c> next to the new ones.
+    /// </remarks>
+    private async Task<CostumeTransfer?> LoadFreshAsync(int transferId, CancellationToken ct)
     {
-        foreach (var entry in db.ChangeTracker.Entries().ToList())
-        {
-            if (entry.Entity is CostumeTransfer or CostumeTransferLine or CostumeItem or CostumeHolding)
-                entry.State = EntityState.Detached;
-        }
-        return db.CostumeTransfers
+        var transfer = await db.CostumeTransfers
             .Include(t => t.Lines).ThenInclude(l => l.Item).ThenInclude(i => i.Part)
             .FirstOrDefaultAsync(t => t.Id == transferId, ct);
+        if (transfer is null)
+            return null;
+
+        await db.Entry(transfer).ReloadAsync(ct);
+        // Reloading a line removed elsewhere takes it out of the collection.
+        foreach (var line in transfer.Lines.ToList())
+            await db.Entry(line).ReloadAsync(ct);
+        foreach (var line in transfer.Lines)
+            await db.Entry(line.Item).ReloadAsync(ct);
+
+        var itemIds = transfer.Lines.Select(l => l.ItemId).ToHashSet();
+        foreach (var holding in db.ChangeTracker.Entries<CostumeHolding>().Where(h => itemIds.Contains(h.Entity.ItemId)).ToList())
+            await holding.ReloadAsync(ct);
+        return transfer;
     }
 
     /// <summary>Rozpracovaná předávka, kterou smí upravovat jen ten, kdo ji založil.</summary>
