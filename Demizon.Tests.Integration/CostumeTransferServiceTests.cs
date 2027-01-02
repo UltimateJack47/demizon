@@ -88,6 +88,106 @@ public class CostumeTransferServiceTests : IAsyncDisposable
 
         await using var verify = _fixture.NewContext();
         Assert.Equal(1, await verify.CostumePhotos.CountAsync());
+        Assert.Equal(CostumeTransferStatus.Pending, (await service.GetAsync(id))!.Status);
+    }
+
+    // ------------------------------------ stránka otevřená déle, než platí její data
+
+    /// <summary>Kontext Blazor okruhu, který předávku, její kusy i držení načetl ještě před změnou odjinud.</summary>
+    private async Task<DemizonContext> OpenPageAsync()
+    {
+        var db = _fixture.NewContext();
+        await db.CostumeTransfers.Include(t => t.Lines).ThenInclude(l => l.Item).LoadAsync();
+        await CostumeTestData.CatalogService(db).GetHoldingsAsync();
+        return db;
+    }
+
+    private async Task<int> PhotographedDraftAsync()
+    {
+        await using var db = _fixture.NewContext();
+        var service = Service(db);
+        var id = ResultAssert.Ok(await service.CreateDraftAsync(Keeper, null, _janaId, [new CostumeLineInput("K0001")], null));
+        ResultAssert.Ok(await service.AddPhotoAsync(id, (await service.GetAsync(id))!.Lines.Single().Id, Keeper, CostumeTestData.Jpeg()));
+        return id;
+    }
+
+    private async Task<CostumeTransferStatus> StatusAsync(int id)
+    {
+        await using var db = _fixture.NewContext();
+        return await db.CostumeTransfers.Where(t => t.Id == id).Select(t => t.Status).SingleAsync();
+    }
+
+    [Fact]
+    public async Task Potvrzenou_predavku_stara_stranka_znovu_neodesle()
+    {
+        await SeedMembersAsync();
+        await using var db = _fixture.NewContext();
+        await CostumeTestData.SeedItemAsync(db, "K0001");
+        var id = await PhotographedDraftAsync();
+        await using var page = await OpenPageAsync();
+        ResultAssert.Ok(await Service(db).SubmitAsync(id, Keeper));
+        ResultAssert.Ok(await Service(db).ConfirmAsync(id, Jana));
+
+        ResultAssert.Failed(await Service(page).SubmitAsync(id, Keeper), ResultErrorKind.Rejected);
+
+        Assert.Equal(CostumeTransferStatus.Confirmed, await StatusAsync(id));
+    }
+
+    [Theory]
+    [InlineData("cancel")]
+    [InlineData("reject")]
+    [InlineData("confirm")]
+    public async Task Potvrzenou_predavku_stara_stranka_uz_nezmeni(string action)
+    {
+        await SeedMembersAsync();
+        await using var db = _fixture.NewContext();
+        await CostumeTestData.SeedItemAsync(db, "K0001");
+        var id = await SubmitAsync(Keeper, null, _janaId, new CostumeLineInput("K0001"));
+        await using var page = await OpenPageAsync();
+        ResultAssert.Ok(await Service(db).ConfirmAsync(id, Jana));
+
+        ResultAssert.Failed(action switch
+        {
+            "cancel" => await Service(page).CancelAsync(id, Keeper),
+            "reject" => await Service(page).RejectAsync(id, Jana, "nesedí"),
+            _ => await Service(page).ConfirmAsync(id, Jana),
+        }, ResultErrorKind.Rejected);
+
+        Assert.Equal(CostumeTransferStatus.Confirmed, await StatusAsync(id));
+        Assert.Equal(1, await HeldAsync("K0001", _janaId));
+    }
+
+    [Fact]
+    public async Task Potvrzeni_na_stare_strance_pocita_s_aktualnim_drzenim()
+    {
+        await SeedMembersAsync();
+        await using var db = _fixture.NewContext();
+        await CostumeTestData.SeedItemAsync(db, "K0100", CostumeTrackingMode.Bulk, 10);
+        ResultAssert.Ok(await Service(db).ConfirmAsync(
+            await SubmitAsync(Keeper, null, _janaId, new CostumeLineInput("K0100", 2)), Jana));
+        var second = await SubmitAsync(Keeper, null, _janaId, new CostumeLineInput("K0100", 3));
+        var third = await SubmitAsync(Keeper, null, _janaId, new CostumeLineInput("K0100", 1));
+        await using var page = await OpenPageAsync();
+        ResultAssert.Ok(await Service(db).ConfirmAsync(second, Jana));
+
+        ResultAssert.Ok(await Service(page).ConfirmAsync(third, Jana));
+
+        Assert.Equal(6, await HeldAsync("K0100", _janaId));
+    }
+
+    [Fact]
+    public async Task Kus_mezitim_poslany_do_udrzby_stara_stranka_nepotvrdi()
+    {
+        await SeedMembersAsync();
+        await using var db = _fixture.NewContext();
+        await CostumeTestData.SeedItemAsync(db, "K0001");
+        var id = await SubmitAsync(Keeper, null, _janaId, new CostumeLineInput("K0001"));
+        await using var page = await OpenPageAsync();
+        await db.CostumeItems.ExecuteUpdateAsync(s => s.SetProperty(i => i.State, CostumeItemState.InMaintenance));
+
+        ResultAssert.Failed(await Service(page).ConfirmAsync(id, Jana), ResultErrorKind.Rejected);
+
+        Assert.Equal(0, await HeldAsync("K0001", _janaId));
     }
 
     [Fact]
@@ -102,7 +202,9 @@ public class CostumeTransferServiceTests : IAsyncDisposable
 
         using var left = new CancellationTokenSource();
         var photo = new PhotoWithAction(() => left.CancelAsync());
-        ResultAssert.Failed(await service.AddPhotoAsync(id, lineId, Keeper, photo, ct: left.Token), ResultErrorKind.Failure);
+        var cancelled = await service.AddPhotoAsync(id, lineId, Keeper, photo, ct: left.Token);
+        ResultAssert.Failed(cancelled, ResultErrorKind.Failure);
+        Assert.Equal("Nahrávání fotky bylo zrušeno.", cancelled.Error);
 
         await using var verify = _fixture.NewContext();
         Assert.Equal(0, await verify.CostumePhotos.CountAsync());

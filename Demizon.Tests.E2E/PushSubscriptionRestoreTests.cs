@@ -62,8 +62,8 @@ public class PushSubscriptionRestoreTests(E2EFixture fixture) : E2ETestBase(fixt
     {
         await base.DisposeAsync();
         using var db = Fixture.App.NewContext();
-        db.PushSubscriptions.RemoveRange(db.PushSubscriptions.Where(s => s.Endpoint.StartsWith("https://push.test/")));
-        db.SaveChanges();
+        // One statement: the application may be deleting the same rows for a sign-out that is still running.
+        await db.PushSubscriptions.Where(s => s.Endpoint.StartsWith("https://push.test/")).ExecuteDeleteAsync();
     }
 
     private ILocator Toggle => Page.Locator(".mud-switch input");

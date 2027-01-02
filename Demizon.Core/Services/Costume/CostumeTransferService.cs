@@ -289,12 +289,26 @@ public sealed class CostumeTransferService(
         }
     }
 
+    /// <summary>
+    /// The context lives as long as a Blazor circuit and a query keeps the values it already tracks. A transfer
+    /// resolved on another device would still look open here, and the quantities held would be old as well.
+    /// </summary>
+    private Task<CostumeTransfer?> LoadFreshAsync(int transferId, CancellationToken ct)
+    {
+        foreach (var entry in db.ChangeTracker.Entries().ToList())
+        {
+            if (entry.Entity is CostumeTransfer or CostumeTransferLine or CostumeItem or CostumeHolding)
+                entry.State = EntityState.Detached;
+        }
+        return db.CostumeTransfers
+            .Include(t => t.Lines).ThenInclude(l => l.Item).ThenInclude(i => i.Part)
+            .FirstOrDefaultAsync(t => t.Id == transferId, ct);
+    }
+
     /// <summary>Rozpracovaná předávka, kterou smí upravovat jen ten, kdo ji založil.</summary>
     private async Task<Result<CostumeTransfer>> LoadDraftAsync(int transferId, CostumeActor actor, CancellationToken ct)
     {
-        var transfer = await db.CostumeTransfers
-            .Include(t => t.Lines).ThenInclude(l => l.Item).ThenInclude(i => i.Part)
-            .FirstOrDefaultAsync(t => t.Id == transferId, ct);
+        var transfer = await LoadFreshAsync(transferId, ct);
         if (transfer is null)
             return Result<CostumeTransfer>.NotFound("Předávka nebyla nalezena.");
         if (transfer.CreatedById != actor.MemberId)
@@ -311,6 +325,7 @@ public sealed class CostumeTransferService(
     {
         try
         {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var loaded = await LoadDraftAsync(transferId, actor, ct);
             if (!loaded.IsSuccess)
                 return Result<CostumeTransferStatus>.Fail(loaded.Error!, loaded.ErrorKind);
@@ -334,13 +349,15 @@ public sealed class CostumeTransferService(
             if (transfer.ToMemberId is null)
             {
                 var applied = await ApplyAsync(transfer, actor, ct);
-                return applied.IsSuccess
-                    ? Result<CostumeTransferStatus>.Ok(CostumeTransferStatus.Confirmed)
-                    : Result<CostumeTransferStatus>.Fail(applied.Error!, applied.ErrorKind);
+                if (!applied.IsSuccess)
+                    return Result<CostumeTransferStatus>.Fail(applied.Error!, applied.ErrorKind);
+                await tx.CommitAsync(ct);
+                return Result<CostumeTransferStatus>.Ok(CostumeTransferStatus.Confirmed);
             }
 
             transfer.Status = CostumeTransferStatus.Pending;
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Result<CostumeTransferStatus>.Ok(CostumeTransferStatus.Pending);
         }
         catch (Exception ex)
@@ -355,9 +372,8 @@ public sealed class CostumeTransferService(
     {
         try
         {
-            var transfer = await db.CostumeTransfers
-                .Include(t => t.Lines).ThenInclude(l => l.Item).ThenInclude(i => i.Part)
-                .FirstOrDefaultAsync(t => t.Id == transferId, ct);
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var transfer = await LoadFreshAsync(transferId, ct);
             if (transfer is null)
                 return Result.NotFound("Předávka nebyla nalezena.");
             if (!IsRecipient(transfer, actor))
@@ -365,7 +381,10 @@ public sealed class CostumeTransferService(
             if (transfer.Status != CostumeTransferStatus.Pending)
                 return Result.Rejected("Předávka nečeká na potvrzení.");
 
-            return await ApplyAsync(transfer, actor, ct);
+            var applied = await ApplyAsync(transfer, actor, ct);
+            if (applied.IsSuccess)
+                await tx.CommitAsync(ct);
+            return applied;
         }
         catch (Exception ex)
         {
@@ -377,12 +396,10 @@ public sealed class CostumeTransferService(
 
     /// <summary>
     /// Přepíše držení podle řádků a předávku uzavře. Dostupnost se ověřuje znovu: mezi odesláním
-    /// a potvrzením mohl správce kus vyřadit nebo poslat do údržby.
+    /// a potvrzením mohl správce kus vyřadit nebo poslat do údržby. Transakci drží volající.
     /// </summary>
     private async Task<Result> ApplyAsync(CostumeTransfer transfer, CostumeActor actor, CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-
         foreach (var line in transfer.Lines)
         {
             if (await CheckAvailableAsync(line.Item, transfer.FromMemberId, line.Quantity, transfer.Id, ct) is { } error)
@@ -413,7 +430,6 @@ public sealed class CostumeTransferService(
         transfer.ResolvedAt = DateTime.UtcNow;
         transfer.ResolvedById = actor.MemberId;
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
         return Result.Ok();
     }
 
@@ -426,7 +442,8 @@ public sealed class CostumeTransferService(
 
         try
         {
-            var transfer = await db.CostumeTransfers.FirstOrDefaultAsync(t => t.Id == transferId, ct);
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var transfer = await LoadFreshAsync(transferId, ct);
             if (transfer is null)
                 return Result.NotFound("Předávka nebyla nalezena.");
             if (!IsRecipient(transfer, actor))
@@ -439,6 +456,7 @@ public sealed class CostumeTransferService(
             transfer.ResolvedAt = DateTime.UtcNow;
             transfer.ResolvedById = actor.MemberId;
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Result.Ok();
         }
         catch (Exception ex)
@@ -453,7 +471,8 @@ public sealed class CostumeTransferService(
     {
         try
         {
-            var transfer = await db.CostumeTransfers.FirstOrDefaultAsync(t => t.Id == transferId, ct);
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var transfer = await LoadFreshAsync(transferId, ct);
             if (transfer is null)
                 return Result.NotFound("Předávka nebyla nalezena.");
             if (transfer.CreatedById != actor.MemberId && !actor.IsKeeper)
@@ -465,6 +484,7 @@ public sealed class CostumeTransferService(
             transfer.ResolvedAt = DateTime.UtcNow;
             transfer.ResolvedById = actor.MemberId;
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Result.Ok();
         }
         catch (Exception ex)
@@ -481,7 +501,7 @@ public sealed class CostumeTransferService(
     // --------------------------------------------------------------- čtení
 
     private IQueryable<CostumeTransfer> WithLines() =>
-        db.CostumeTransfers.Include(t => t.Lines).ThenInclude(l => l.Item).ThenInclude(i => i.Part)
+        db.CostumeTransfers.AsNoTracking().Include(t => t.Lines).ThenInclude(l => l.Item).ThenInclude(i => i.Part)
             .ThenInclude(p => p.Costume);
 
     public Task<CostumeTransfer?> GetAsync(int id, CancellationToken ct = default) =>

@@ -269,6 +269,9 @@ else
         var transfer = await Transfers.GetAsync(id);
         if (transfer is null || transfer.CreatedById != _actor.MemberId || transfer.Status != CostumeTransferStatus.Draft)
         {
+            // Chyba by zmizela se stránkou.
+            if (_error is not null)
+                Snackbar.Add(_error, Severity.Error);
             Navigation.NavigateTo(transfer is null ? "Admin/Costumes" : $"Admin/Costumes/Transfers/{id}");
             return;
         }

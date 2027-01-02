@@ -51,6 +51,7 @@
   navigation.** A required navigation to the soft-deleted `Member` would make `Include` drop the rows of a former
   member who still holds a costume. Resolve names with `ICostumeCatalogService.GetMemberNamesAsync`. Transfer rules
   (who may create, confirm, cancel) live in `CostumeTransferService`; side effects (push) go through `CostumeWorkflow`.
+  A write loads the transfer through `LoadFreshAsync` inside its transaction: the circuit context tracks old states and quantities.
   SQLite returns `DateTime` without `Kind` — mark UTC before serialising (`CostumeContractMapping`).
 - **A MudBlazor dialog form must validate before closing.** `Required="true"` on a field only draws
   the marker; enforcing it needs a `MudForm` plus a validity check in the OK handler.

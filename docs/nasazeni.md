@@ -93,6 +93,11 @@ docker image prune -f
 ```
 
 Na co si dát pozor:
+- **Před nasazením nové verze spusť `backup-demizon.sh`.** Migrace běží při startu a zpátky vede jen obnova zálohy.
+  Migrace, která přestavuje tabulku, není jedna transakce: když proces spadne uprostřed, další start skončí na
+  `table "ef_temp_<Tabulka>" already exists`. Původní tabulka v tu chvíli pořád existuje. Zastav kontejner, ověř to
+  přes `sqlite3 demizon.sqlite ".tables"`, smaž jen tu dočasnou (`DROP TABLE "ef_temp_<Tabulka>"`) a spusť ho znovu.
+  Když původní tabulka chybí, nic nemaž a obnov zálohu.
 - **Přepínače patří PŘED jméno image.** V `docker run [OPTIONS] IMAGE [COMMAND]` je
   všechno za jménem image příkaz pro kontejner. Původní zápis
   `docker run -p 8083:8080 image -e ASPNETCORE_URLS=...` proměnnou nikdy nenastavil.
