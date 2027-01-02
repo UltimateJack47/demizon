@@ -243,9 +243,22 @@ public sealed class CostumeTransferService(
 
             var entity = processed.Value!;
             entity.TransferLineId = lineId;
+
+            // The photo may have waited in the queue for long. The recipient must not confirm something else than is stored.
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            if (!await db.CostumeTransferLines.AnyAsync(
+                    l => l.Id == lineId && l.Transfer.Status == CostumeTransferStatus.Draft, ct))
+                return Result<int>.Rejected("Předávka se mezitím změnila, fotka se neuložila.");
             db.CostumePhotos.Add(entity);
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Result<int>.Ok(entity.Id);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            db.DiscardPendingChanges();
+            logger.LogInformation("Upload of a photo to costume transfer {TransferId} was cancelled.", transferId);
+            return Result<int>.Fail("Nahrávání fotky bylo zrušeno.");
         }
         catch (Exception ex)
         {

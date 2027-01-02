@@ -107,7 +107,7 @@ else
 
     <MudStack Row="true" Spacing="2" Class="mt-3 mb-6" Wrap="Wrap.Wrap">
         <MudButton Variant="Variant.Filled" Color="Color.Success" OnClick="SubmitAsync"
-                   Disabled="_draft.Lines.Any(l => _photos.All(p => p.TransferLineId != l.Id))">
+                   Disabled="_uploadingLine is not null || _draft.Lines.Any(l => _photos.All(p => p.TransferLineId != l.Id))">
             @(_draft.ToMemberId is null ? "Přijmout do krojárky" : "Odeslat k potvrzení")
         </MudButton>
         <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="CancelAsync">Zrušit předávku</MudButton>

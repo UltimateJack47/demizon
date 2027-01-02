@@ -58,6 +58,56 @@ public class CostumeTransferServiceTests : IAsyncDisposable
             .SumAsync(h => h.Quantity);
     }
 
+    /// <summary>Stream, který před přečtením něco provede, jako když se předávka změní během nahrávání.</summary>
+    private sealed class PhotoWithAction(Func<Task> action) : MemoryStream(CostumeTestData.Jpeg().ToArray())
+    {
+        public override async Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
+        {
+            await action();
+            await base.CopyToAsync(destination, bufferSize, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Fotka_zpracovana_az_po_odeslani_se_k_predavce_neulozi()
+    {
+        await SeedMembersAsync();
+        await using var db = _fixture.NewContext();
+        await CostumeTestData.SeedItemAsync(db, "K0001");
+        var service = Service(db);
+        var id = ResultAssert.Ok(await service.CreateDraftAsync(Keeper, null, _janaId, [new CostumeLineInput("K0001")], null));
+        var lineId = (await service.GetAsync(id))!.Lines.Single().Id;
+        ResultAssert.Ok(await service.AddPhotoAsync(id, lineId, Keeper, CostumeTestData.Jpeg()));
+
+        var late = new PhotoWithAction(async () =>
+        {
+            await using var other = _fixture.NewContext();
+            ResultAssert.Ok(await Service(other).SubmitAsync(id, Keeper));
+        });
+        ResultAssert.Failed(await service.AddPhotoAsync(id, lineId, Keeper, late), ResultErrorKind.Rejected);
+
+        await using var verify = _fixture.NewContext();
+        Assert.Equal(1, await verify.CostumePhotos.CountAsync());
+    }
+
+    [Fact]
+    public async Task Zrusene_nahrani_nic_neulozi_a_nevyhodi_vyjimku()
+    {
+        await SeedMembersAsync();
+        await using var db = _fixture.NewContext();
+        await CostumeTestData.SeedItemAsync(db, "K0001");
+        var service = Service(db);
+        var id = ResultAssert.Ok(await service.CreateDraftAsync(Keeper, null, _janaId, [new CostumeLineInput("K0001")], null));
+        var lineId = (await service.GetAsync(id))!.Lines.Single().Id;
+
+        using var left = new CancellationTokenSource();
+        var photo = new PhotoWithAction(() => left.CancelAsync());
+        ResultAssert.Failed(await service.AddPhotoAsync(id, lineId, Keeper, photo, ct: left.Token), ResultErrorKind.Failure);
+
+        await using var verify = _fixture.NewContext();
+        Assert.Equal(0, await verify.CostumePhotos.CountAsync());
+    }
+
     // ------------------------------------------------- výdej z krojárky
 
     [Fact]
