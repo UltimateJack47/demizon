@@ -355,6 +355,8 @@
     {
         if (_member is null) return;
         _pushLoading = true;
+        // Rendered before the browser answers. Otherwise a failure changes nothing for MudSwitch and it stays on.
+        _notificationsEnabled = enabled;
 
         try
         {
@@ -389,7 +391,6 @@
                 Snackbar.Add("Notifikace vypnuty.", Severity.Info);
             }
 
-            _notificationsEnabled = enabled;
             _pushPermission = await JS.InvokeAsync<string>("demizonPush.getNotificationPermission");
         }
         catch (Exception ex)

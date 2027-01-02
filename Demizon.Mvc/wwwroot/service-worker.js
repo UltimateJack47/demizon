@@ -45,12 +45,13 @@ async function openPage(url) {
     await clients.openWindow(url);
 }
 
-// A page the phone has put to sleep does not answer in time, but it gets the message once it wakes up.
+// A page the phone has put to sleep does not answer in time, but it gets the message once it wakes up. The deadline
+// is a bit shorter than the wait, so that an answer on its way is not missed.
 function openInApp(client, url) {
     return new Promise(resolve => {
         const channel = new MessageChannel();
         channel.port1.onmessage = event => resolve(event.data);
-        client.postMessage({ type: 'open', url }, [channel.port2]);
+        client.postMessage({ type: 'open', url, deadline: Date.now() + 400 }, [channel.port2]);
         setTimeout(() => resolve(false), 500);
     });
 }

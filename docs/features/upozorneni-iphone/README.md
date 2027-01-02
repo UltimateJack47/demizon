@@ -19,6 +19,7 @@ Před touhle feature web na plochu přidat nešel a dotaz na povolení šel okli
 - **Povolení:** přepínač v profilu je v prvku s `data-push-toggle`. Klepnutí i klávesy na něm odchytí posluchač přímo
   v prohlížeči a hned zavolá `Notification.requestPermission()`. Blazor pak přes `demizonPush.subscribe` jen počká na
   odpověď a odběr uloží jako dřív. Service worker se registruje až po povolení. Než se zjistí stav, je přepínač vypnutý.
+  Když se povolení nebo odběr nepodaří, vrátí se zpátky a další klepnutí se zeptá znovu.
 - **Návod** se ukáže na iPhonu a iPadu, když prohlížeč upozornění neumí a web neběží z plochy. iPad se pozná podle
   dotykové obrazovky, protože se hlásí jako Mac.
 - **Z plochy:** `viewport-fit=cover` a odstupy se zapnou jen tam, v prohlížeči se stránka nemění. Cestu zpět dávají
@@ -26,7 +27,8 @@ Před touhle feature web na plochu přidat nešel a dotaz na povolení šel okli
   přihlásit znovu. Bez „Zapamatovat mě“ ho telefon po zavření odhlásí.
 - **Klepnutí na upozornění:** service worker se otevřených oken zeptá, jestli běží z plochy. Takové okno přejde na
   stránku samo, celým načtením, protože po chvíli na pozadí už spojení Blazoru nebývá. Když se do 0,5 s nikdo neozve,
-  otevře se nové okno; uspaná stránka zprávu dostane po probuzení. V běžném prohlížeči se dál otevírá nová karta.
+  otevře se nové okno. Opožděnou zprávu poslechne jen iPhone a iPad, kde má aplikace jediné okno a stránka se teprve
+  probouzí; na Androidu a počítači zůstane původní okno, kde bylo. V běžném prohlížeči se dál otevírá nová karta.
   Rozepsané neuložené změny se tím na iPhonu ztratí, Safari varování před odchodem neumí.
 
 ## Testy
@@ -34,10 +36,10 @@ Před touhle feature web na plochu přidat nešel a dotaz na povolení šel okli
 | AC | Test |
 |---|---|
 | 1, 2 | `Demizon.Tests.Web/InstallableWebTests` |
-| 3 | `InstalledAppTests`: pořadí volání, klepnutí i klávesy, odmítnutí; dosavadní chování `PushSubscriptionRestoreTests` |
+| 3 | `InstalledAppTests`: pořadí volání, klepnutí i klávesy, odmítnutí, zavřený dotaz; dosavadní chování `PushSubscriptionRestoreTests` |
 | 4 | `InstalledAppTests.Profil_ukaze_navod_nebo_prepinac` (iPhone, iPad, Mac, z plochy, starý iOS) |
 | 5 | `InstalledAppTests`: výřez na výšku i na šířku, spodní lišta, šipky zpět, přihlášení, beze změny v prohlížeči |
-| 6 | `InstalledAppTests.Klepnuti_na_upozorneni_*` nad skutečným service workerem |
+| 6 | `InstalledAppTests.Klepnuti_na_upozorneni_*` nad skutečným service workerem, `Opozdena_odpoved_*` |
 
 Testy běží v Chromiu, které iPhone jen předstírá. **Neověřeno na zařízení:** dotaz na povolení a doručení, přechod na
 stránku z uspané aplikace, skutečné odstupy, propojení Google Kalendáře a otevření dokumentu u tance z plochy.
