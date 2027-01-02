@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kresba 288 dp; Android 12+ z ní na úvodní obrazovce ukáže kruh o průměru 192 dp. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/launch_logo"
+    android:tint="@color/launch_logo" />

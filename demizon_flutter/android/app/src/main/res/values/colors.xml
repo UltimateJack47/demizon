@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="notification_color">#8B1A1A</color>
+    <!-- Podklad ikony je bílý v obou režimech. -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- DemizonColors.pageBackground, ať obrazovka při startu neproblikne. -->
+    <color name="launch_background">#FEFBF5</color>
+    <color name="launch_logo">#000000</color>
 </resources>
